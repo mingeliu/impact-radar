@@ -21,6 +21,15 @@ a:hover { text-decoration: underline; }
 /* ===== Content Cards ===== */
 .card { background: white; border: 1px solid #e5e5e5; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
 .card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+.stock-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.stock-table th, .stock-table td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+.stock-table th { color: #666; font-weight: 600; font-size: 0.85rem; }
+.stock-table td.code { font-family: monospace; white-space: nowrap; }
+.stock-table td.name { white-space: nowrap; font-weight: 600; }
+h3.sec { margin-top: 1.4rem; }
+.timeline-list { margin: 0.6rem 0 0 1.2rem; line-height: 1.8; }
+.source { color: #888; font-size: 0.85rem; margin-top: 1rem; }
+img.hero { width: 100%; height: auto; border-radius: 10px; margin: 1rem 0; }
 .stock-line { font-family: monospace; background: #f5f5f5; padding: 0.3rem 0.6rem; border-radius: 6px; display: inline-block; margin: 0.3rem; font-size: 0.9rem; }
 .benefit { border-left: 4px solid #16a34a; background: #f0fdf4; }
 .harm { border-left: 4px solid #dc2626; background: #fef2f2; }
