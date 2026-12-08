@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /assets/
 
 Sitemap: https://impact-radar.mingeliu.workers.dev/sitemap.xml
