@@ -26,6 +26,11 @@ a:hover { text-decoration: underline; }
 .stock-table th { color: #666; font-weight: 600; font-size: 0.85rem; }
 .stock-table td.code { font-family: monospace; white-space: nowrap; }
 .stock-table td.name { white-space: nowrap; font-weight: 600; }
+@media (max-width: 640px) {
+  .stock-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .stock-table td.name { white-space: normal; min-width: 5rem; }
+  .tag-link { padding: 0.55rem 1rem; }
+}
 h3.sec { margin-top: 1.4rem; }
 .timeline-list { margin: 0.6rem 0 0 1.2rem; line-height: 1.8; }
 .source { color: #888; font-size: 0.85rem; margin-top: 1rem; }
