@@ -20,7 +20,7 @@
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
 3. **可能重複發文**：03:00 主線 Step 5 與 08:00／11:00 publisher 都會發 FB，是否重複未驗證。
 4. **hermes 舊腳本（約 12 支）未加 `appsecret_proof`**：目前 App 未強制，若啟用強制會失效。
-5. **本機產線程式未納入 git**：`impact-radar-video`、`trend-video-sched`、`social-publish` 僅有 `.bak-*`；hermes 的 `my_knowledge_vault` 也不是 git repo，無異地備份。
+5. **本機產線程式已於 2026-12-20 入庫 `video/`**（hermes 帳號／位址以佔位符取代，部署見 `video/README.md`）；但入庫是一次性快照，之後本機修改需手動同步；venv、state、產出檔未入庫。hermes 的 `my_knowledge_vault` 仍不是 git repo，無異地備份。
 6. 13:15 深度 FB 工作曾有「成功卻標記失敗」紀錄（11-26，原因未驗）。
 7. 個股代碼／理由正確性未驗（例：2340 台亞）；新趨勢英文題材未翻譯；三平台文案關鍵字未經實際流量驗證。
 8. `media` 分支公開網址依賴 GitHub raw CDN 與 Meta 抓取，清空後 CDN 仍會快取數分鐘。

@@ -138,4 +138,4 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - **選題／閘門**：建 `~/.hermes/gate_pick_off`／`gate_off`／`tw_sources_off`，即回到舊行為。
 - **影音**：停晨報 `systemctl --user disable --now impact-radar-video.timer`；停新趨勢 `systemctl --user disable --now trend-video.timer` 並刪 `~/work/trend-video-sched/ENABLED`。
 - **社群**：config.json 的 `social_mode` 改 `off`（Threads／IG）；`fb_mode` 改 `dry-run`（FB）。單平台重發：刪該平台 marker 後重跑 `pipeline.py DATE`／`trend_video_daily.py DATE`（影片已存在時只補發布）。
-- 本機產線程式（`impact-radar-video`、`trend-video-sched`、`social-publish`）**沒有版本控制**，只有 `.bak-*`；見 STATUS 未解。
+- 本機產線程式快照在本 repo `video/`（佔位符版，部署見 `video/README.md`）；日常運行的仍是 `~/work/` 下的檔案，兩邊需手動同步。
