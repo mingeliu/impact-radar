@@ -25,7 +25,7 @@
 
 ## 2. 備份現況（2026-12-20 21:55）
 - **hermes：已上線並驗證。** 專案 `hermes-vm`（上傳身分 minge.hermes@gmail.com，備份帳戶 minge.bak，restic 格式）。host-agent 以 root 安裝於 hermes（`/opt/backup-vault/core`、`/usr/local/bin/{rclone,restic}`、`backup-vault-host-agent.timer` **每日 02:50**、ExecStartPre 暫存腳本 `/usr/local/sbin/bvault-stage.sh`，內容見 `docs/backup/stage-hermes.sh`）。
-- **claude-a1（本機）：專案與來源清單已建（`claude-a1`，minge.claude@gmail.com），但 host-agent 尚未安裝**——本機 sudo 在 agent session 被 no-new-privileges 擋住。需使用者在本機終端執行一次：`sudo ~/workspace/backup-vault/install-host-agent.sh`（排程 02:30，備份本檔副本在 `docs/backup/`）。
+- **claude-a1（本機）：已上線並驗證。** 專案 `claude-a1`（minge.claude@gmail.com，restic）。agent session 的 sudo 被 no-new-privileges 擋住，故由使用者在本機終端執行 `sudo ~/workspace/backup-vault/install-host-agent.sh`（副本在 `docs/backup/`）；timer 每日 02:30，暫存腳本 `/usr/local/sbin/bvault-stage.sh`。
 - 來源清單（由 sshca 管理，已縮小，原為 `/etc,/home,/root`＝hermes 11G／本機 50G，不能跑）：
   - hermes-vm：`/etc`、`~/backup-stage`（暫存樹，含 main.env＝`~/.env`、hermes.env＝`~/.hermes/.env`、auth.json、cron、scripts、my_knowledge_vault/scripts、站台 `.git/config`、video_publish、user systemd）。
   - claude-a1：`~/backup-stage`（影音 config、ssh config）、`.threads_token`、`.yt_oauth.json`、`.yt_client.json`、`.hf_token_tmp`、`gh/hosts.yml`、`~/.ssh/id_ed25519_claude_a1(.pub)`、`work/social-publish`、`~/.config/systemd/user`。
@@ -41,4 +41,5 @@
 
 ## 4. 驗證紀錄（只記雜湊前綴，不記值）
 - hermes：首傳 18MB 成功；歸戶為 restic 快照；以 sshca 端 restic 還原 `latest` 到暫存目錄（2371 檔、25.5MiB），`main.env`、`hermes.env`、`hermes-auth.json`、`site-git-config` 的 sha256 與 hermes 原檔**全部一致**、權限 600；暫存目錄已刪除。
-- claude-a1：未驗證（agent 未安裝）。
+- claude-a1：首傳成功並歸戶；還原 `latest`（47 檔、420KiB）後 `.threads_token`、`.yt_oauth.json`、`.yt_client.json`、`.hf_token_tmp`、`hosts.yml`、SSH 私鑰的 sha256 與原檔全部一致、權限 600；暫存目錄已刪除。
+- 兩台下一次排程（12-21 02:30／02:50）尚未實跑，屬未驗證。
