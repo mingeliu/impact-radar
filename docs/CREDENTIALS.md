@@ -23,22 +23,22 @@
 | `~/.ssh/id_ed25519_claude_a1*`（含 agent 憑證） | SSH 金鑰 | 連 hermes 等 |
 - 其他無關本專案者（`~/.agent-hub-token`、`~/.nd-secrets/`）不在本文範圍。
 
-## 2. 備份現況（誠實）
-- **未備份**：上述憑證目前**沒有任何異地備份**；hermes 的 `my_knowledge_vault` 也不是 git。僅有 hermes 上 `.env.bak-*` 同機副本。
-- **backup-vault 既有機制**（設計與程式在 `council-remote/workpkg-sshca-v12-followup/backup-vault`；備份帳戶 `minge.bak`，免費 15GB）：
-  restic 加密打包 → 以「專案自己的 Gmail 上傳身分」傳到該專案的 Drive Inbox → sshca 歸戶器每日 04:00 歸戶成 restic 快照。**沒有手動丟單檔的入口**，一台機器＝一個專案。
-- 要把本機與 hermes 納入，需要（我無法自行完成）：
-  1. 使用者在 sshca 管理頁備份區建專案（本機、hermes 各一，或擇一），並以對應 Gmail 在 Chrome 完成 OAuth（上傳身分須由使用者指定；`minge.muse@gmail.com` 已被 test05 使用，須使用者明示才可共用）。
-  2. 使用者貼一次性 claim script（30 分有效）。
-  3. 主機需有 `rclone` 與 `restic`（本機與 hermes **目前都沒有**，hermes 也沒有 gpg）。
-  4. 來源清單（類別制）須納入上表檔案；排程避開既有 03:00／03:20／03:40 的 Muse 備份（本機 03:40 另有影片產線，建議 02:30 或 05:00）。
+## 2. 備份現況（2026-12-20 21:55）
+- **hermes：已上線並驗證。** 專案 `hermes-vm`（上傳身分 minge.hermes@gmail.com，備份帳戶 minge.bak，restic 格式）。host-agent 以 root 安裝於 hermes（`/opt/backup-vault/core`、`/usr/local/bin/{rclone,restic}`、`backup-vault-host-agent.timer` **每日 02:50**、ExecStartPre 暫存腳本 `/usr/local/sbin/bvault-stage.sh`，內容見 `docs/backup/stage-hermes.sh`）。
+- **claude-a1（本機）：專案與來源清單已建（`claude-a1`，minge.claude@gmail.com），但 host-agent 尚未安裝**——本機 sudo 在 agent session 被 no-new-privileges 擋住。需使用者在本機終端執行一次：`sudo ~/workspace/backup-vault/install-host-agent.sh`（排程 02:30，備份本檔副本在 `docs/backup/`）。
+- 來源清單（由 sshca 管理，已縮小，原為 `/etc,/home,/root`＝hermes 11G／本機 50G，不能跑）：
+  - hermes-vm：`/etc`、`~/backup-stage`（暫存樹，含 main.env＝`~/.env`、hermes.env＝`~/.hermes/.env`、auth.json、cron、scripts、my_knowledge_vault/scripts、站台 `.git/config`、video_publish、user systemd）。
+  - claude-a1：`~/backup-stage`（影音 config、ssh config）、`.threads_token`、`.yt_oauth.json`、`.yt_client.json`、`.hf_token_tmp`、`gh/hosts.yml`、`~/.ssh/id_ed25519_claude_a1(.pub)`、`work/social-publish`、`~/.config/systemd/user`。
+- **為什麼要暫存樹（實測發現的坑）**：backup-vault 打包時**依檔名攤平**，同名來源會互相覆蓋——第一次 hermes 備份中 `~/.env` 與 `~/.hermes/.env` 同名，`~/.env`（FB token）內容被蓋掉無法還原（只留在 `_members.json` 的雜湊）；兩個 `scripts` 目錄也會混在一起。改由 ExecStartPre 複製成不重名的暫存樹後解決。**新增來源前必須檢查不同名。**
+- **加密**：backup-vault 設計為上傳前不加密；Inbox 暫存期間為明文（靠 Drive 權限），歸戶後進 restic 加密倉庫（密碼檔在 sshca 的 tokens 目錄）。
+- 暫存樹 `~/backup-stage` 內有憑證的第二份副本（700／600，同使用者），每次備份前重建。
 
-## 3. 還原步驟（備份上線後）
-1. 在目標機器安裝 `restic`、`rclone`，取得該專案的 restic 倉庫存取（經 sshca 管理頁／backup-vault 還原流程，歸戶快照在備份帳戶 Drive `Backups/<專案>/Archive`）。
-2. `restic restore <snapshot> --target <暫存目錄> --include <路徑>` 取回檔案；還原不要直接覆蓋，先在暫存目錄驗證。
-3. 驗證：比對檔案大小與權限（不要印出內容）；hermes 用 `~/video_publish/fb_video_publish.py DATE`（預設 dry-run）驗 FB token，IG 用 `ig_reel_publish.py KEY check`，Threads 用 Graph `GET /me`，YT 用 `yt_upload.py` dry-run。
-4. 權限還原為 600，再放回原路徑。
-- 若 token 已失效（Page token 長效但可被撤銷）：FB 於 Meta 開發者後台重發；Threads、YT 依 `video/README.md` 重新授權。
+## 3. 還原步驟
+1. 在 sshca 管理頁該專案按「還原」取得還原 script（一次性），於目標機執行 `muse_vm_agent.py restore --script <script>`；或由 sshca 管理者以 restic 直接還原：`restic -r <repo> --password-file <tokens/restic-<slug>.password> restore latest --target <暫存目錄>`（repo 由 worker 的 `transport.restic_repo_path(slug)` 決定）。
+2. 還原在**暫存目錄**進行，檔案位於 `<target>/tmp/*/extract/backup-stage/<名稱>`；比對雜湊後才複製回原路徑（不要直接覆蓋正在運作的檔案）。
+3. 複製回去後權限設 600；`~/.env` 對應暫存名 `main.env`、`~/.hermes/.env` 對應 `hermes.env`。
+4. 驗證：FB 用 `fb_video_publish.py DATE`（dry-run）、IG 用 `ig_reel_publish.py KEY check`、Threads 用 Graph `GET /me`、YT 用 `yt_upload.py` dry-run。token 已被撤銷時依 `video/README.md` 重新授權。
 
-## 4. 備份後的驗證標準（待做）
-還原到暫存目錄、`sha256sum` 與原檔比對一致（只比雜湊，不印值）、管理頁狀態 ok。
+## 4. 驗證紀錄（只記雜湊前綴，不記值）
+- hermes：首傳 18MB 成功；歸戶為 restic 快照；以 sshca 端 restic 還原 `latest` 到暫存目錄（2371 檔、25.5MiB），`main.env`、`hermes.env`、`hermes-auth.json`、`site-git-config` 的 sha256 與 hermes 原檔**全部一致**、權限 600；暫存目錄已刪除。
+- claude-a1：未驗證（agent 未安裝）。
