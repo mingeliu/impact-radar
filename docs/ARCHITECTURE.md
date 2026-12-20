@@ -106,6 +106,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 項目 | 位置 |
 |---|---|
 | FB 粉專（智慧應用情報站）page id、長效 Page token、App secret | hermes `~/.env`（`FB_PAGE_ID`、`FB_ACCESS_TOKEN`、`FB_PAGE_ACCESS_TOKEN`、`FB_APP_SECRET`）；舊值備份 `~/.env.bak-20261220-newtoken`（含舊 token，權限 600） |
+| **憑證加密備份**（backup-vault → minge.bak 的 restic） | hermes 每日 02:50（stage 樹 `~/backup-stage`，`/usr/local/sbin/bvault-stage.sh`）、本機每日 02:30；範圍、還原與驗證紀錄見 `docs/CREDENTIALS.md`，暫存腳本見 `docs/backup/` |
 | 本機暫存來源檔（安裝後建議刪除） | `~/.fb_page_token_new`、`~/.fb_app_secret`（本機 claude-a1，600） |
 | IG（@meuliu2001，已綁粉專） | 無獨立 token，用上列粉專 token；IG business id 以 `GET /{page-id}?fields=instagram_business_account` 查得 |
 | Threads（@meuliu2001） | 本機 `~/.threads_token`（600；2026-12-20 曾因操作失誤印入對話，已建議重發） |
@@ -133,6 +134,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - 健康告警 `health_alert.py` 每 30 分檢查。尚無自動化的「發布成效回顧」（觀看／互動數據回收）——見 STATUS 未解。
 
 ## 8. 還原方式
+- **憑證**：從 backup-vault 的 restic repo 還原（hermes-vm、claude-a1 各一個專案），步驟見 `docs/CREDENTIALS.md`。注意 tar 以 basename 攤平，來源須經 stage 樹給唯一檔名（`docs/backup/stage-*.sh`）。已驗證兩台還原後 sha256 一致。
 - **站台**：`git revert <build commit>` 後 push main（不要 `-f`）；hermes 站台 repo 為同一遠端。
 - **hermes 腳本**：各檔有 `.bak-<日期>-<標籤>`（如 `.bak-20261210-optimize`、`.bak-20261220-deeptrend`、`new_trend_collector.py.bak-20261220-gate`）；cron 設定 `jobs.json.bak-*`；`~/.env.bak-20261220-newtoken`。
 - **選題／閘門**：建 `~/.hermes/gate_pick_off`／`gate_off`／`tw_sources_off`，即回到舊行為。
