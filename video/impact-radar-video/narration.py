@@ -26,6 +26,23 @@ def first_event(text):
     if not m: raise ValueError('找不到第一則事件 (I.)')
     return m.group(0)
 
+def events(text):
+    """依 I./II./III. 切事件；與 hermes global_impact_radar_fb_publisher 同規則去重（中文 bigram 相似度 >0.15 視為同事件，留第一則）。回傳事件區塊清單。"""
+    parts = re.split(r"\n(?=[IVX]+\.\s)", text.strip())
+    evs = [p.strip() for p in parts if re.match(r"[IVX]+\.\s", p.strip())]
+    def grams(t):
+        z = "".join(re.findall(r"[\u4e00-\u9fff]", t)); return set(z[i:i+2] for i in range(len(z)-1))
+    out = []
+    for e in evs:
+        g = grams(e)
+        if g and any(grams(k) and len(g & grams(k)) / max(1, len(g | grams(k))) > 0.15 for k in out): continue
+        out.append(e)
+    return out
+
+def relabel_single(block):
+    """把第 n 則事件改標成 I.，讓既有 parse/opusvideo/hfvideo（只讀 I. 區塊）不用改。"""
+    return re.sub(r'^[IVX]+\.\s', 'I. ', block.strip(), count=1) + '\n'
+
 def names(block):
     out = []
     for l in block.splitlines():

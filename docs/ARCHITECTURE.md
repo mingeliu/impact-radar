@@ -9,7 +9,7 @@
 ```
 hermes 主機（Tailscale 內網）           本機（claude-a1）
   hermes cron 排程 ──► 選題→分析→閘門→建站（06:30 發 FB 主文）          systemd --user timers
-        │                     │                                  ├─ 06:00 產製／07:30 發布晨報影片 → YT / FB Reels+動態 / Threads / IG
+        │                     │                                  ├─ 06:00 產製最多 3 則／07:10,07:25,07:40 逐則發布 → YT / FB Reels+動態 / Threads / IG
         │ 建站 commit/push     └─ 04_final.txt、01_raw_*.txt ──► ├─ 14:00 新趨勢影片（同上四平台）
         ▼                                                         └─ 影片素材經 ssh/scp 唯讀取自 hermes
   GitHub mingeliu/impact-radar (main) ──► Cloudflare Workers ──► https://impact-radar.mingeliu.workers.dev
@@ -26,7 +26,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 | 03:00 | 晨間快報（主產線） | `~/.hermes/scripts/run_06_global_impact_radar_lib.sh` |
 | 04:00 | 新趨勢選題＋分析 | `new_trend_collector.sh`（→ `new_trend_collector.py`） |
 | 05:30 | 影子管線（crontab，對照用） | `run_06_global_impact_radar_shadow.sh` |
-| 08:00／11:00 | FB 逐則發文（第 1／2 篇，crontab） | `global_impact_radar_fb_publisher.py` |
+| ~~08:00／11:00~~ | ~~FB 逐則發文~~（2026-12-21 停用：crontab 註解 `#停用20261221`；事件改由影音專屬貼文承擔） | `global_impact_radar_fb_publisher.py` |
 | 12:45 | 新趨勢發佈 | `new_trend_publisher.sh` |
 | 13:00 | 深度報告 | `deep_analyzer.sh` |
 | 13:15 | 深度版 FB 發文 | `deep_analyzer_fb_publisher.sh` |
@@ -53,7 +53,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 ## 3. 後來新增（2026-12）
 
 ### 3.1 影音產線（本機 `~/work/impact-radar-video/`）
-- `impact-radar-video.timer` 每日 06:00（Asia/Taipei）→ `pipeline.py --no-publish`（只產製；07:30 `impact-radar-video-publish.timer` → `pipeline.py --publish-only` 發布）：唯讀 ssh 取當日 `04_final` → 旁白稿 → **BlueMagpie TTS（A 版固定音色）** → 渲染 → 驗證 → 發布。無事件日跳過。
+- `impact-radar-video.timer` 每日 06:00（Asia/Taipei）→ `pipeline.py --no-publish`（只產製最多 3 則；07:10／07:25／07:40 `impact-radar-video-publish-{1,2,3}.timer` → `pipeline.py --publish-only --event N` 發布）：唯讀 ssh 取當日 `04_final` → 旁白稿 → **BlueMagpie TTS（A 版固定音色）** → 渲染 → 驗證 → 發布。無事件日跳過。
 - **BlueMagpie A 版**（2026-12-20 使用者核准）：固定 voice 向量＋rate 1.0＋響度正規化＋去股票代碼；由 `synth_fixed.py` 在 systemd scope 內執行（MemoryMax≈6.5G，約 5GB RAM；RTF≈20+，50–80 秒片需約 14 分鐘）。失敗退回舊配音並寫 alert。
 - **opuscar 版型**（`opusvideo.py/css/js`，授權見 `CREDITS-opuscar.md`）→ 以 HyperFrames（Chrome headless）渲染；失敗順序退回 HyperFrames 動態版 → 靜態版，確保當日有片。1080x1920。
 - 發布步驟各自獨立、失敗只寫 `logs/alerts.log`：YouTube（`yt_upload.py`，OAuth，`state/DATE.yt.json` marker）→ FB Reels → 粉專「🎬【影音版】」動態貼文連 YT（2026-12-21 曾停用、同日使用者改定案保留：Reels 在一般動態看不到；`FEED_POST_ENABLED=True`，與 06:30 主文標題／內文分版）（`fb_video.py` 把影片送 hermes staging，由 hermes 的 `fb_video_publish.py` 發；marker `fb_reel_posted.txt`／`fb_feed_posted.txt`）→ Threads／IG（§3.6）。
@@ -91,18 +91,17 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 時間 | 位置 | 事件 |
 |---|---|---|
 | 03:00 | hermes | 晨間快報主產線（選題→分析→閘門→股價→建站；**不發 FB 主文**（`publish_fb.py --defer-post`，建站網址存 `fb_main_deferred.json`）；約 5–15 分） |
-| 06:00 | 本機 | 晨報影片只產製：TTS 約 14 分＋渲染（`pipeline.py --no-publish`，約 20 分） |
+| 06:00 | 本機 | 晨報影片只產製（`pipeline.py --no-publish`）：04_final 事件依 hermes 同規則去重後最多取 3 則，逐則 TTS＋渲染（每則約 20 分，共約 1 小時）。KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；第 n 則事件文字改標成 `I.` 存入 `out/KEY/04_final.txt`，下游程式不用改；單則失敗只 alert，不擋其他則 |
 | 06:30 | hermes | FB 主文（crontab `publish_fb.py`；沿用 03:00 網址、marker `fb_posted_main.txt` 防重複） |
-| 07:30 | 本機 | 晨報影片發布（`pipeline.py --publish-only`）→ YT → FB Reels → Threads → IG（含影音版動態貼文） |
+| 07:10／07:25／07:40 | 本機 | 第 1／2／3 則影音各自發布（`pipeline.py --publish-only --event N`，template `impact-radar-video-publish@N.service`）→ YT → FB Reels → 影音版動態貼文（連 YT）→ Threads → IG；marker 以 KEY 區分，互不影響 |
 | 04:00 | hermes | 新趨勢選題（排序＋影子閘門）＋分析 |
 | 05:30 | hermes | 影子管線（對照） |
-| 08:00／11:00 | hermes | FB 逐則發文 |
 | 12:45 | hermes | 新趨勢發佈（網頁上線→FB 摘要＋連結） |
 | 13:00 | hermes | 深度報告（v2） |
 | 13:15 | hermes | 深度版 FB 發文 |
 | 14:00 | 本機 | 新趨勢影片（約 14:20 完成）→ YT → FB → Threads → IG |
 | 每 30 分 | hermes | health_alert |
-06:30 主文與 08:00／11:00 皆會發 FB，是否重複發文（含 `fb_posted_main.txt` 與 08:00/11:00 腳本的關係）未驗證。
+2026-12-21 起 08:00／11:00 文字貼文停用，FB 每日＝06:30 主文一則＋每則影音專屬動態貼文（最多 3）。
 
 ## 5. 帳號與憑證位置（**只寫位置，不寫值**）
 | 項目 | 位置 |
@@ -137,6 +136,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 
 ## 8. 還原方式
 - **hermes 站台 `git push -f` 會抹掉 docs/、video/**（2026-12-21 發現：03:00 build 以舊基底強推，把當天已推的 docs／video 提交全部蓋掉，之後以 rebase 補推）。已在三支推站腳本（`global_impact_radar_unified.py`、`deep_analyzer.py`、`new_trend_publisher.py`，備份 `.bak-20261221-syncpush`）的 `push -f` 前加 `git pull --rebase origin <branch>`（失敗則 `rebase --abort` 退回舊行為）。仍是強推，人工提交與 hermes 並行推送若碰在同一分鐘仍有競態；每天 03:00 後回讀 origin 是否仍有 `docs/`。
+- **2026-12-21 三則事件分開做影音**：本機 `pipeline.py.bak-20261221-3events`、`narration.py.bak-20261221-3events`、`impact-radar-video-publish.{service,timer}.bak-20261221-3events`（單一 07:30 舊 unit）；hermes crontab 備份 `~/crontab.bak-20261221-3events`（08:00／11:00 兩行以 `#停用20261221` 註解，恢復＝移除前綴）。回滾：還原備份、停三個 publish timer、啟舊 07:30 unit。
 - **2026-12-21 發布時程調整（03:00 產文／06:30 主文／07:30 影音）**：hermes 的 `publish_fb.py`（`.bak-20261221-defer`）、`run_06_global_impact_radar_lib.sh`（同標籤備份）、crontab 備份 `~/crontab.bak-20261221-defer`；本機 `pipeline.py.bak-20261221-split`、`fb_video_publish.py.bak-20261221-nofeed`、systemd unit `*.bak-20261221-split`。回滾：還原備份、刪 crontab 的 06:30 行、`systemctl --user disable --now impact-radar-video-publish.timer`、timer 改回 03:40。
 - **憑證**：從 backup-vault 的 restic repo 還原（hermes-vm、claude-a1 各一個專案），步驟見 `docs/CREDENTIALS.md`。注意 tar 以 basename 攤平，來源須經 stage 樹給唯一檔名（`docs/backup/stage-*.sh`）。已驗證兩台還原後 sha256 一致。
 - **站台**：`git revert <build commit>` 後 push main（不要 `-f`）；hermes 站台 repo 為同一遠端。

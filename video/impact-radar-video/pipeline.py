@@ -185,42 +185,75 @@ def publish_all(date):
             if r.returncode: alert(date, f'SOCIAL(Threads/IG) 步驟失敗 rc={r.returncode}')
     except Exception as e: alert(date, f'SOCIAL 步驟例外 {type(e).__name__}: {e}')
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--date', default=f'{datetime.now():%F}'); ap.add_argument('--force', action='store_true')
-    ap.add_argument('--no-publish', action='store_true')
-    ap.add_argument('--publish-only', action='store_true', help='2026-12-21：只發布既有影片（07:30 timer），不重產'); a = ap.parse_args(); date = a.date
-    lock = open(f'{HERE}/state/run.lock', 'w')
-    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError: log('已有實例執行中，跳過'); return 0
-    marker = f'{HERE}/state/{date}.video.json'
-    if a.publish_only:
-        if not os.path.exists(marker): log(f'{date} publish-only：無影片 marker（無事件日，或 06:00 產製失敗——失敗已於 06:00 告警）'); return 0
-        log(f'{date} publish-only 開始'); publish_all(date); return 0
-    if os.path.exists(marker) and not a.force: log(f'{date} 已產過影片(marker)，跳過'); return 0
-    wd = f'{HERE}/out/{date}'; t0 = time.time()
+MAX_EVENTS = 3  # 2026-12-21 使用者定案：晨報最多 3 則事件各做一支影音（事件不足只做實際則數）
+
+def keyof(date, n):
+    """事件 1 沿用 KEY=DATE（相容既有 marker／staging），事件 n>=2 為 DATE-e{n}。"""
+    return date if n == 1 else f'{date}-e{n}'
+
+def produce(date, n, text, hero, force):
+    """產第 n 則事件的影片；成功或已有 marker 回傳 True，失敗回傳 False（已 alert，不擋其他則）。"""
+    key = keyof(date, n); marker = f'{HERE}/state/{key}.video.json'
+    if os.path.exists(marker) and not force: log(f'{key} 已產過影片(marker)，跳過'); return True
+    wd = f'{HERE}/out/{key}'; t0 = time.time()
     try:
-        got = fetch(date, wd)
-        if got is None: log(f'{date} hermes 無 04_final（無事件日），跳過'); return 0
-        sys.path.insert(0, HERE); import narration
-        p, lines = narration.build(open(got[0], encoding='utf-8').read())
-        json.dump(narration.meta(p, date, lines), open(f'{wd}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        if a.force: shutil.rmtree(f'{wd}/wav', ignore_errors=True)
+        import narration
+        os.makedirs(wd, exist_ok=True)
+        if n == 1:
+            ftext = text
+        else:
+            ftext = narration.relabel_single(narration.events(text)[n - 1]); shutil.copy(hero, f'{wd}/hero.png')
+        open(f'{wd}/04_final.txt', 'w', encoding='utf-8').write(ftext)
+        p, lines = narration.build(ftext)
+        m = narration.meta(p, date, lines); m['key'] = key; m['event_no'] = n
+        json.dump(m, open(f'{wd}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        if force: shutil.rmtree(f'{wd}/wav', ignore_errors=True)
         if CFG.get('voice_fix'):
             try: lines = synth_fixed(list(lines), wd)
             except Exception as e:
-                alert(date, f'固定音色配音失敗，退回現行配音: {type(e).__name__}: {e}'); shutil.rmtree(f'{wd}/wav', ignore_errors=True); lines = synth(lines, wd)
+                alert(key, f'固定音色配音失敗，退回現行配音: {type(e).__name__}: {e}'); shutil.rmtree(f'{wd}/wav', ignore_errors=True); lines = synth(lines, wd)
         else: lines = synth(lines, wd)
         open(f'{wd}/lines.txt', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         out = f'{wd}/video.mp4'
-        renderer = make_video(wd, lines, got[1], date, out)
+        renderer = make_video(wd, lines, f'{wd}/hero.png', date, out)
         sha = hashlib.sha256(open(out, 'rb').read()).hexdigest()
-        info = dict(date=date, video=out, bytes=os.path.getsize(out), sha256=sha, event=p['title'], renderer=renderer, made_at=f'{datetime.now():%F %T}', secs=round(time.time()-t0))
+        info = dict(date=key, video=out, bytes=os.path.getsize(out), sha256=sha, event=p['title'], renderer=renderer, made_at=f'{datetime.now():%F %T}', secs=round(time.time()-t0))
         json.dump(info, open(marker, 'w'), ensure_ascii=False, indent=1)
-        log(f'完成 [{renderer}] {out} {info["bytes"]}B 耗時 {info["secs"]}s')
+        log(f'完成 [{key}][{renderer}] {out} {info["bytes"]}B 耗時 {info["secs"]}s'); return True
     except Exception as e:
-        alert(date, f'影片產線失敗: {type(e).__name__}: {e}'); return 1
-    if not a.no_publish:
-        publish_all(date)
-    return 0
+        alert(key, f'影片產線失敗(第{n}則): {type(e).__name__}: {e}'); return False
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--date', default=f'{datetime.now():%F}'); ap.add_argument('--force', action='store_true')
+    ap.add_argument('--no-publish', action='store_true')
+    ap.add_argument('--publish-only', action='store_true', help='只發布既有影片（07:10/07:25/07:40 三個 timer，各帶 --event N），不重產')
+    ap.add_argument('--event', type=int, default=1, help='第幾則事件（1~3；publish-only 用）'); a = ap.parse_args(); date = a.date
+    if a.publish_only:
+        key = keyof(date, a.event)
+        pl = open(f'{HERE}/state/publish.lock', 'w')  # 與產製鎖分開：發布不被產製擋住，三則發布也互不擋（各自不同時刻）
+        try: fcntl.flock(pl, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: log('已有發布實例執行中，跳過'); return 0
+        if not os.path.exists(f'{HERE}/state/{key}.video.json'):
+            log(f'{key} publish-only：無影片 marker（該日事件不足、無事件日，或產製失敗——失敗已於 06:00 告警）'); return 0
+        log(f'{key} publish-only 開始'); publish_all(key); return 0
+    lock = open(f'{HERE}/state/run.lock', 'w')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: log('已有實例執行中，跳過'); return 0
+    try:
+        wd = f'{HERE}/out/{date}'
+        got = fetch(date, wd)
+        if got is None: log(f'{date} hermes 無 04_final（無事件日），跳過'); return 0
+        sys.path.insert(0, HERE); import narration
+        text = open(got[0], encoding='utf-8').read()
+        total = len(narration.events(text)); cnt = max(1, min(MAX_EVENTS, total))
+        log(f'{date} 事件數（去重後）{total}，產製 {cnt} 則')
+    except Exception as e:
+        alert(date, f'取件失敗: {type(e).__name__}: {e}'); return 1
+    rc = 0
+    for n in range(1, cnt + 1):
+        ok = produce(date, n, text, got[1], a.force)
+        if not ok: rc = 1
+        elif not a.no_publish: publish_all(keyof(date, n))
+    return rc
 
 if __name__ == '__main__': sys.exit(main())

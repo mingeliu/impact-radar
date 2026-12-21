@@ -1,6 +1,6 @@
 # video/ — 影音與社群發布程式（本機端）
 
-晨報影片（06:00 產製、07:30 發布）與新趨勢影片（每日 14:00）的產線程式，原本只存在本機 `~/work/`，現納入 git 以便還原。
+晨報影片（06:00 產製最多 3 則事件、07:10／07:25／07:40 各發一則）與新趨勢影片（每日 14:00）的產線程式，原本只存在本機 `~/work/`，現納入 git 以便還原。
 架構總覽見 `../docs/ARCHITECTURE.md`，現況見 `../docs/STATUS.md`。**本目錄不含任何憑證值**。
 
 ## 目錄
@@ -9,7 +9,7 @@
 | `impact-radar-video/` | 晨報影片：`pipeline.py`（主流程）、`narration.py`、`synth_fixed.py`（BlueMagpie A 版 TTS）、`opusvideo.*`（opuscar 版型）、`hfvideo.py`/`mkvideo.py`（退回方案）、`yt_upload.py`、`fb_video.py`（本機轉發器）、`fb_video_publish.py`（**部署在 hermes**）、`yt_auth_*.py`（YouTube 授權輔助） |
 | `trend-video-sched/` | 新趨勢影片：`trend_video_daily.py`、`trendnarr.py`、`trendvideo.py`、`fb_video.py`、`fb_trend_publish.py`（**部署在 hermes**）、`trend_page.py`、`gate/trend_gate.py`（影子閘門）、自己的 `README.md`（回滾步驟） |
 | `social-publish/` | Threads／IG 發布與三平台文案：`social_publish.py`、`ig_reel_publish.py`（**部署在 hermes**）、`platform_copy.py` |
-| `systemd/` | `impact-radar-video.{service,timer}`（06:00 產製）、`impact-radar-video-publish.{service,timer}`（07:30 發布）、`trend-video.{service,timer}`（14:00） |
+| `systemd/` | `impact-radar-video.{service,timer}`（06:00 產製）、`impact-radar-video-publish@.service`＋`impact-radar-video-publish-{1,2,3}.timer`（07:10／07:25／07:40 發布第 1／2／3 則）、`trend-video.{service,timer}`（14:00） |
 | `install.sh` | 部署腳本（見下） |
 
 ## 佔位符
@@ -20,10 +20,10 @@ hermes 的帳號與位址不入庫（repo 為 public）：程式中以 `HERMES_U
 2. `HERMES_USER=… HERMES_HOST=… ./install.sh`
 3. 憑證（**不在 repo**，需自行放回；只列位置）：`~/.yt_oauth.json`（600，以 `yt_auth_url.py`／`yt_auth_exchange.py` 重新授權）、`~/.threads_token`（600）、`gh auth login`；FB／IG 的 Page token 與 App secret 只在 hermes `~/.env`。
 4. 把 `fb_video_publish.py`、`fb_trend_publish.py`、`ig_reel_publish.py` 複製到 hermes `~/video_publish/`。
-5. `systemctl --user daemon-reload`；`systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish.timer`；新趨勢另需 `touch ~/work/trend-video-sched/ENABLED` 與 `enable --now trend-video.timer`。
+5. `systemctl --user daemon-reload`；`systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish-{1,2,3}.timer`；新趨勢另需 `touch ~/work/trend-video-sched/ENABLED` 與 `enable --now trend-video.timer`。
 
 ## 排程（Asia/Taipei）
-- 06:00 `impact-radar-video.timer`（`Persistent=false`，`pipeline.py --no-publish` 只產製）；07:30 `impact-radar-video-publish.timer`（`pipeline.py --publish-only`）→ YT → FB Reels→ 粉專「🎬【影音版】」動態貼文連 YouTube（`FEED_POST_ENABLED=True`，與 06:30 主文分版，marker `fb_feed_posted.txt` 防重複）→ Threads → IG。各平台皆有 marker，重跑不重發。
+- 06:00 `impact-radar-video.timer`（`Persistent=false`，`pipeline.py --no-publish`）依 04_final 事件數（去重後，最多 3 則）逐則產製，KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；各則 marker 獨立，一則失敗不擋其他則。07:10／07:25／07:40 `impact-radar-video-publish-N.timer`（`pipeline.py --publish-only --event N`）→ YT → FB Reels → 粉專「🎬【影音版】」動態貼文連 YouTube → Threads → IG；事件不足的則數無 marker，發布時只記 log。各平台皆有 marker，重跑不重發。
 - 14:00 `trend-video.timer`（需 `ENABLED` 檔）→ `trend_video_daily.py`，KEY=`DATE-trend`，流程同上。
 - TTS 慢（約 14 分鐘／支、約 5GB RAM，scope `MemoryMax=6500M`）。
 

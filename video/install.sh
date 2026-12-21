@@ -10,5 +10,5 @@ for d in impact-radar-video trend-video-sched social-publish; do
   find "$DST/$d" -type f \( -name '*.py' -o -name '*.md' \) -exec sed -i "s#HERMES_USER@HERMES_HOST#${HERMES_USER}@${HERMES_HOST}#g; s#/home/HERMES_USER#/home/${HERMES_USER}#g" {} +
 done
 mkdir -p "$HOME/.config/systemd/user"; cp "$SRC"/systemd/* "$HOME/.config/systemd/user/"
-echo "完成。接著: systemctl --user daemon-reload && systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish.timer"
+echo "完成。接著: systemctl --user daemon-reload && systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish-{1,2,3}.timer"
 echo "新趨勢另需: touch ~/work/trend-video-sched/ENABLED && systemctl --user enable --now trend-video.timer"
