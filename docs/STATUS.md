@@ -49,6 +49,7 @@
 10. 影音端無外送告警（只寫 `logs/alerts.log`）；hermes 才有 Telegram 告警。
 11. Cloudflare 部署機制（推 main 自動建置）未驗證；本 repo 為 public，`docs/` 可能一併被站台公開服務（內容已確認不含金鑰）。
 12. 無發布成效回收機制（觀看／互動數據）。
+16. **hermes 推站台用 `push -f`**，曾抹掉 origin 的 docs／video（12-21 已補推並在三支腳本加 pull --rebase，詳 ARCHITECTURE §8）；12-22 03:00 build 後需回讀 origin 確認 `docs/`、`video/` 仍在（未驗證）。
 13. **憑證備份首次排程執行未驗**（12-21 02:30／02:50）；目前只驗過手動觸發的上傳與還原。
 14. 備份踩坑：host-agent 的 tar 以檔名（basename）攤平，同名來源會互相覆蓋（曾使 hermes `~/.env` 被 `~/.hermes/.env` 蓋掉）。已用 ExecStartPre 建立唯一檔名的 stage 樹解決；新增備份來源必須放進 stage 腳本，不可直接加路徑。
 15. 備份設計：Drive Inbox 內的 tar 在被 consolidator 歸檔成加密 restic 前為明文（設計如此，Inbox 僅備份帳號與專案共享）；hermes `~/backup-stage` 是憑證第二份明文副本（700/600）。

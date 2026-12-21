@@ -136,6 +136,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - 健康告警 `health_alert.py` 每 30 分檢查。尚無自動化的「發布成效回顧」（觀看／互動數據回收）——見 STATUS 未解。
 
 ## 8. 還原方式
+- **hermes 站台 `git push -f` 會抹掉 docs/、video/**（2026-12-21 發現：03:00 build 以舊基底強推，把當天已推的 docs／video 提交全部蓋掉，之後以 rebase 補推）。已在三支推站腳本（`global_impact_radar_unified.py`、`deep_analyzer.py`、`new_trend_publisher.py`，備份 `.bak-20261221-syncpush`）的 `push -f` 前加 `git pull --rebase origin <branch>`（失敗則 `rebase --abort` 退回舊行為）。仍是強推，人工提交與 hermes 並行推送若碰在同一分鐘仍有競態；每天 03:00 後回讀 origin 是否仍有 `docs/`。
 - **2026-12-21 發布時程調整（03:00 產文／06:30 主文／07:30 影音）**：hermes 的 `publish_fb.py`（`.bak-20261221-defer`）、`run_06_global_impact_radar_lib.sh`（同標籤備份）、crontab 備份 `~/crontab.bak-20261221-defer`；本機 `pipeline.py.bak-20261221-split`、`fb_video_publish.py.bak-20261221-nofeed`、systemd unit `*.bak-20261221-split`。回滾：還原備份、刪 crontab 的 06:30 行、`systemctl --user disable --now impact-radar-video-publish.timer`、timer 改回 03:40。
 - **憑證**：從 backup-vault 的 restic repo 還原（hermes-vm、claude-a1 各一個專案），步驟見 `docs/CREDENTIALS.md`。注意 tar 以 basename 攤平，來源須經 stage 樹給唯一檔名（`docs/backup/stage-*.sh`）。已驗證兩台還原後 sha256 一致。
 - **站台**：`git revert <build commit>` 後 push main（不要 `-f`）；hermes 站台 repo 為同一遠端。
