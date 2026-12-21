@@ -17,7 +17,9 @@ def sanitize(t, level=1):
     for a, b in r['table']: t = re.sub(a, b, t)
     if level >= 1:
         for a, b in r['generic']: t = re.sub(a, b, t)
-    if level >= 2: t = re.sub(r['strict_keep'], '', t)
+    if level >= 2:
+        for a, b in r.get('strict_generic', []): t = re.sub(a, b, t)
+        t = re.sub(r['strict_keep'], '', t)
     t = re.sub(r'\s+', ' ', t).strip()
     return re.sub(r'(?<=[一-鿿，。、？！：；]) | (?=[一-鿿，。、？！：；])', '', t)
 
