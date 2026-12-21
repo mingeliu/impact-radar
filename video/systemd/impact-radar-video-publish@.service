@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 影音發布（第 %i 則事件；四平台 YT／FB Reels＋影音版動態／Threads／IG）
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/pipeline.py --publish-only --event %i
+TimeoutStartSec=2h

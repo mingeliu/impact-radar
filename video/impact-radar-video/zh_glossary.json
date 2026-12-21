@@ -1,0 +1,21 @@
+{
+  "_doc": "英文→中文詞表（2026-12-21）。names：有通用中文名的公司／品牌；terms：一般技術名詞。不在表內的專名（OpenAI、Anthropic、Claude、GitHub、ChatGPT、Gemini、AI、GPU、API、B300 等型號）保留原文。比對不分大小寫、需為完整英文單字；網址與 #hashtag 不動。",
+  "names": {
+    "Nvidia": "輝達", "TSMC": "台積電", "Microsoft": "微軟", "Google": "谷歌", "Apple": "蘋果", "Amazon": "亞馬遜",
+    "Intel": "英特爾", "AMD": "超微", "Tesla": "特斯拉", "Samsung": "三星", "Qualcomm": "高通", "Broadcom": "博通",
+    "Micron": "美光", "SK Hynix": "SK海力士", "Foxconn": "鴻海", "Huawei": "華為", "Alibaba": "阿里巴巴",
+    "Tencent": "騰訊", "Baidu": "百度", "ByteDance": "字節跳動", "Oracle": "甲骨文", "Cisco": "思科", "Netflix": "網飛",
+    "Hacker News": "駭客新聞", "GitHub Trending": "GitHub 熱門榜"
+  },
+  "terms": {
+    "AI Agents": "AI智慧代理", "AI Agent": "AI智慧代理", "multi-agent": "多智慧代理", "Multi-Agent": "多智慧代理",
+    "Agents": "智慧代理", "Agent": "智慧代理", "agentic": "代理式",
+    "open source": "開源", "open-source": "開源", "benchmark": "基準測試", "framework": "框架", "startup": "新創公司", "startups": "新創公司",
+    "cloud": "雲端", "chips": "晶片", "chip": "晶片", "server": "伺服器", "servers": "伺服器", "supply chain": "供應鏈",
+    "tokens": "詞元", "token": "詞元", "prompt": "提示詞", "prompts": "提示詞", "inference": "推論", "workflow": "工作流程",
+    "plugin": "外掛", "dataset": "資料集", "data center": "資料中心", "large language model": "大型語言模型", "LLM": "大型語言模型",
+    "machine learning": "機器學習", "deep learning": "深度學習", "robot": "機器人", "robots": "機器人", "self-driving": "自動駕駛",
+    "electric vehicle": "電動車", "semiconductor": "半導體", "tariff": "關稅", "tariffs": "關稅", "roadmap": "路線圖",
+    "crawler": "爬蟲", "crawlers": "爬蟲", "scraper": "爬蟲"
+  }
+}
