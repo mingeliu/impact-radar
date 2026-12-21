@@ -1,8 +1,0 @@
-[Unit]
-Description=每日下午新趨勢影音（13:45 後；13:00 深度分析與 13:15 發布之後）
-[Timer]
-OnCalendar=*-*-* 14:00:00
-Persistent=false
-RandomizedDelaySec=0
-[Install]
-WantedBy=timers.target

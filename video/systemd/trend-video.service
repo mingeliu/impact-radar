@@ -1,9 +1,0 @@
-[Unit]
-Description=Impact Radar 每日新趨勢影音（只產出待審，不發布）
-After=network-online.target
-[Service]
-Type=oneshot
-WorkingDirectory=%h/work/trend-video-sched
-ExecStart=/usr/bin/python3 -I %h/work/trend-video-sched/trend_video_daily.py
-Nice=10
-TimeoutStartSec=4200

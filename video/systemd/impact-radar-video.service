@@ -1,7 +1,0 @@
-[Unit]
-Description=impact-radar 每日影音產線（06:00 只產製，不發布）（BlueMagpie 配音，無事件日跳過）
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/pipeline.py --no-publish
-TimeoutStartSec=2h
