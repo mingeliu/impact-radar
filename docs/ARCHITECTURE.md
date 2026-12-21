@@ -56,7 +56,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 - `impact-radar-video.timer` 每日 06:00（Asia/Taipei）→ `pipeline.py --no-publish`（只產製；07:30 `impact-radar-video-publish.timer` → `pipeline.py --publish-only` 發布）：唯讀 ssh 取當日 `04_final` → 旁白稿 → **BlueMagpie TTS（A 版固定音色）** → 渲染 → 驗證 → 發布。無事件日跳過。
 - **BlueMagpie A 版**（2026-12-20 使用者核准）：固定 voice 向量＋rate 1.0＋響度正規化＋去股票代碼；由 `synth_fixed.py` 在 systemd scope 內執行（MemoryMax≈6.5G，約 5GB RAM；RTF≈20+，50–80 秒片需約 14 分鐘）。失敗退回舊配音並寫 alert。
 - **opuscar 版型**（`opusvideo.py/css/js`，授權見 `CREDITS-opuscar.md`）→ 以 HyperFrames（Chrome headless）渲染；失敗順序退回 HyperFrames 動態版 → 靜態版，確保當日有片。1080x1920。
-- 發布步驟各自獨立、失敗只寫 `logs/alerts.log`：YouTube（`yt_upload.py`，OAuth，`state/DATE.yt.json` marker）→ FB Reels（粉專動態連 YT 貼文已於 2026-12-21 停用，`fb_video_publish.py` 的 `FEED_POST_ENABLED=False`；舊 marker `fb_feed_posted.txt` 不再產生）（`fb_video.py` 把影片送 hermes staging，由 hermes 的 `fb_video_publish.py` 發；marker `fb_reel_posted.txt`／`fb_feed_posted.txt`）→ Threads／IG（§3.6）。
+- 發布步驟各自獨立、失敗只寫 `logs/alerts.log`：YouTube（`yt_upload.py`，OAuth，`state/DATE.yt.json` marker）→ FB Reels → 粉專「🎬【影音版】」動態貼文連 YT（2026-12-21 曾停用、同日使用者改定案保留：Reels 在一般動態看不到；`FEED_POST_ENABLED=True`，與 06:30 主文標題／內文分版）（`fb_video.py` 把影片送 hermes staging，由 hermes 的 `fb_video_publish.py` 發；marker `fb_reel_posted.txt`／`fb_feed_posted.txt`）→ Threads／IG（§3.6）。
 - 設定 `config.json`：`fb_mode`、`yt_privacy`、`opus_enabled`、`social_mode`（off/dry/publish）。
 
 ### 3.2 Trends：選題來源與閘門（hermes `new_trend_collector.py`，2026-12-20 改）
@@ -93,7 +93,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 03:00 | hermes | 晨間快報主產線（選題→分析→閘門→股價→建站；**不發 FB 主文**（`publish_fb.py --defer-post`，建站網址存 `fb_main_deferred.json`）；約 5–15 分） |
 | 06:00 | 本機 | 晨報影片只產製：TTS 約 14 分＋渲染（`pipeline.py --no-publish`，約 20 分） |
 | 06:30 | hermes | FB 主文（crontab `publish_fb.py`；沿用 03:00 網址、marker `fb_posted_main.txt` 防重複） |
-| 07:30 | 本機 | 晨報影片發布（`pipeline.py --publish-only`）→ YT → FB Reels → Threads → IG（動態連 YouTube 貼文 2026-12-21 取消） |
+| 07:30 | 本機 | 晨報影片發布（`pipeline.py --publish-only`）→ YT → FB Reels → Threads → IG（含影音版動態貼文） |
 | 04:00 | hermes | 新趨勢選題（排序＋影子閘門）＋分析 |
 | 05:30 | hermes | 影子管線（對照） |
 | 08:00／11:00 | hermes | FB 逐則發文 |

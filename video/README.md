@@ -23,7 +23,7 @@ hermes 的帳號與位址不入庫（repo 為 public）：程式中以 `HERMES_U
 5. `systemctl --user daemon-reload`；`systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish.timer`；新趨勢另需 `touch ~/work/trend-video-sched/ENABLED` 與 `enable --now trend-video.timer`。
 
 ## 排程（Asia/Taipei）
-- 06:00 `impact-radar-video.timer`（`Persistent=false`，`pipeline.py --no-publish` 只產製）；07:30 `impact-radar-video-publish.timer`（`pipeline.py --publish-only`）→ YT → FB Reels（粉專動態連 YouTube 貼文已於 2026-12-21 停用，`FEED_POST_ENABLED=False`）→ Threads → IG。各平台皆有 marker，重跑不重發。
+- 06:00 `impact-radar-video.timer`（`Persistent=false`，`pipeline.py --no-publish` 只產製）；07:30 `impact-radar-video-publish.timer`（`pipeline.py --publish-only`）→ YT → FB Reels→ 粉專「🎬【影音版】」動態貼文連 YouTube（`FEED_POST_ENABLED=True`，與 06:30 主文分版，marker `fb_feed_posted.txt` 防重複）→ Threads → IG。各平台皆有 marker，重跑不重發。
 - 14:00 `trend-video.timer`（需 `ENABLED` 檔）→ `trend_video_daily.py`，KEY=`DATE-trend`，流程同上。
 - TTS 慢（約 14 分鐘／支、約 5GB RAM，scope `MemoryMax=6500M`）。
 

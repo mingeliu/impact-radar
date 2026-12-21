@@ -22,7 +22,7 @@
 | 03:00 | hermes | （2026-12-21 起）只產文＋建站，不發 FB 主文（log 應有 `[DEFER]`，`fb_main_deferred.json` 存在、`fb_posted_main.txt` 不存在） |
 | 06:00 | 本機 | 晨報影片只產製（`--no-publish`），確認 `state/DATE.video.json` |
 | 06:30 | hermes | FB 主文（cron `publish_fb.py`，沿用 03:00 建站網址，marker 防重複；log `~/.hermes/logs/fb_main_0630.log`） |
-| 07:30 | 本機 | 晨報影片發布（`--publish-only`）：YT／FB Reels／Threads／IG；粉專動態連 YouTube 貼文已取消 |
+| 07:30 | 本機 | 晨報影片發布（`--publish-only`）：YT／FB Reels／Threads／IG；07:30 後粉專另有「🎬【影音版】」動態貼文（連 YouTube，首次新版文案 12-22 未驗） |
 | 04:00 | hermes | 新趨勢蒐集（新選題路徑首次） |
 | 08:00／11:00 | hermes | FB 逐則發文（並確認是否與 03:00 重複） |
 | 12:45 | hermes | 新趨勢發佈 |

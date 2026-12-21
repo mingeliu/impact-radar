@@ -28,14 +28,14 @@ def call(method, url, data=None, headers=None):
     req = urllib.request.Request(url, data, method=method, headers=headers or {})
     try: return json.load(urllib.request.urlopen(req, timeout=300, context=CTX))
     except urllib.error.HTTPError as e: raise SystemExit(f'HTTP {e.code} {red(e.read()[:400])}')
-FEED_POST_ENABLED = False  # 2026-12-21 使用者定案取消；改 True 即恢復
+FEED_POST_ENABLED = True  # 2026-12-21 使用者定案：保留（Reels 在一般動態看不到）；07:30 影音發布後發，與 06:30 主文分版
 def feed_post(d, meta, vid):
     """另發粉專動態貼文連結 YouTube Shorts（標題+網站連結；link=meta.yt_url → 動態牆顯示影片卡；無 yt_url 則不發並回報失敗）。marker: fb_feed_posted.txt 防重複。失敗不影響 Reels（回傳 False）。"""
     if not FEED_POST_ENABLED: print('動態貼文（連 YouTube）已停用（2026-12-21 定案：06:30 發主文、07:30 只發影音，避免重複）'); return True
     fm = f'{d}/fb_feed_posted.txt'
     if os.path.exists(fm): print('動態貼文已發過(marker)，跳過', open(fm).read().strip()); return True
     if not meta.get('yt_url'): print('動態貼文跳過：無 YouTube 連結'); return False
-    msg = f"{meta['title'].replace(' #Shorts', '')}\n\n完整報告：{meta['link']}\n【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#台股 #全球衝擊雷達"
+    msg = f"🎬【影音版】{meta['title'].replace(' #Shorts', '')}\n\n▶ 60 秒看重點（YouTube Shorts）\n完整報告：{meta['link']}\n【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#台股 #全球衝擊雷達 #影音版"
     try:
         r = call('POST', f'{G}/{PAGE}/feed', urllib.parse.urlencode(dict(message=msg, link=meta['yt_url'], access_token=TOKEN)).encode())
     except SystemExit as e: print('動態貼文失敗:', e); return False
