@@ -170,13 +170,32 @@ def make_video(wd, lines, hero, date, out):
     if r.returncode: raise RuntimeError(f'合成失敗: {r.stderr[-300:]}')
     log(r.stdout.strip()); shutil.rmtree(f'{wd}/frames', ignore_errors=True); return 'static'
 
+def publish_all(date):
+    fb_pub = CFG.get('fb_mode') == 'publish'  # 使用者 2026-12-19 核准真發；config.json 改回 dry-run 即停
+    for name, cmd in (('YT', [sys.executable, '-I', f'{HERE}/yt_upload.py', date]), ('FB', [sys.executable, '-I', f'{HERE}/fb_video.py', date] + (['--publish'] if fb_pub else []))):
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, env=dict(os.environ, **({'FB_VIDEO_CONFIRM': 'yes-publish'} if fb_pub and name == 'FB' else {})))
+        log(f'{name} rc={r.returncode} {(r.stdout + r.stderr).strip()[-300:]}')
+        if r.returncode: alert(date, f'{name} 發布步驟失敗 rc={r.returncode}')
+    # Threads + IG Reels（2026-12-20 加；config.json social_mode: off(預設)/dry/publish；失敗只 alert，不影響其他步驟）
+    try:
+        sp = os.path.expanduser('~/work/social-publish/social_publish.py')
+        if CFG.get('social_mode', 'off') != 'off' and os.path.exists(sp):
+            r = subprocess.run([sys.executable, '-I', sp, HERE, date, '--publish'], capture_output=True, text=True, timeout=3000, env=dict(os.environ, SOCIAL_CONFIRM='yes-publish'))
+            log(f'SOCIAL rc={r.returncode} {(r.stdout + r.stderr).strip()[-300:]}')
+            if r.returncode: alert(date, f'SOCIAL(Threads/IG) 步驟失敗 rc={r.returncode}')
+    except Exception as e: alert(date, f'SOCIAL 步驟例外 {type(e).__name__}: {e}')
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--date', default=f'{datetime.now():%F}'); ap.add_argument('--force', action='store_true')
-    ap.add_argument('--no-publish', action='store_true'); a = ap.parse_args(); date = a.date
+    ap.add_argument('--no-publish', action='store_true')
+    ap.add_argument('--publish-only', action='store_true', help='2026-12-21：只發布既有影片（07:30 timer），不重產'); a = ap.parse_args(); date = a.date
     lock = open(f'{HERE}/state/run.lock', 'w')
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError: log('已有實例執行中，跳過'); return 0
     marker = f'{HERE}/state/{date}.video.json'
+    if a.publish_only:
+        if not os.path.exists(marker): log(f'{date} publish-only：無影片 marker（無事件日，或 06:00 產製失敗——失敗已於 06:00 告警）'); return 0
+        log(f'{date} publish-only 開始'); publish_all(date); return 0
     if os.path.exists(marker) and not a.force: log(f'{date} 已產過影片(marker)，跳過'); return 0
     wd = f'{HERE}/out/{date}'; t0 = time.time()
     try:
@@ -201,19 +220,7 @@ def main():
     except Exception as e:
         alert(date, f'影片產線失敗: {type(e).__name__}: {e}'); return 1
     if not a.no_publish:
-        fb_pub = CFG.get('fb_mode') == 'publish'  # 使用者 2026-12-19 核准真發；config.json 改回 dry-run 即停
-        for name, cmd in (('YT', [sys.executable, '-I', f'{HERE}/yt_upload.py', date]), ('FB', [sys.executable, '-I', f'{HERE}/fb_video.py', date] + (['--publish'] if fb_pub else []))):
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, env=dict(os.environ, **({'FB_VIDEO_CONFIRM': 'yes-publish'} if fb_pub and name == 'FB' else {})))
-            log(f'{name} rc={r.returncode} {(r.stdout + r.stderr).strip()[-300:]}')
-            if r.returncode: alert(date, f'{name} 發布步驟失敗 rc={r.returncode}')
-        # Threads + IG Reels（2026-12-20 加；config.json social_mode: off(預設)/dry/publish；失敗只 alert，不影響其他步驟）
-        try:
-            sp = os.path.expanduser('~/work/social-publish/social_publish.py')
-            if CFG.get('social_mode', 'off') != 'off' and os.path.exists(sp):
-                r = subprocess.run([sys.executable, '-I', sp, HERE, date, '--publish'], capture_output=True, text=True, timeout=3000, env=dict(os.environ, SOCIAL_CONFIRM='yes-publish'))
-                log(f'SOCIAL rc={r.returncode} {(r.stdout + r.stderr).strip()[-300:]}')
-                if r.returncode: alert(date, f'SOCIAL(Threads/IG) 步驟失敗 rc={r.returncode}')
-        except Exception as e: alert(date, f'SOCIAL 步驟例外 {type(e).__name__}: {e}')
+        publish_all(date)
     return 0
 
 if __name__ == '__main__': sys.exit(main())
