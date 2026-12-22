@@ -1,0 +1,48 @@
+"""站台推送（2026-12-22 取代 push -f）：先 pull --rebase，再一般 push；任何一步失敗都停下並告警，絕不強推。
+回傳 (ok, 訊息)。呼叫端：global_impact_radar_unified.build_static_site_and_deploy／deep_analyzer／new_trend_publisher。"""
+import os, subprocess, urllib.parse, urllib.request
+
+
+def _alert(text):
+    try:
+        env = {}
+        for l in open(os.path.expanduser('~/.env'), encoding='utf-8'):
+            if '=' in l and not l.startswith(('#', ' ')):
+                k, v = l.rstrip('\n').split('=', 1); env[k.strip()] = v.strip().strip('\'"')
+        t, c = env.get('TELEGRAM_BOT_TOKEN'), env.get('TELEGRAM_CHAT_ID')
+        if t and c:
+            urllib.request.urlopen(urllib.request.Request(f'https://api.telegram.org/bot{t}/sendMessage',
+                data=urllib.parse.urlencode(dict(chat_id=c, text=text)).encode()), timeout=10)
+    except Exception:
+        pass
+
+
+def _run(args, cwd, timeout=180):
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+
+
+def safe_push(repo_dir, branch, tag='site'):
+    try:
+        r = _run(['git', 'pull', '--rebase', '-q', 'origin', branch], repo_dir)
+        if r.returncode != 0:
+            # 衝突只在「建站產物」（非 docs/、video/）→ 以本次 build 為準自動續行；碰到 docs/ video/ 或其他情形 → 中止告警
+            for _ in range(20):
+                conf = _run(['git', 'diff', '--name-only', '--diff-filter=U'], repo_dir).stdout.split()
+                if not conf or any(f.startswith(('docs/', 'video/')) for f in conf):
+                    break
+                _run(['git', 'checkout', '--theirs', '--'] + conf, repo_dir)   # rebase 中 theirs＝正在重放的本機 build
+                _run(['git', 'add', '--'] + conf, repo_dir)
+                r = subprocess.run(['git', '-c', 'core.editor=true', 'rebase', '--continue'], cwd=repo_dir, capture_output=True, text=True)
+                if r.returncode == 0:
+                    break
+            if r.returncode != 0:
+                _run(['git', 'rebase', '--abort'], repo_dir)
+                msg = f'[{tag}] pull --rebase 失敗（衝突涉及 docs/video 或無法自動解），已停止推送、未強推。本機已 commit 待人工處理：{(r.stderr or r.stdout)[-200:]}'
+                _alert('⚠️ 全球衝擊雷達站台推送中止：' + msg); return False, msg
+        p = _run(['git', 'push', 'origin', branch], repo_dir)
+        if p.returncode != 0:
+            msg = f'[{tag}] push 被拒（非 fast-forward 或認證）：{(p.stderr or p.stdout)[-200:]}；未強推'
+            _alert('⚠️ 全球衝擊雷達站台推送失敗：' + msg); return False, msg
+        return True, 'ok'
+    except Exception as e:
+        msg = f'[{tag}] 推送例外 {type(e).__name__}：{e}'; _alert('⚠️ ' + msg); return False, msg
