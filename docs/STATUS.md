@@ -64,6 +64,11 @@
 - 今日影片：07:53 手動補產 `pipeline.py --no-publish`，再以 `--publish-only --event 1` 補發。
 - **再次被 hermes `push -f` 洗掉**：12-22 建站推送使 origin 失去 docs/ 與 video/（含 e4cbbd8d）；本 commit 自 e4cbbd8d 還原。根治需讓 hermes 站台推送不用 `-f` 或改用獨立 repo／分支（待使用者決定）。
 
+## FB token 過期根因與長效化（2026-12-22）
+- 根因：12-21 13:53 `~/.env` 的 FB token 被換成短效 user token 衍生的 Page token（expires_at=12-21 15:00），原本的不過期 Page token（12-20 19:56 簽發）被覆蓋。已還原；FB 主文／Reels／影音版動態／IG 今日已補發（FB 主文 post_id 1056878887509833_122109191492584066；IG media 17979354003232405）。
+- 新增 `fb_token_tool.py`（install 長效化＋check 每日 02:30 監看＋Telegram 告警）；詳見 docs/CREDENTIALS.md「FB Page token」段。
+- 未完成：data access 將於 2027-03-21 到期（約 03-07 起告警）；`~/.fb_page_token_new`（claude-a1）與過期備份 `.env.bak-20261222-expiredtoken` 確認後應刪。告警通道的 Telegram 實發尚未實測（只以 stub 驗證觸發邏輯）。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。

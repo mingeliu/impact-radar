@@ -6,7 +6,7 @@
 ### hermes（Tailscale 內網主機，使用者家目錄下；檔案權限皆 600）
 | 檔案 | 鍵名（不列值） | 用途 |
 |---|---|---|
-| `~/.env` | `FB_PAGE_ID`、`FB_ACCESS_TOKEN`、`FB_PAGE_ACCESS_TOKEN`（長效 Page token，FB／IG 發布）、`FB_APP_SECRET`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`、`FINMIND_API_KEY`、`HERMES_LLM_TOKEN`、`HERMES_LLM_FALLBACK_TOKEN` | 主產線、FB／IG 發布、告警 |
+| `~/.env` | `FB_PAGE_ID`、`FB_ACCESS_TOKEN`、`FB_PAGE_ACCESS_TOKEN`（Page token，FB／IG 發布；**必須 type=PAGE 且 expires_at=0**）、`FB_APP_ID`（公開識別碼）、`FB_APP_SECRET`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`、`FINMIND_API_KEY`、`HERMES_LLM_TOKEN`、`HERMES_LLM_FALLBACK_TOKEN` | 主產線、FB／IG 發布、告警 |
 | `~/.hermes/.env` | `GEMINI_API_KEY`、`NVIDIA_API_KEY`、`HERMES_CUSTOM_DEVELOPER_AMD_COM_CN_API_KEY`／`…KEY2`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_ALLOWED_USERS`、`TELEGRAM_HOME_CHANNEL` | hermes agent／LLM |
 | `~/.env.bak-20261220-newtoken`、`~/.env.bak-20261208013628` | 舊版 `.env` | 舊值備份，確認不再需要後應刪除 |
 | `~/.hermes/auth.json` | （hermes 登入狀態） | |
@@ -43,3 +43,14 @@
 - hermes：首傳 18MB 成功；歸戶為 restic 快照；以 sshca 端 restic 還原 `latest` 到暫存目錄（2371 檔、25.5MiB），`main.env`、`hermes.env`、`hermes-auth.json`、`site-git-config` 的 sha256 與 hermes 原檔**全部一致**、權限 600；暫存目錄已刪除。
 - claude-a1：首傳成功並歸戶；還原 `latest`（47 檔、420KiB）後 `.threads_token`、`.yt_oauth.json`、`.yt_client.json`、`.hf_token_tmp`、`hosts.yml`、SSH 私鑰的 sha256 與原檔全部一致、權限 600；暫存目錄已刪除。
 - 兩台下一次排程（12-21 02:30／02:50）尚未實跑，屬未驗證。
+
+
+## FB Page token：型別、事故與長效化（2026-12-22）
+- **事故證據**（debug_token，未輸出 token 值）：2026-12-20 19:56 簽發的 `.env.bak-20261221-iginsights` token＝`type=PAGE, expires_at=0（不過期）, data_access_expires_at=2027-03-21, 26 個 scope（含 pages_manage_posts、instagram_content_publish）`，且仍有效。2026-12-21 13:53 `~/.env` 被換成另一組 240 字元 token：`type=PAGE` 但 `expires_at=2026-12-21 15:00`——這是由**短效 user token（未做 fb_exchange_token 長效交換）**衍生的 Page token，約 1 小時後失效，造成 12-22 FB／IG 全數失敗。
+- **處置**：2026-12-22 把 `~/.env` 兩個 FB token 還原為不過期那組（過期那組備份 `~/.env.bak-20261222-expiredtoken`），FB 主文、Reels、影音版動態、IG 皆已補發成功。
+- **正確取得方式**（Page token 不過期的條件：由「長效 user token」換得）：短效 user token →`fb_exchange_token`（需 app id＋secret）→ 60 天長效 user token → `GET /me/accounts` → 該粉專 `access_token`（`expires_at=0`）。**直接用圖形 API Explorer 的粉專 token 或短效 user 衍生者會在數小時內失效。** 也可用 BM system user token（不過期）。
+- **工具**：`~/.hermes/scripts/fb_token_tool.py`（repo 鏡像 `video/ops/fb_token_tool.py`）。
+  - 使用者只需貼一次新 token（user／Page／system user 皆可）：`python3 ~/.hermes/scripts/fb_token_tool.py install --file <含 token 的暫存檔>`（或 stdin），完成後刪暫存檔。不要把 token 放在指令列。
+  - 它自動判型別、必要時 exchange、取該粉專 Page token，驗證 `type=PAGE`＋`expires_at=0`＋有 `pages_manage_posts`／`instagram_content_publish`＋屬於 `FB_PAGE_ID` 才寫入 `~/.env`（先備份 `.env.bak-DATE-fbtool`）；任一項不過就拒絕寫入。`--dry` 只驗證。
+- **到期監看**：hermes crontab `30 2 * * *` 跑 `fb_token_tool.py check`（早於 03:00 產文），log `~/.hermes/logs/fb_token_check.log`。告警（Telegram，同狀態一天一次）：token 失效、`expires_at` 剩 ≤7／≤1 天、`data_access_expires_at` 剩 ≤14／≤3 天。目前 `data_access_expires_at=2027-03-21`，約 2027-03-07 起會開始告警，屆時需使用者重新授權一次（Page token 本身不過期，但 data access 到期後 API 會拒絕）。
+- **使用者最小步驟（日後 token 失效或 data access 到期時）**：到 Graph API Explorer／Meta 授權流程取得該 App 的 user token（勾選粉專＋IG 發布權限），存成暫存檔，執行上面的 `install`，其餘自動。想一勞永逸可在 Business Manager 建 system user（指派此粉專＋IG 資產、勾 `pages_manage_posts`／`instagram_content_publish`／`pages_read_engagement`），用其 token 同一指令安裝（system user token 不過期、不受 60 天／data access 限制較少）。
