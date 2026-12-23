@@ -125,6 +125,17 @@
   3. **自訓（從頭）**：`pretrained_model_path: null`，README 建議從頭至少 50 萬步；可商用語料候選：AISHELL-1/3（Apache-2.0，但為中國大陸口音）、Common Voice zh-TW（CC0，品質不一）、BlueMagpie 自己合成的語音（輸出可自由使用，可蒸餾成快速模型）。**找不到高品質且可商用的台灣腔真人語料**；GPU 時數與費用本機無法實測，未估算，需先決定資料與規模。
   4. 在確認前，BertVITS2pp 只限試聽／內部評估，不進產線、不發布。
 
+## 原版 Bert-VITS2 底模授權查證（2026-12-23，只查）
+- **結論：未標示（不能視為可商用）；程式碼為 AGPL-3.0。**
+- 證據：
+  - 程式碼：https://github.com/fishaudio/Bert-VITS2 ，LICENSE＝**AGPL-3.0**（API `license.spdx_id`）；README 無權重授權、無訓練資料說明，只有使用限制聲明（禁止違反中華人民共和國法律、禁止政治用途），並說明專案已轉向 Fish-Speech（半棄坑）。
+  - v2.3 官方底模：release 頁（https://github.com/fishaudio/Bert-VITS2/releases/tag/v2.3 ）寫 Base model＝https://huggingface.co/OedoSoldier/Bert-VITS2-2.3 ；該 HF 頁 card **無 license 欄位**，README 只有 gin_channels 提醒；無資料來源。
+  - 日文 Extra 底模：https://huggingface.co/Stardust-minus/Bert-VITS2-Japanese-Extra 標 **AGPL-3.0**；release 僅寫「日文資料約 800 小時單語」，**來源未揭露**。
+  - 中文 Extra／Extra-v2 底模：release 說明放在 openi（OpenI 啟智社群）平台，**無 GitHub／HF 授權標示，頁面本機無法驗證**（連線逾時）；Extra 版使用 IDEA-CCNL Erlangshen-MegatronBert-1.3B 當 BERT（該模型自身授權未查）。
+  - 社群常見衍生（HF 搜尋）：Style-Bert-VITS2 系列標示混雜——cc-by-sa-4.0、cc-by-nc-4.0、mit、agpl-3.0、unknown；多數沿用其訓練語料授權（例如 litagin/style_bert_vits2_jvnv 明寫「繼承 JVNV 語料 CC-BY-SA-4.0」），不是底模授權。無單一「可商用中文底模」的明確依據。
+- 判讀：AGPL 約束的是程式碼（自架並對外提供網路服務時須提供原始碼）；以其產生的音訊本身是否受約束屬法律判斷，未驗證。權重本身無明示授權、訓練語料不公開，商用風險與 BertVITS2pp base 相同（見上節），**不建議當作可商用替代**。
+- 結論連動：可商用且授權清楚的現成選項仍是 BlueMagpie（Apache-2.0）；其他路徑見上節（向作者確認／可商用語料自訓）。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
