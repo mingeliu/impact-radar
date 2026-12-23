@@ -15,12 +15,12 @@ NAMES = {
     '21': ('復古電視', 5), '22': ('便利貼牆', 5), '23': ('工業銘牌', 5), '24': ('櫻花粉', 6), '25': ('深海聲納', 6),
     '26': ('交通號誌', 5), '27': ('郵票明信片', 4), '28': ('包浩斯', 3), '29': ('森林', 6), '30': ('星圖', 6),
 }
-ENABLED = ('01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '26', '27', '28')   # 模板完成者才可列入；其餘不得被選中
+ENABLED = tuple(sorted(NAMES))   # 30 種模板全數完成。淘汰某種＝從這裡排除該 id，並同時把下方錨點改到下一個製作日（做法見 docs/ARCHITECTURE.md §3.8）
 STYLES = {k: dict(id=k, name=n, batch=b, enabled=k in ENABLED) for k, (n, b) in NAMES.items()}
 
 def rotation_pool():
-    """可輪替清單。01 是退路／關閉輪替時的預設，第 6 批正式納入前不佔輪替日。"""
-    return [k for k in sorted(STYLES) if STYLES[k]['enabled'] and k != DEFAULT]
+    """可輪替清單（含 01；01 同時是退路與關閉輪替時的預設）。"""
+    return [k for k in sorted(STYLES) if STYLES[k]['enabled']]
 
 # 輪替錨點：ANCHOR_DAY 輪到 ANCHOR_ID，之後逐日往下。清單變長時把錨點設在已公告的日期，當天風格不跳掉。
 ANCHOR_DAY, ANCHOR_ID = _date(2026, 12, 24), '19'

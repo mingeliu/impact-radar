@@ -87,14 +87,17 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - IG Reels：前 125 字內放【台股／新趨勢】＋關鍵字；5–8 hashtag；封面字兩行並自動產 1080x1920 封面圖。
 - Threads：短文案＋1–2 hashtag＋提問結尾。FB 維持原文案。
 
-### 3.8 視覺風格輪替（2026-12-23 第 1～5 批；程式預設關閉，本機 config 已啟用）
-- `style_registry.py`：30 個 id（01–30）、名稱、批次、`enabled`；只有模板完成者 enabled（01～23、26～28）。可輪替清單＝enabled 去掉 01（25 種，依 id 排序）；以錨點 `ANCHOR_DAY=2026-12-24`／`ANCHOR_ID=19` 起逐日往下（12-25＝20、12-26＝21、12-27＝22…）。清單再變長時，把錨點改成施工後下一個製作日與已公告的風格，當天才不會跳掉。
+### 3.8 視覺風格輪替（2026-12-23～24 第 1～6 批，30 種滿池；程式預設關閉，本機 config 已啟用）
+- 30 種清單：01 Broadcast News、02 財經終端機、03 報紙頭版、04 極簡白、05 雷達掃描、06 霓虹夜、07 雜誌封面、08 筆記本、09 紅黑警報、10 粉彩卡片、11 工程藍圖、12 黑金、13 夜市招牌、14 漫畫分鏡、15 等高線地圖、16 像素電玩、17 水墨、18 機場看板、19 K線盤面、20 衛星雲圖、21 復古電視、22 便利貼牆、23 工業銘牌、24 櫻花粉、25 深海聲納、26 交通號誌、27 郵票明信片、28 包浩斯、29 森林、30 星圖。
+- `style_registry.py`：id、名稱、批次、`enabled`。輪替規則：enabled 的 id 依序排列（含 01），以錨點 `ANCHOR_DAY=2026-12-24`／`ANCHOR_ID=19` 起每天往下一個，到 30 接 01；滿池 30 天一輪。同一天晨報三則與新趨勢同風格。
+- 01 Broadcast News 即原本的 `opusvideo` 版型（不經主題層），也是退路與關閉輪替時的預設。
+- **淘汰方式**：(1) 看數據：`state/KEY.video.json` 的 `style`＝實際用的風格，同 KEY 的 `state/KEY.yt.json` 的 `id` 對 `yt_stats.py` 輸出的觀看數（需 YouTube `youtube.readonly` 授權）。每種風格 30 天只輪到一天（最多 4 支），樣本少、受當天題材影響，建議累積 2～3 輪再判斷。(2) 停用：在 `ENABLED` 排除該 id，**同時把 `ANCHOR_DAY`／`ANCHOR_ID` 改成下一個製作日與原本該輪到的風格**（否則整串日期會位移；錨點 id 本身被停用而未改錨點時，挑選會出錯並整天退回 01）。(3) 跑 `tests/test_styles.py`（池大小與映射的期望值要跟著改）。
 - 開關在 `~/work/impact-radar-video/config.json`（晨報與新趨勢共用）：`"style_rotation": true` 啟用輪替；`"style_fixed": "07"` 指定單一風格（優先）；兩者皆無＝01。
 - `style_themes.py`：沿用 `opusvideo` 排版引擎（資訊結構、斷行縮字不變），後製換配色、單一標頭、背景、卡片樣式，並把進場動畫排成一次一個；`opusvideo.*` 本身未改。
 - 退路：晨報 風格 → 01 opuscar → HyperFrames → 靜態版；新趨勢 風格 → 01（新趨勢原本就沒有 HyperFrames／靜態退路）。風格渲染逾時上限同 opuscar（900 s），最壞情況每則多耗一次逾時。
 - marker（`state/KEY.video.json`）：`renderer`（theme／opuscar／hyperframes／static）、`style`（實際用的 id；hyperframes／static 為 null）、`style_selected`（當日應用的 id）。
 - 測試（不發布）：`tests/test_styles.py`、`tests/test_style_marker.py`、`style_pilot.py`（試點渲染）、`style_variant.py`＋`style_check.js`（版面壓力檢查）、`style_fallback_test.py`、`style_trend_pilot.py`。
-- 還原：`config.json` 移除 `style_rotation`／`style_fixed`（即回 01）；程式還原用各檔 `*.bak-20261223-style`；只退第 5 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch5`；只退第 4、5 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch4`；只退第 3、4 批用同四檔的 `.bak-20261223-batch3`；只退第 2、3 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch2`。
+- 還原：`config.json` 移除 `style_rotation`／`style_fixed`（即回 01）；程式還原用各檔 `*.bak-20261223-style`；只退第 6 批用 `style_themes.py`／`style_registry.py`／`style_pilot.py`／`tests/test_styles.py` 的 `.bak-20261224-batch6`；只退第 5 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch5`；只退第 4、5 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch4`；只退第 3、4 批用同四檔的 `.bak-20261223-batch3`；只退第 2、3 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch2`。
 
 ## 4. 完整每日時間表（台北時間）
 | 時間 | 位置 | 事件 |

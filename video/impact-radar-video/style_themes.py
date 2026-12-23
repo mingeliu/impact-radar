@@ -1,4 +1,4 @@
-"""新風格（02～23、26～28）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
+"""新風格（02～30）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
 只改配色、單一標頭、背景圖案、卡片樣式，並把進場動畫排成一次一個。不改 opusvideo 本身（01 不受影響）。
 對外：build(sid, lines, wav_dir, date, final_text, outdir, src_assets) → 秒數；apply(doc, sid, date, brand, sub) → doc（新趨勢線用）。
 任何結構對不上就丟例外，由呼叫端退回 01。"""
@@ -538,6 +538,93 @@ def decor_traffic():
     s += _txt(56, 1900, '國道 1 號 · 全球 → 台股', '#FFFFFF', 34, 1, 'start', False, 4) + _txt(1024, 1900, 'DRIVE SAFE', '#FFD100', 34, 1, 'end', True, 4)
     return _svg(s)
 
+# ---------------- 24 櫻花粉
+def _bloom(x, y, r, c='#FF9DBB', o=1):
+    p = ''.join(f'<path d="M0 0 C{-r * .75:.1f} {-r * .35:.1f} {-r * .6:.1f} {-r * 1.15:.1f} {-r * .16:.1f} {-r:.1f} L0 {-r * .82:.1f} L{r * .16:.1f} {-r:.1f} C{r * .6:.1f} {-r * 1.15:.1f} {r * .75:.1f} {-r * .35:.1f} 0 0 Z" fill="{c}" transform="rotate({a})"/>' for a in range(0, 360, 72))
+    return f'<g transform="translate({x} {y})" opacity="{o}">{p}<circle r="{r * .18:.1f}" fill="#B8325F"/></g>'
+def _petal(x, y, r, rot, o=.8): return f'<path transform="translate({x} {y}) rotate({rot})" d="M0 {-r} C{r} {-r * .5:.0f} {r * .5:.0f} {r} 0 {r * .6:.0f} C{-r * .5:.0f} {r} {-r} {-r * .5:.0f} 0 {-r} Z" fill="#FF9DBB" opacity="{o}"/>'
+def head_sakura(date, brand, sub):
+    s = (_rect(0, 0, W, 204, '#FFC9D9')
+         + '<path d="M1090 28 C940 40 860 66 760 40 M930 48 C900 90 850 110 800 112" fill="none" stroke="#6B3A3F" stroke-width="9" stroke-linecap="round"/>'
+         + ''.join(_bloom(x, y, r, c) for x, y, r, c in ((768, 40, 30, '#FF8FB1'), (858, 52, 22, '#FFF0F4'), (806, 112, 26, '#FF8FB1'), (1010, 34, 26, '#FFF0F4'), (940, 46, 18, '#FF8FB1')))
+         + _bloom(90, 92, 48, '#FF7FA6') + _rect(0, 198, W, 6, '#B8325F'))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(162, 44, brand, 72, '#4A1830', BOLD) + _t(164, 146, sub + ' · 花見', 22, '#8A2448', 'letter-spacing:4px')
+            + _t(624, 136, date, 34, '#4A1830', MONO + 'text-align:right', 400))
+def decor_sakura():
+    s = ''.join(_petal(x, y, r, a) for x, y, r, a in ((22, 300, 16, 30), (1060, 420, 18, -40), (30, 640, 12, 75), (1052, 800, 14, 15), (24, 1010, 18, -20), (1058, 1190, 12, 60), (28, 1390, 14, -65), (1050, 1540, 18, 35), (34, 1700, 14, 10), (300, 232, 12, 50), (690, 228, 10, -30)))
+    s += _bloom(1040, 250, 46, '#FFB3C8', .8) + _bloom(20, 1600, 60, '#FFB3C8', .7)
+    s += f'<path d="M0 1810 C200 1750 380 1800 540 1776 C760 1742 900 1800 1080 1762 L1080 1920 L0 1920 Z" fill="#F7AFC4"/>'
+    s += ''.join(_petal(x, 1800 + (x * 7) % 34, 13, (x * 13) % 180, .95) for x in range(40, W, 90))
+    s += _txt(56, 1892, '櫻花前線 · 全球 → 台股', '#4A1830', 34, 1, 'start', False, 4) + _txt(1024, 1892, 'SAKURA EDITION', '#8A2448', 30, 1, 'end', True, 4)
+    return _svg(s)
+
+# ---------------- 25 深海聲納
+def _wave(x0, x1, y, amp, step, c, sw, o):
+    pts = ' '.join(f'{x},{y + amp * math.sin(x / step) * math.sin(x / (step * 4.3)):.1f}' for x in range(x0, x1 + 1, 6))
+    return f'<polyline points="{pts}" fill="none" stroke="{c}" stroke-width="{sw}" opacity="{o}"/>'
+def head_sonar(date, brand, sub):
+    s = _rect(0, 0, W, 204, '#06283F') + '<circle cx="62" cy="102" r="14" fill="#35D6FF"/>'
+    s += ''.join(f'<path d="M{62 + r * .5:.0f} {102 - r * .866:.0f} A{r} {r} 0 0 1 {62 + r * .5:.0f} {102 + r * .866:.0f}" fill="none" stroke="#35D6FF" stroke-width="7" stroke-linecap="round" opacity="{o}"/>' for r, o in ((34, 1), (56, .7), (78, .4)))
+    s += _wave(0, W, 188, 13, 11, '#35D6FF', 3, .9)
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(160, 40, brand, 72, '#E8FAFF', BOLD) + _t(162, 134, sub + ' · 深海探測', 22, '#7FE6FF', 'letter-spacing:4px')
+            + _t(624, 62, date, 32, '#9FD8EA', MONO + 'text-align:right', 400))
+def decor_sonar():
+    s = ''.join(f'<circle cx="540" cy="1960" r="{r}" fill="none" stroke="#35D6FF" stroke-width="3" opacity="{.26 - i * .022:.3f}"/>' for i, r in enumerate(range(260, 1900, 180)))
+    for i, y in enumerate(range(260, 1740, 74)):
+        s += _line(0, y, 26 if i % 5 == 0 else 14, y, '#7FE6FF', 3, .6)
+        if i % 5 == 0: s += _txt(30, y + 6, f'{i * 100}m', '#7FE6FF', 16, .45, 'start', True, 0)
+    for x, y, r in ((1050, 330, 9), (1062, 380, 5), (1046, 760, 12), (1064, 812, 6), (1052, 1280, 8), (1040, 1620, 11), (1062, 1668, 5)):
+        s += f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="#B8F1FF" stroke-width="2" opacity=".55"/>'
+    s += '<path d="M0 1800 L110 1752 L230 1796 L360 1768 L520 1812 L700 1760 L820 1800 L950 1748 L1080 1790 L1080 1920 L0 1920 Z" fill="#0A3A4F"/>'
+    s += _wave(0, W, 1836, 24, 14, '#35D6FF', 3, .75)
+    s += _txt(56, 1896, 'SONAR PING · 全球 → 台股', '#E8FAFF', 30, .95, 'start', False, 4) + _txt(1024, 1896, 'DEPTH SCAN', '#35D6FF', 28, .95, 'end', True, 4)
+    return _svg(s)
+
+# ---------------- 29 森林
+def _pine(x, base, w, h, c, o=1):
+    return ''.join(f'<path d="M{x} {base - h + i * h * .24:.0f} L{x + w * (.55 + i * .22) / 2:.0f} {base - h * (.52 - i * .24):.0f} L{x - w * (.55 + i * .22) / 2:.0f} {base - h * (.52 - i * .24):.0f} Z" fill="{c}" opacity="{o}"/>' for i in range(3)) + _rect(x - w * .06, round(base - h * .06), round(w * .12), round(h * .06), '#5A3B22', o)
+def _leaf(x, y, r, rot, c, o=1): return f'<g transform="translate({x} {y}) rotate({rot})" opacity="{o}"><path d="M0 {-r} C{r * .9:.0f} {-r * .4:.0f} {r * .7:.0f} {r * .6:.0f} 0 {r} C{-r * .7:.0f} {r * .6:.0f} {-r * .9:.0f} {-r * .4:.0f} 0 {-r} Z" fill="{c}"/><line x1="0" y1="{-r * .7:.0f}" x2="0" y2="{r * 1.3:.0f}" stroke="#2C4A22" stroke-width="3"/></g>'
+def head_forest(date, brand, sub):
+    s = _rect(0, 0, W, 204, '#5A3B22') + ''.join(_line(0, y, W, y, '#3E2816', 4, .8) for y in (50, 150))
+    s += ''.join(f'<ellipse cx="1000" cy="100" rx="{r * 1.3:.0f}" ry="{r}" fill="none" stroke="#8C6340" stroke-width="4" opacity=".55"/>' for r in (18, 36, 54, 72))
+    s += _leaf(62, 82, 42, -34, '#8FCB5A') + _leaf(106, 118, 34, 38, '#5FA845') + _rect(0, 196, W, 8, '#8FCB5A')
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(160, 42, brand, 72, '#FFF6E3', BOLD) + _t(162, 138, sub + ' · 林間', 22, '#D9EFB0', 'letter-spacing:4px')
+            + _t(624, 66, date, 32, '#FFF6E3', MONO + 'text-align:right', 400))
+def decor_forest():
+    s = ''.join(_pine(x, 1790, 96, h, '#1F4A2E') for x, h in ((20, 300), (1060, 340)))
+    s += ''.join(_leaf(x, y, r, a, c, .75) for x, y, r, a, c in ((26, 320, 18, 40, '#8FCB5A'), (1056, 540, 20, -50, '#E8A33D'), (22, 820, 14, 110, '#E8A33D'), (1058, 1010, 16, 25, '#8FCB5A'), (28, 1220, 18, -30, '#8FCB5A'), (1052, 1330, 14, 70, '#E8A33D')))
+    s += ''.join(_pine(x, 1850, 110, 96 + (x * 7) % 60, '#2F6B3C') for x in range(30, W + 60, 82))
+    s += _rect(0, 1846, W, 74, '#3E2816') + _rect(0, 1846, W, 5, '#8FCB5A')
+    s += _txt(56, 1896, '森林觀測站 · 全球 → 台股', '#FFF6E3', 32, 1, 'start', False, 4) + _txt(1024, 1896, 'FOREST LOG', '#D9EFB0', 28, 1, 'end', True, 4)
+    return _svg(s)
+
+# ---------------- 30 星圖
+def _star(x, y, r, c='#FFF3C4', o=1): return f'<path d="M{x} {y - r} Q{x} {y} {x + r} {y} Q{x} {y} {x} {y + r} Q{x} {y} {x - r} {y} Q{x} {y} {x} {y - r} Z" fill="{c}" opacity="{o}"/>'
+def _constellation(pts, o=.7):
+    return f'<polyline points="{" ".join(f"{x},{y}" for x, y in pts)}" fill="none" stroke="#9DB4FF" stroke-width="2" opacity="{o * .7:.2f}"/>' + ''.join(_star(x, y, 13, '#FFF3C4', o) for x, y in pts)
+def head_stars(date, brand, sub):
+    s = _rect(0, 0, W, 204, '#171C45') + ''.join(f'<circle cx="86" cy="100" r="{r}" fill="none" stroke="#E8C872" stroke-width="3" opacity=".85"/>' for r in (58, 40))
+    s += ''.join(_line(86 + 40 * math.cos(math.radians(a)), 100 + 40 * math.sin(math.radians(a)), 86 + 58 * math.cos(math.radians(a)), 100 + 58 * math.sin(math.radians(a)), '#E8C872', 2) for a in range(0, 360, 30))
+    s += _star(86, 100, 34, '#FFF3C4') + _constellation(((724, 44), (792, 30), (858, 58), (930, 36), (1032, 52)), .9)
+    s += _rect(0, 196, W, 3, '#E8C872') + _rect(0, 202, W, 2, '#E8C872', .6)
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(170, 42, brand, 72, '#F5F0DC', BOLD) + _t(172, 138, sub + ' · 星象', 22, '#E8C872', 'letter-spacing:4px')
+            + _t(624, 100, date, 32, '#C9D4FF', MONO + 'text-align:right', 400))
+def decor_stars():
+    s = ''.join(f'<circle cx="540" cy="980" r="{r}" fill="none" stroke="#9DB4FF" stroke-width="2" opacity=".16" stroke-dasharray="{d}"/>' for r, d in ((420, '2 10'), (610, 'none'), (800, '2 10'), (990, 'none')))
+    s += ''.join(_line(540, 980, round(540 + 1100 * math.cos(math.radians(a))), round(980 + 1100 * math.sin(math.radians(a))), '#9DB4FF', 1, .10) for a in range(15, 360, 45))
+    seed = 29
+    for i in range(150):
+        seed = (seed * 1103515245 + 12345) % 2147483648; x = (seed >> 8) % W; seed = (seed * 1103515245 + 12345) % 2147483648; y = 214 + (seed >> 8) % 1690
+        s += f'<circle cx="{x}" cy="{y}" r="{1 + i % 3}" fill="#FFFFFF" opacity="{.25 + (i % 4) * .15:.2f}"/>'
+    s += _constellation(((24, 330), (44, 420), (20, 520), (40, 600))) + _constellation(((1056, 760), (1036, 860), (1062, 950), (1040, 1040))) + _constellation(((22, 1300), (46, 1420), (24, 1500)))
+    s += _rect(0, 1760, W, 160, '#171C45') + _line(0, 1760, W, 1760, '#E8C872', 3) + _constellation(((60, 1812), (200, 1788), (330, 1826), (470, 1796), (610, 1820), (760, 1790), (900, 1816), (1020, 1794)), .95)
+    s += _txt(56, 1892, '星圖導航 · 全球 → 台股', '#F5F0DC', 32, 1, 'start', False, 4) + _txt(1024, 1892, 'STAR ATLAS', '#E8C872', 28, 1, 'end', True, 4)
+    return _svg(s)
+
 # 卡片／字幕條樣式（只用 color／background／box-shadow／radius，不改幾何，避免版面位移）
 THEMES = {
     '02': dict(pal=_pal('#050A07', '#D6F5DC', '#FFB000', '#FFCB52', '#B87F00', '#4ADE80', '#8A9A90', '#0C1610', '#163020', '#0A120D', '#0C1610'),
@@ -615,6 +702,18 @@ THEMES = {
     '27': dict(pal=_pal('#E6D6B4', '#2B2420', '#A82F25', '#C4483C', '#7C1F18', '#1E4E8C', '#665C50', '#FFFBF0', '#FFE9A8', '#EDE1C4', '#FFFBF0'),
                head=head_postcard, decor=decor_postcard,
                css='.card{border-radius:6px;box-shadow:inset 0 0 0 3px #FFFBF0,inset 0 0 0 5px #8A7A5C,8px 10px 0 rgba(43,36,32,.18)}.row{border-radius:6px;box-shadow:inset 0 0 0 2px #8A7A5C}.strap{border-radius:6px;background:#FFFBF0!important;box-shadow:inset 0 0 0 5px #1E4E8C,inset 0 0 0 9px #FFFBF0,inset 0 0 0 13px #C0392B}.strap .tx{color:#2B2420!important}.strap .end{display:none}.tab{border-radius:0}'),
+    '24': dict(pal=_pal('#FFE6EE', '#4A1830', '#B81E5B', '#D63A75', '#8E1244', '#7A3E8C', '#7E5C69', '#FFF9FB', '#FFD0DF', '#F8E1E8', '#FFF9FB'),
+               head=head_sakura, decor=decor_sakura,
+               css='.card{border-radius:30px;box-shadow:inset 0 0 0 2px #F28AAC,0 8px 0 rgba(184,30,91,.14)}.row{border-radius:30px 8px 30px 8px;box-shadow:inset 0 0 0 2px #F28AAC}.strap{border-radius:30px 8px 30px 8px;background:#FFF9FB!important;box-shadow:inset 0 0 0 5px #B81E5B}.strap .tx{color:#4A1830!important}.strap .end{display:none}.tab{border-radius:22px 6px 0 0}'),
+    '25': dict(pal=_pal('#031622', '#E8FAFF', '#35D6FF', '#7FE6FF', '#1598BF', '#7FF0D0', '#86A6B5', '#082C41', '#0F4763', '#051F30', '#082C41'),
+               head=head_sonar, decor=decor_sonar,
+               css='.card{border-radius:6px 40px 6px 40px;box-shadow:inset 0 0 0 2px rgba(53,214,255,.65),inset 0 -18px 40px rgba(53,214,255,.14)}.row{border-radius:6px 40px 6px 40px;box-shadow:inset 0 0 0 2px rgba(53,214,255,.5)}.strap{border-radius:6px 40px 6px 40px;background:#06283F!important;box-shadow:inset 0 0 0 4px #35D6FF}.strap .tx{color:#E8FAFF!important}.strap .end{display:none}.tab{border-radius:6px 30px 0 0}'),
+    '29': dict(pal=_pal('#14301F', '#FFF6E3', '#F2B84B', '#FFCF74', '#C08A22', '#BFE38A', '#A8B5A0', '#22472C', '#33623D', '#1B3825', '#22472C'),
+               head=head_forest, decor=decor_forest,
+               css='.card{border-radius:16px;box-shadow:inset 0 0 0 2px #8C6340,0 8px 0 #0A1A10}.row{border-radius:16px;box-shadow:inset 0 0 0 3px #8C6340}.strap{border-radius:16px;background:#FFF1D2!important;box-shadow:inset 0 0 0 7px #5A3B22}.strap .tx{color:#3E2816!important}.strap .end{display:none}.tab{border-radius:12px 12px 0 0}'),
+    '30': dict(pal=_pal('#0B0F2B', '#F5F0DC', '#E8C872', '#F6DC97', '#B5943F', '#B9C6FF', '#9298B8', '#171C45', '#2A3270', '#111535', '#171C45'),
+               head=head_stars, decor=decor_stars,
+               css='.card{border-radius:12px;box-shadow:inset 0 0 0 2px rgba(157,180,255,.6)}.row{border-radius:52px;box-shadow:inset 0 0 0 2px rgba(157,180,255,.6)}.strap{border-radius:52px;background:#111535!important;box-shadow:inset 0 0 0 3px #E8C872,inset 0 0 0 9px #111535,inset 0 0 0 10px #9DB4FF}.strap .tx{color:#F5F0DC!important}.strap .end{display:none}.tab{border-radius:40px 40px 0 0}'),
 }
 
 STEP = 0.46          # opusvideo.js 進場動畫 0.45s；間隔 >= 它＝一次只動一個

@@ -13,8 +13,9 @@ def plog(msg, f='pilot.log'): print(msg, flush=True); open(f'{root}/{f}', 'a').w
 P.log = plog; P.alert = lambda d, m: plog(f'[ALERT] {d} {m}')
 def avail(): return int(next(l for l in open('/proc/meminfo') if l.startswith('MemAvailable')).split()[1]) // 1024
 
+def tag(sid): return 'opus' if sid == '01' else f's{sid}'   # 01＝現行 opuscar，不在主題層
 def watch(sid, stop, res):
-    u = os.getuid(); pat = f'/sys/fs/cgroup/user.slice/user-{u}.slice/user@{u}.service/*/hfrender-s{sid}-*.scope/memory.peak'
+    u = os.getuid(); pat = f'/sys/fs/cgroup/user.slice/user-{u}.slice/user@{u}.service/*/hfrender-{tag(sid)}-*.scope/memory.peak'
     while not stop.is_set():
         for f in glob.glob(pat):
             try: res['peak'] = max(res.get('peak', 0), int(open(f).read()) // 1048576)
@@ -34,7 +35,7 @@ for sid in sids:
     if avail() < 5000: raise SystemExit(f'可用記憶體 {avail()}MB < 5000MB，不渲染')
     res, stop = {}, threading.Event(); th = threading.Thread(target=watch, args=(sid, stop, res)); th.start()
     t0 = time.time()
-    try: P.make_hf(wd, lines, date, f'{wd}/video.mp4', f's{sid}')
+    try: P.make_hf(wd, lines, date, f'{wd}/video.mp4', tag(sid))
     finally: stop.set(); th.join()
     secs = round(time.time() - t0); b4, af = loudness.normalize(f'{wd}/video.mp4'); i, pk = loudness.measure(f'{wd}/video.mp4')
     import subprocess
