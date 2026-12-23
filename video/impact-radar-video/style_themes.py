@@ -1,4 +1,4 @@
-"""新風格（02／03／04／05／06／07／09／11／12／13／14／16／18／19／28）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
+"""新風格（02～19、27、28）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
 只改配色、單一標頭、背景圖案、卡片樣式，並把進場動畫排成一次一個。不改 opusvideo 本身（01 不受影響）。
 對外：build(sid, lines, wav_dir, date, final_text, outdir, src_assets) → 秒數；apply(doc, sid, date, brand, sub) → doc（新趨勢線用）。
 任何結構對不上就丟例外，由呼叫端退回 01。"""
@@ -330,6 +330,108 @@ def decor_bauhaus():
     s += _rect(810, 1772, 270, 148, '#F2EBDA') + _txt(945, 1864, 'FORM·DATA', '#141414', 36, 1, 'middle', False, 3)
     return _svg(s)
 
+# ---------------- 08 筆記本
+def head_notebook(date, brand, sub):
+    s = _rect(0, 0, W, 204, '#2F5D8C') + _rect(36, 30, 1008, 174, '#FBF8EE') + ''.join(_line(36, y, 1044, y, '#9FC0E0', 2, .8) for y in (142, 186)) + _line(172, 30, 172, 204, '#E2574C', 3)
+    for x in range(70, 1040, 62):   # 線圈
+        s += f'<circle cx="{x}" cy="42" r="9" fill="#1B2A3A"/><rect x="{x - 6}" y="4" width="12" height="40" rx="6" fill="#D9DEE4" stroke="#5A6673" stroke-width="2"/>'
+    s += '<path d="M70 92 l13 27 30 4 -22 21 6 30 -27 -15 -27 15 6 -30 -22 -21 30 -4 Z" fill="#F2B705"/>'
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(196, 60, brand, 72, '#1F2A44', BOLD) + _t(198, 152, sub, 22, '#A8321F', 'letter-spacing:4px')
+            + _box(770, 68, 250, 52, 'background:#FFE879;transform:rotate(-2deg)', _t(0, 10, date, 28, '#1F2A44', MONO + 'text-align:center', 250)))
+def decor_notebook():
+    s = ''.join(_line(0, y, W, y, '#7FA8D0', 2, .30) for y in range(262, 1760, 56)) + _line(42, 204, 42, 1760, '#E2574C', 3, .7)
+    for y in range(300, 1760, 180): s += f'<circle cx="20" cy="{y}" r="11" fill="#C9C3B2" stroke="#8A8470" stroke-width="2"/>'
+    s += _rect(0, 1760, W, 160, '#2F5D8C')
+    for i, (lab, c) in enumerate((('重點筆記', '#FFE879'), ('台股影響', '#FBF8EE'), ('記得複習', '#FFC2B8'))):
+        x = 56 + i * 330; s += _rect(x, 1786, 308, 134, c) + _rect(x + 104, 1774, 100, 26, '#FFFFFF', .6) + _txt(x + 154, 1868, lab, '#1F2A44', 48, 1, 'middle', False, 8)
+    return _svg(s)
+
+# ---------------- 10 粉彩卡片
+def head_pastel(date, brand, sub):
+    s = ('<defs><linearGradient id="bg10" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFC9DA"/><stop offset=".55" stop-color="#E4D4FF"/><stop offset="1" stop-color="#C6ECE0"/></linearGradient></defs>'
+         + f'<rect width="{W}" height="204" fill="url(#bg10)"/><circle cx="1010" cy="30" r="90" fill="#FFFFFF" opacity=".35"/><circle cx="640" cy="196" r="56" fill="#FFFFFF" opacity=".3"/>'
+         + '<rect x="28" y="22" width="1024" height="160" rx="54" fill="#FFFFFF" opacity=".78"/>')
+    for x, y, c in ((88, 74, '#FF9DBB'), (122, 108, '#B79CF5'), (80, 130, '#8FD8BF')): s += f'<circle cx="{x}" cy="{y}" r="24" fill="{c}"/>'
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(176, 42, brand, 70, '#3B2F4A', BOLD) + _t(178, 134, sub, 22, '#7A4FD0', 'letter-spacing:4px')
+            + _box(760, 70, 256, 56, 'background:#FFE3EC;border-radius:28px', _t(0, 12, date, 28, '#8E2F54', MONO + 'text-align:center', 256)))
+def decor_pastel():
+    s = ''
+    for x, y, r, c in ((1060, 330, 130, '#C6ECE0'), (20, 620, 100, '#E4D4FF'), (1070, 1010, 90, '#FFE1B8'), (10, 1330, 140, '#C9E4FF'), (1050, 1660, 120, '#FFC9DA')):
+        s += f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}" opacity=".75"/>'
+    for i, (x, y) in enumerate(((30, 300), (1048, 560), (28, 960), (1052, 1320), (34, 1690))): s += f'<circle cx="{x}" cy="{y}" r="12" fill="{("#FF9DBB", "#B79CF5", "#8FD8BF")[i % 3]}"/>'
+    for i, (lab, c) in enumerate((('今日重點', '#FFC9DA'), ('台股影響', '#E4D4FF'), ('輕鬆看懂', '#C6ECE0'))):
+        x = 36 + i * 342; s += f'<rect x="{x}" y="1782" width="324" height="112" rx="56" fill="{c}"/>' + _txt(x + 162, 1855, lab, '#3B2F4A', 46, 1, 'middle', False, 6)
+    return _svg(s)
+
+# ---------------- 15 等高線地圖
+def _contours(cx, cy, n, step, o, seed):
+    s = ''
+    for k in range(1, n + 1):
+        pts = []
+        for i in range(72):
+            a = math.radians(i * 5)
+            r = k * step * (1 + .17 * math.sin(3 * a + seed + k * .21) + .09 * math.sin(5 * a + seed * 2 - k * .17))
+            pts.append(f'{cx + r * math.cos(a):.0f},{cy + r * math.sin(a):.0f}')
+        s += f'<polygon points="{" ".join(pts)}" fill="none" stroke="#9A7440" stroke-width="{4 if k % 4 == 0 else 2}" opacity="{o * (1.6 if k % 4 == 0 else 1):.2f}"/>'
+    return s
+def head_contour(date, brand, sub):
+    s = (_rect(0, 0, W, 204, '#1E5A42') + ''.join(f'<ellipse cx="900" cy="150" rx="{r * 2}" ry="{r}" fill="none" stroke="#BFE3C6" stroke-width="2" opacity=".28" transform="rotate(-12 900 150)"/>' for r in range(24, 170, 24))
+         + _rect(0, 196, W, 8, '#E8A13C') + '<path d="M100 40 L132 140 L100 118 L68 140 Z" fill="#FFF7E0"/><path d="M100 40 L100 118 L68 140 Z" fill="#E8A13C"/>')
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(88, 148, 'N', 30, '#FFF7E0', BOLD + MONO) + _t(172, 40, brand, 74, '#FFF7E0', BOLD) + _t(174, 140, sub, 22, '#F6C56B', 'letter-spacing:4px')
+            + _t(724, 50, date, 30, '#FFF7E0', MONO + 'text-align:right', 300) + _t(724, 96, '23.5°N 121.0°E', 22, '#BFE3C6', MONO + 'text-align:right', 300))
+def decor_contour():
+    s = _contours(1010, 420, 14, 34, .24, 1) + _contours(60, 1420, 17, 36, .24, 4) + _contours(760, 1700, 6, 34, .2, 2)
+    s += ''.join(_line(x, 204, x, 1760, '#3F6E8C', 1, .16) for x in range(180, W, 180)) + ''.join(_line(0, y, W, y, '#3F6E8C', 1, .16) for y in range(384, 1760, 180))
+    s += _rect(0, 1760, W, 160, '#1E5A42') + _rect(0, 1760, W, 8, '#E8A13C')
+    for i in range(6): s += _rect(56 + i * 66, 1806, 66, 22, '#FFF7E0' if i % 2 == 0 else '#E8A13C')
+    s += _txt(56, 1876, '比例尺 0 ─ 500 km', '#FFF7E0', 26, .9, 'start', False, 2) + _txt(1024, 1832, '衝擊地形圖', '#FFF7E0', 46, 1, 'end', False, 8) + _txt(1024, 1882, 'GLOBAL → TAIWAN', '#F6C56B', 26, 1, 'end', True, 3)
+    return _svg(s)
+
+# ---------------- 17 水墨
+def _seal(x, y, w, h): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#B02A1E"/><rect x="{x + 6}" y="{y + 6}" width="{w - 12}" height="{h - 12}" rx="4" fill="none" stroke="#F6EFE0" stroke-width="2"/>'
+def head_ink(date, brand, sub):
+    s = (_rect(0, 0, W, 204, '#E7E1D2')
+         + '<path d="M28 58 C160 20 330 40 520 30 C690 22 800 38 872 30 L846 52 L884 60 L852 84 L878 112 C760 134 640 122 500 134 C340 146 190 128 40 142 L62 112 L24 96 Z" fill="#161614"/>'
+         + '<path d="M870 38 l40 -6 M880 72 l52 -4 M872 118 l34 4 M60 154 C260 146 420 158 560 148" stroke="#161614" stroke-width="5" opacity=".45" fill="none"/>'
+         + _seal(918, 40, 108, 108) + _line(36, 200, 1044, 200, '#161614', 3, .7))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(80, 40, brand, 74, '#F6EFE0', BOLD + 'letter-spacing:10px')
+            + _t(918, 52, '衝擊', 34, '#F6EFE0', BOLD + 'text-align:center', 108) + _t(918, 96, '台股', 34, '#F6EFE0', BOLD + 'text-align:center', 108)
+            + _t(60, 164, sub, 22, '#2B2A26', 'letter-spacing:5px') + _t(624, 164, date, 24, '#2B2A26', MONO + 'text-align:right;letter-spacing:3px', 400))
+def decor_ink():
+    s = ''
+    for x, y, r in ((1040, 360, 120), (30, 900, 90), (1060, 1300, 140)):   # 暈染墨點
+        for k in (1.0, .72, .46): s += f'<circle cx="{x}" cy="{y}" r="{r * k:.0f}" fill="#161614" opacity=".035"/>'
+    s += '<path d="M0 1760 L0 1560 C90 1520 130 1440 210 1500 C280 1560 330 1610 420 1600 C520 1590 560 1680 660 1700 C760 1690 830 1560 920 1530 C990 1500 1030 1570 1080 1550 L1080 1760 Z" fill="#161614" opacity=".10"/>'
+    s += '<path d="M0 1760 L0 1680 C120 1650 190 1700 300 1690 C430 1680 520 1745 660 1735 C800 1725 880 1660 980 1670 L1080 1700 L1080 1760 Z" fill="#161614" opacity=".22"/>'
+    for y in range(330, 700, 92):   # 左緣竹節與竹葉
+        s += _line(18, y, 18, y + 84, '#161614', 9, .5) + f'<path d="M20 {y + 20} q17 -3 20 24 q-15 -5 -20 -24 Z" fill="#161614" opacity=".5"/>'
+    s += _rect(0, 1760, W, 160, '#161614') + _txt(56, 1866, '觀天下 · 知台股', '#F6EFE0', 52, 1, 'start', False, 10) + _seal(912, 1784, 112, 112) + _txt(968, 1858, '墨', '#F6EFE0', 58, 1, 'middle', False, 0)
+    return _svg(s)
+
+# ---------------- 27 郵票明信片
+def _airmail(y, h):
+    return _rect(0, y, W, h, '#FFFBF0') + ''.join(f'<path d="M{x} {y} h34 l-{h} {h} h-34 Z" fill="{("#C0392B", "#1E4E8C")[i % 2]}"/>' for i, x in enumerate(range(0, W + h + 60, 60)))
+def head_postcard(date, brand, sub):
+    holes = ''.join(f'<circle cx="{x}" cy="{y}" r="7" fill="#F3E9D2"/>' for x in range(792, 1041, 31) for y in (38, 188)) + ''.join(f'<circle cx="{x}" cy="{y}" r="7" fill="#F3E9D2"/>' for x in (792, 1040) for y in range(68, 189, 30))
+    s = (_rect(0, 0, W, 204, '#F3E9D2') + _airmail(0, 24) + '<rect x="792" y="38" width="248" height="150" fill="#1E4E8C"/>' + holes
+         + '<rect x="808" y="54" width="216" height="118" fill="none" stroke="#FFFBF0" stroke-width="3"/>'
+         + '<circle cx="740" cy="128" r="54" fill="none" stroke="#8C2F27" stroke-width="3" opacity=".55"/><circle cx="740" cy="128" r="42" fill="none" stroke="#8C2F27" stroke-width="2" opacity=".55"/>'
+         + ''.join(f'<path d="M662 {y} q20 -10 40 0 t40 0 t40 0 t40 0" fill="none" stroke="#8C2F27" stroke-width="3" opacity=".45"/>' for y in (170, 182))
+         + _line(36, 196, 640, 196, '#2B2420', 2, .5))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(48, 50, brand, 76, '#2B2420', BOLD) + _t(50, 154, sub, 21, '#1E4E8C', 'letter-spacing:4px')
+            + _t(808, 70, 'TAIWAN 郵票', 24, '#FFFBF0', 'text-align:center;letter-spacing:2px', 216) + _t(808, 118, date, 28, '#FFE9A8', MONO + 'text-align:center', 216))
+def decor_postcard():
+    s = _rect(14, 222, 1052, 1520, '#FFFBF0', .35) + '<rect x="14" y="222" width="1052" height="1520" fill="none" stroke="#2B2420" stroke-width="2" opacity=".35"/>'
+    s += _airmail(1760, 26) + _rect(0, 1786, W, 134, '#F3E9D2')
+    s += _txt(56, 1850, 'POST CARD', '#2B2420', 50, 1, 'start', True, 6) + _txt(56, 1896, 'PAR AVION · 航空郵件', '#1E4E8C', 28, 1, 'start', False, 4)
+    s += ''.join(_line(640, y, 1024, y, '#2B2420', 2, .5) for y in (1832, 1868, 1904)) + _txt(648, 1826, '寄自世界 → 台灣股市', '#8C2F27', 30, 1, 'start', False, 2)
+    return _svg(s)
+
 # 卡片／字幕條樣式（只用 color／background／box-shadow／radius，不改幾何，避免版面位移）
 THEMES = {
     '02': dict(pal=_pal('#050A07', '#D6F5DC', '#FFB000', '#FFCB52', '#B87F00', '#4ADE80', '#8A9A90', '#0C1610', '#163020', '#0A120D', '#0C1610'),
@@ -377,6 +479,21 @@ THEMES = {
     '28': dict(pal=_pal('#F2EBDA', '#141414', '#1D4E9E', '#3B6FC4', '#143872', '#A8261A', '#5E5A52', '#FBF7EC', '#FBDD80', '#E7E0CF', '#FBF7EC'),
                head=head_bauhaus, decor=decor_bauhaus,
                css='.card{border-radius:0;box-shadow:inset 0 0 0 2px #141414,8px 8px 0 #F2B705}.row{border-radius:0 52px 52px 0;box-shadow:inset 0 0 0 3px #141414}.strap{border-radius:0;background:#FBF7EC!important;box-shadow:inset 0 0 0 5px #141414,12px 12px 0 #D5321F}.strap .tx{color:#141414!important}.strap .end{background:#F2B705}.tab{border-radius:0;background:#141414;color:#F2EBDA}'),
+    '08': dict(pal=_pal('#FBF8EE', '#1F2A44', '#1F4FBF', '#3D6DDB', '#163A8C', '#A8321F', '#5F6B7A', '#FFFFFF', '#FFF3A8', '#EFEBDD', '#FFFFFF'),
+               head=head_notebook, decor=decor_notebook,
+               css='.card{border-radius:4px;box-shadow:inset 0 0 0 2px #8FAED0,8px 10px 0 rgba(31,42,68,.14)}.row{border-radius:4px;box-shadow:inset 0 0 0 2px #8FAED0}.strap{border-radius:8px;background:#FFF3A8!important;box-shadow:inset 0 0 0 3px #1F2A44}.strap .tx{color:#1F2A44!important}.strap .end{display:none}.tab{border-radius:0}'),
+    '10': dict(pal=_pal('#FFF5F7', '#3B2F4A', '#7A4FD0', '#9A75E0', '#5B35A8', '#A8386A', '#6E6480', '#FFFFFF', '#DDF3E9', '#F6ECF1', '#FFFFFF'),
+               head=head_pastel, decor=decor_pastel,
+               css='.card{border-radius:40px;box-shadow:inset 0 0 0 4px #FFD3E0,0 12px 28px rgba(122,79,208,.18)}.row{border-radius:52px;box-shadow:inset 0 0 0 3px #E4D4FF}.strap{border-radius:48px;background:#FFFFFF!important;box-shadow:inset 0 0 0 6px #B79CF5,0 10px 24px rgba(122,79,208,.2)}.strap .tx{color:#3B2F4A!important}.strap .end{display:none}.tab{border-radius:24px 24px 0 0}'),
+    '15': dict(pal=_pal('#ECE7D0', '#1E2A1C', '#A8480C', '#C86A24', '#7E3406', '#2A6038', '#5F6355', '#F9F6E8', '#F4E2B0', '#E2DDC4', '#F9F6E8'),
+               head=head_contour, decor=decor_contour,
+               css='.card{border-radius:10px;box-shadow:inset 0 0 0 3px #7A8B5A}.row{border-radius:10px;box-shadow:inset 0 0 0 2px #7A8B5A}.strap{border-radius:10px;background:#F9F6E8!important;box-shadow:inset 0 0 0 5px #1E5A42,inset 0 0 0 9px #F9F6E8,inset 0 0 0 11px #9A7440}.strap .tx{color:#1E2A1C!important}.strap .end{display:none}.tab{border-radius:8px 8px 0 0}'),
+    '17': dict(pal=_pal('#EFEADD', '#1A1A18', '#A8261A', '#C4402F', '#7E1C13', '#3F3B32', '#66635A', '#F9F6ED', '#E6DCC3', '#E2DED2', '#F9F6ED'),
+               head=head_ink, decor=decor_ink,
+               css='.card{border-radius:3px;box-shadow:inset 0 0 0 2px #1A1A18,0 0 0 6px rgba(26,26,24,.08)}.row{border-radius:3px;box-shadow:inset 0 0 0 2px rgba(26,26,24,.7)}.strap{border-radius:3px;background:#F9F6ED!important;box-shadow:inset 0 0 0 4px #1A1A18,inset 0 0 0 10px #F9F6ED,inset 0 0 0 12px #A8261A}.strap .tx{color:#1A1A18!important}.strap .end{display:none}.tab{border-radius:0;background:#1A1A18;color:#F6EFE0}.ok{border-radius:4px}'),
+    '27': dict(pal=_pal('#E6D6B4', '#2B2420', '#A82F25', '#C4483C', '#7C1F18', '#1E4E8C', '#665C50', '#FFFBF0', '#FFE9A8', '#EDE1C4', '#FFFBF0'),
+               head=head_postcard, decor=decor_postcard,
+               css='.card{border-radius:6px;box-shadow:inset 0 0 0 3px #FFFBF0,inset 0 0 0 5px #8A7A5C,8px 10px 0 rgba(43,36,32,.18)}.row{border-radius:6px;box-shadow:inset 0 0 0 2px #8A7A5C}.strap{border-radius:6px;background:#FFFBF0!important;box-shadow:inset 0 0 0 5px #1E4E8C,inset 0 0 0 9px #FFFBF0,inset 0 0 0 13px #C0392B}.strap .tx{color:#2B2420!important}.strap .end{display:none}.tab{border-radius:0}'),
 }
 
 STEP = 0.46          # opusvideo.js 進場動畫 0.45s；間隔 >= 它＝一次只動一個
