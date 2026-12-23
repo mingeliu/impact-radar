@@ -77,6 +77,12 @@
 - **YouTube 統計授權**：備好 `yt_auth_url.py --stats`、`yt_stats.py`；須先於 GCP 發布應用程式再重新同意（與 12-26 refresh 到期合併），不自行發布。
 - **新趨勢閘門口徑／Gemini 查證**：使用者未選，未施工；建議見本次回報。
 
+## BertVITS2pp 試點（2026-12-23，使用者核准；不動產線／排程／marker，不發布）
+- 位置：claude-a1 `~/work/tts-env/bertvits2pp/`（repo 釘 commit `f39efda6`、venv、`pretrained/`、`outputs/aishell3.pt`、`synth.py`／`post.py`／`run2.sh`），CPU torch 2.16、Python 3.12、aarch64 相容，記憶體護欄 systemd scope `MemoryMax=6G MemorySwapMax=0`＋自家 RSS 看門狗 5500MB。
+- 試聽（40 字級、約 35 秒、-24 LUFS mp3）：`~/work/tts-env/bertvits2pp/out/aishell3.mp3`（AISHELL-3 speaker 0）、`out/clone_bluemagpie.mp3`（以 BlueMagpie A 版 12.4 秒音檔當 reference）。
+- 量測：AISHELL-3 合成 70.7s／音檔 36.9s（RTF 1.92）、峰值 RSS 4.3GB；克隆 46.8s／22.1s（RTF 2.12）、峰值 3.3GB；模型載入 4～9s。頭尾無異音（頭尾 30ms 峰值<0.004、無樣本跳變），已加 15ms／40ms 淡入出，響度 -24.4 LUFS。
+- 重要限制：①預設分句 75 字，單段峰值 >5.8GB 會超過 6G 護欄被殺，必須 `max_chars=30`（驅動腳本已設）。②本機無 ffmpeg 共享庫，torchaudio 讀寫會失敗，驅動腳本改用 soundfile。③授權：程式與 ModernBERT MIT，但 `aishell3.pt` 等 finetuned 權重為 **CC-BY-NC-SA 4.0（禁商用）**，若頻道有營利不可用；base 權重授權待確認。④AISHELL-3 有多處 >1s 停頓。口音未代判。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
