@@ -111,6 +111,20 @@
 - 男聲換主題 30 秒版（12-23）：`out/male_clone_30s.mp3`，主題＝今日晨報第三則「台積電 ADR 重挫百分之四，美晶片管制法案引發拋售，拖累台股半導體鏈」旁白前 6 句（195 字），35.0 秒，RTF 1.85，峰值 2.8GB，同參數（length_scale 0.67、-24 LUFS）。
 - 未做：BlueMagpie 產男聲參考很慢（每條約 285 秒），僅產 1 條；未比較多個 seed。
 
+## BertVITS2pp_pretrained 權重商用授權查證（2026-12-23，只查不換產線）
+- **結論：未標示（不能視為可商用）。** 男聲克隆實際用的 `BertVITS2pp_pretrained/checkpoint.pt` 沒有任何明示授權。
+- 證據：
+  - HF 模型頁 https://huggingface.co/KdaiP/BertVITS2pp_pretrained ：API 的 card 只有 `pipeline_tag`、`tags`，**無 license 欄位**；README 只有一句簡介；無 discussions。
+  - GitHub repo https://github.com/KdaiP/BertVITS2pp ：LICENSE＝MIT，但範圍是**程式碼**；README 只寫「基礎模型以約 2,000 小時音訊訓練 200 萬步」，**未列資料來源與各資料授權**；無 issues／discussions。
+  - 對照：同作者 https://huggingface.co/KdaiP/BertVITS2pp_finetuned 明確標 **CC-BY-NC-SA 4.0（禁商用）**，資料來源含 XzJosh/audiodataset（主播語音）等；ModernBERT-CJE-large 則明確 MIT（https://huggingface.co/KdaiP/ModernBERT-CJE-large），僅文字編碼器，不含語音權重授權。
+  - 風險推論（未證實）：base 權重的 2,000 小時資料來源不明，若含非商用或未授權語音，MIT 的程式碼授權不能覆蓋權重；finetuned 系列被標 NC 也暗示作者對資料授權有疑慮。專案本身也聲明承襲 Bert-VITS2（fishaudio，AGPL-3.0）的設計思路，程式碼層面是否衍生需作者說明（目前 repo 內只看到 PaddlePaddle Apache-2.0 檔頭，未見 AGPL 程式碼）。
+- 補充：OpenSLR 對 AISHELL-3（/93）與 AISHELL-1（/33）標 **Apache-2.0**，HiFi-TTS（/109）、LibriTTS 標 CC BY 4.0——資料集本身可商用，但 finetuned 權重仍被作者標 NC，故不能據此推論 base 可商用。
+- 替代路徑（只列不換）：
+  1. **維持現行 BlueMagpie（Apache-2.0 程式與權重，OpenFormosa）**：已是產線聲音；男聲可用風格描述產生，但每條參考約 285 秒、整支旁白約 25 分鐘/事件，是速度問題不是授權問題。
+  2. **向作者確認**：在 GitHub issue 詢問「pretrained 權重授權與 2,000 小時資料來源；是否允許商用（含 YouTube 營利）」，取得書面答覆再用。草稿：`Could you state the license of KdaiP/BertVITS2pp_pretrained and the sources/licenses of its ~2,000 h training data, and whether commercial use (monetized video narration) is permitted?`（尚未送出，屬對外發送，待使用者決定）。
+  3. **自訓（從頭）**：`pretrained_model_path: null`，README 建議從頭至少 50 萬步；可商用語料候選：AISHELL-1/3（Apache-2.0，但為中國大陸口音）、Common Voice zh-TW（CC0，品質不一）、BlueMagpie 自己合成的語音（輸出可自由使用，可蒸餾成快速模型）。**找不到高品質且可商用的台灣腔真人語料**；GPU 時數與費用本機無法實測，未估算，需先決定資料與規模。
+  4. 在確認前，BertVITS2pp 只限試聽／內部評估，不進產線、不發布。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
