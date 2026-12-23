@@ -1,4 +1,4 @@
-"""新風格（02～19、27、28）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
+"""新風格（02～23、26～28）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
 只改配色、單一標頭、背景圖案、卡片樣式，並把進場動畫排成一次一個。不改 opusvideo 本身（01 不受影響）。
 對外：build(sid, lines, wav_dir, date, final_text, outdir, src_assets) → 秒數；apply(doc, sid, date, brand, sub) → doc（新趨勢線用）。
 任何結構對不上就丟例外，由呼叫端退回 01。"""
@@ -432,6 +432,112 @@ def decor_postcard():
     s += ''.join(_line(640, y, 1024, y, '#2B2420', 2, .5) for y in (1832, 1868, 1904)) + _txt(648, 1826, '寄自世界 → 台灣股市', '#8C2F27', 30, 1, 'start', False, 2)
     return _svg(s)
 
+# ---------------- 20 衛星雲圖
+def _clouds(cx, cy, R, o):
+    s = ''
+    for arm in range(3):
+        for i in range(26):
+            a = arm * 2.094 + i * .2; r = 16 + i * R / 27
+            s += f'<ellipse cx="{cx + r * math.cos(a):.0f}" cy="{cy + r * math.sin(a):.0f}" rx="{20 + i * 3}" ry="{9 + i}" fill="#FFFFFF" opacity="{o * (1 - i / 34):.3f}" transform="rotate({math.degrees(a) + 100:.0f} {cx + r * math.cos(a):.0f} {cy + r * math.sin(a):.0f})"/>'
+    return s + f'<circle cx="{cx}" cy="{cy}" r="14" fill="none" stroke="#FFFFFF" stroke-width="5" opacity="{o * 3:.2f}"/>'
+def head_satellite(date, brand, sub):
+    sat = ''.join(_rect(x, 72, 44, 60, '#3D8BE0') + _line(x + 15, 72, x + 15, 132, '#BFE3FF', 2) + _line(x + 29, 72, x + 29, 132, '#BFE3FF', 2) + _line(x, 102, x + 44, 102, '#BFE3FF', 2) for x in (34, 146))
+    s = (_rect(0, 0, W, 204, '#16426F') + sat + _line(78, 102, 146, 102, '#E8EEF5', 6) + '<rect x="92" y="80" width="40" height="44" rx="6" fill="#FFB02E"/>'
+         + '<path d="M96 140 Q112 162 128 140 Z" fill="#E8EEF5"/><path d="M100 168 q12 10 24 0 M90 180 q22 18 44 0" fill="none" stroke="#7FD4FF" stroke-width="3"/>' + _rect(0, 198, W, 6, '#7FD4FF'))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(220, 42, brand, 72, '#F2F8FF', BOLD) + _t(222, 140, sub + ' · 衛星觀測', 22, '#7FD4FF', 'letter-spacing:4px')
+            + _t(724, 52, date, 30, '#F2F8FF', MONO + 'text-align:right', 300) + _t(724, 100, 'SAT-IR  10.4μm', 22, '#FFB02E', MONO + 'text-align:right', 300))
+def decor_satellite():
+    s = ''.join(f'<path d="M0 {y} Q540 {y - 90} 1080 {y}" fill="none" stroke="#7FD4FF" stroke-width="2" opacity=".16"/>' for y in range(340, 1800, 180))
+    s += ''.join(f'<path d="M{x} 204 Q{540 + (x - 540) * 1.35:.0f} 980 {x} 1760" fill="none" stroke="#7FD4FF" stroke-width="2" opacity=".16"/>' for x in range(90, W, 180))
+    for d in ('M0 420 L90 450 L150 540 L110 640 L170 720 L120 820 L40 860 L0 960 Z', 'M1080 1180 L990 1220 L960 1330 L1010 1420 L940 1500 L990 1620 L1080 1660 Z',
+              'M870 1560 L912 1590 L900 1680 L866 1734 L846 1660 Z'):
+        s += f'<path d="{d}" fill="#3E7A5A" opacity=".35" stroke="#BFE3C6" stroke-width="3"/>'
+    s += _clouds(1000, 420, 330, .17) + _clouds(70, 1400, 300, .13)
+    s += _rect(0, 1760, W, 160, '#16426F') + _rect(0, 1760, W, 5, '#7FD4FF')
+    for i, c in enumerate(('#2C6FB7', '#35B6C9', '#5CCB6A', '#F2CF1D', '#FF8A2E', '#E5453B')): s += _rect(56 + i * 70, 1800, 70, 24, c)
+    s += _txt(56, 1876, '雲頂溫度 COLD → WARM', '#F2F8FF', 26, .9) + _txt(1024, 1836, '衛星雲圖', '#F2F8FF', 48, 1, 'end', False, 8) + _txt(1024, 1886, '23.5°N 121.0°E · LIVE', '#FFB02E', 26, 1, 'end', True, 2)
+    return _svg(s)
+
+# ---------------- 21 復古電視
+BARS = ('#E8E4D8', '#E6C83A', '#3FBFC4', '#4DB15A', '#B9559E', '#D2503F', '#3A62B5')
+def _bars(y, h): return ''.join(_rect(i * W / 7, y, W / 7 + 1, h, c) for i, c in enumerate(BARS))
+def head_tv(date, brand, sub):
+    s = (_rect(0, 0, W, 204, '#8A4F28') + ''.join(f'<path d="M0 {y} C270 {y - 14} 540 {y + 16} 1080 {y - 6}" fill="none" stroke="#5E3216" stroke-width="3" opacity=".5"/>' for y in range(14, 190, 22))
+         + '<rect x="28" y="20" width="700" height="162" rx="42" fill="#143D3A" stroke="#E9D9B4" stroke-width="8"/>'
+         + '<rect x="750" y="20" width="302" height="162" rx="18" fill="#E9D9B4"/>'
+         + ''.join(f'<circle cx="{x}" cy="128" r="34" fill="#4A2A16" stroke="#B98A4A" stroke-width="6"/>' + _line(x, 128, x + dx, 104, '#FFF3D6', 6) for x, dx in ((826, 14), (976, -18)))
+         + ''.join(_line(878, y, 924, y, '#8A4F28', 5) for y in range(108, 160, 12)) + _bars(194, 10))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(70, 44, brand, 72, '#FFF3D6', BOLD) + _t(72, 138, sub + ' · CH 07', 22, '#FFB13B', 'letter-spacing:4px')
+            + _t(750, 40, date, 30, '#4A2A16', MONO + 'text-align:center', 302))
+def decor_tv():
+    s = ''.join(_line(0, y, W, y, '#9FE6C8', 2, .07) for y in range(210, 1760, 12))
+    s += ''.join(f'<rect x="{i}" y="{204 + i}" width="{W - 2 * i}" height="{1556 - 2 * i}" rx="70" fill="none" stroke="#9FE6C8" stroke-width="2" opacity="{o}"/>' for i, o in ((20, .35), (30, .18)))
+    s += _rect(0, 204, 14, 1556, '#8A4F28') + _rect(1066, 204, 14, 1556, '#8A4F28')
+    s += _bars(1760, 46) + _rect(0, 1806, W, 114, '#8A4F28')
+    for x in range(56, 480, 22): s += f'<rect x="{x}" y="1826" width="10" height="74" rx="5" fill="#4A2A16"/>'
+    s += _txt(1024, 1868, '懷舊頻道', '#FFF3D6', 48, 1, 'end', False, 10) + _txt(1024, 1904, 'ON AIR · LIVE FROM TAIWAN', '#FFE2A8', 24, 1, 'end', True, 2)
+    return _svg(s)
+
+# ---------------- 22 便利貼牆
+def _pin(x, y, c): return f'<circle cx="{x + 4}" cy="{y + 6}" r="13" fill="#000000" opacity=".22"/><circle cx="{x}" cy="{y}" r="13" fill="{c}"/><circle cx="{x - 4}" cy="{y - 4}" r="4" fill="#FFFFFF" opacity=".75"/>'
+def _note(x, y, w, h, c, rot, o=1): return f'<g transform="rotate({rot} {x + w / 2} {y + h / 2})" opacity="{o}"><rect x="{x + 6}" y="{y + 8}" width="{w}" height="{h}" fill="#000000" opacity=".16"/><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{c}"/></g>'
+def head_sticky(date, brand, sub):
+    s = (_rect(0, 0, W, 204, '#9C6B3F') + _note(34, 26, 640, 154, '#FFF27A', -1) + _note(716, 34, 320, 66, '#FFB7C9', 2) + _note(724, 118, 312, 66, '#BDEBFF', -2)
+         + _pin(354, 36, '#D2372B') + _pin(876, 32, '#2F6FD0') + _pin(748, 134, '#2E9E5B'))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(64, 54, brand, 74, '#2A2118', BOLD) + _t(66, 146, sub, 22, '#A3150E', 'letter-spacing:4px')
+            + _t(716, 52, date, 28, '#2A2118', MONO + 'text-align:center', 320) + _t(724, 134, '今日便利貼', 26, '#123A6B', BOLD + 'text-align:center;letter-spacing:4px', 312))
+def decor_sticky():
+    s, seed = '', 5
+    for i in range(900):   # 軟木顆粒（固定亂數）
+        seed = (seed * 1103515245 + 12345) % 2147483648; x = (seed >> 8) % W
+        seed = (seed * 1103515245 + 12345) % 2147483648; y = 204 + (seed >> 8) % 1556
+        s += f'<circle cx="{x}" cy="{y}" r="{2 + i % 4}" fill="{("#8A5A2E", "#F0D3A4", "#A8743F")[i % 3]}" opacity=".45"/>'
+    for x, y, c, r, pc in ((-50, 300, '#BDEBFF', 8, '#D2372B'), (1038, 640, '#FFF27A', -7, '#2F6FD0'), (-56, 1020, '#FFB7C9', -6, '#2E9E5B'), (1040, 1380, '#C8F2A8', 6, '#D2372B'), (-44, 1620, '#FFF27A', 5, '#2F6FD0')):
+        s += _note(x, y, 96, 100, c, r) + _pin(34 if x < 0 else 1052, y + 14, pc)
+    s += _rect(0, 1760, W, 160, '#9C6B3F')
+    for i, (lab, c) in enumerate((('待辦清單', '#FFF27A'), ('台股影響', '#FFB7C9'), ('別忘了看', '#BDEBFF'))):
+        x = 44 + i * 342; s += _note(x, 1786, 308, 112, c, (-2, 1.5, -1)[i]) + _pin(x + 154, 1790, ('#D2372B', '#2F6FD0', '#2E9E5B')[i]) + _txt(x + 154, 1864, lab, '#2A2118', 46, 1, 'middle', False, 8)
+    return _svg(s)
+
+# ---------------- 23 工業銘牌
+def _rivet(x, y, r=11): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="#8B949C" stroke="#3A4046" stroke-width="3"/><circle cx="{x - r // 3}" cy="{y - r // 3}" r="{r // 3}" fill="#F4F7F9"/>'
+def head_plate(date, brand, sub):
+    s = ('<defs><linearGradient id="al23" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E3E7EA"/><stop offset=".5" stop-color="#AEB6BD"/><stop offset="1" stop-color="#CDD3D8"/></linearGradient></defs>'
+         + f'<rect width="{W}" height="204" fill="url(#al23)"/>' + ''.join(_line(0, y, W, y, '#FFFFFF' if y % 8 else '#5F676E', 1, .3) for y in range(3, 204, 5))
+         + '<rect x="30" y="22" width="1020" height="160" rx="12" fill="none" stroke="#2B2F33" stroke-width="5"/>' + _line(706, 22, 706, 182, '#2B2F33', 3) + _line(706, 102, 1050, 102, '#2B2F33', 3)
+         + ''.join(_rivet(x, y) for x in (54, 682, 1026) for y in (46, 158)) + _rect(0, 196, W, 8, '#FFC21A'))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(84, 40, brand, 72, '#1C2024', BOLD + 'text-shadow:0 2px 0 #F4F7F9') + _t(86, 136, sub, 22, '#33383D', 'letter-spacing:5px')
+            + _t(728, 32, 'MFG. DATE 製造日期', 18, '#33383D', 'letter-spacing:2px') + _t(728, 60, date, 30, '#1C2024', MONO)
+            + _t(728, 112, 'TYPE  TW-IMPACT', 18, '#33383D', MONO) + _t(728, 142, 'RATED 台股規格', 20, '#33383D', 'letter-spacing:2px'))
+def decor_plate():
+    s = ''.join(_line(0, y, W, y, '#FFFFFF', 1, .05 if y % 12 else .1) for y in range(206, 1760, 6))
+    s += _rect(0, 204, 22, 1556, '#4A525A') + _rect(1058, 204, 22, 1556, '#4A525A') + ''.join(_rivet(x, y, 8) for x in (11, 1069) for y in range(250, 1750, 150))
+    s += _rect(0, 1760, W, 160, '#B9C0C6') + ''.join(f'<path d="M{x} 1760 h30 l-22 22 h-30 Z" fill="#1C2024"/>' for x in range(0, W + 60, 60)) + _rect(0, 1782, W, 3, '#1C2024')
+    s += ''.join(_rivet(x, y) for x in (30, 1050) for y in (1812, 1892))
+    s += _txt(64, 1840, 'SERIAL No. GLOBAL→TW', '#1C2024', 30, 1) + _txt(64, 1888, 'INSPECTED · AI DIGEST · QC PASS', '#33383D', 24, 1) + _txt(1010, 1866, '工業銘牌', '#1C2024', 52, 1, 'end', False, 10)
+    return _svg(s)
+
+# ---------------- 26 交通號誌
+def head_traffic(date, brand, sub):
+    s = (_rect(0, 0, W, 204, '#FFD100') + '<rect x="18" y="18" width="1044" height="168" rx="22" fill="none" stroke="#17181A" stroke-width="6"/>'
+         + '<rect x="42" y="30" width="78" height="144" rx="24" fill="#26292E"/>'
+         + ''.join(f'<circle cx="81" cy="{y}" r="19" fill="{c}"/>' for y, c in ((58, '#FF4438'), (102, '#FFB400'), (146, '#2FD46E')))
+         + '<rect x="752" y="44" width="284" height="116" rx="14" fill="#0B6B43" stroke="#FFFFFF" stroke-width="5"/>')
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(148, 42, brand, 72, '#17181A', BOLD) + _t(150, 138, sub + ' · 路況', 22, '#17181A', 'letter-spacing:4px')
+            + _t(752, 58, date, 30, '#FFFFFF', MONO + 'text-align:center', 284) + _t(752, 108, '前方注意 →', 26, '#FFFFFF', BOLD + 'text-align:center;letter-spacing:3px', 284))
+def decor_traffic():
+    s = _rect(14, 204, 8, 1556, '#FFD100', .9) + _rect(26, 204, 8, 1556, '#FFD100', .9) + ''.join(_rect(1056, y, 8, 80, '#FFFFFF', .7) for y in range(230, 1700, 150))
+    s += _rect(0, 1760, W, 160, '#4A4F56') + _rect(0, 1760, W, 8, '#FFD100')
+    for x in range(30, W, 96): s += _rect(x, 1786, 54, 56, '#FFFFFF', .92)
+    s += _rect(0, 1854, W, 66, '#0B6B43') + _rect(0, 1854, W, 4, '#FFFFFF')
+    s += _txt(56, 1900, '國道 1 號 · 全球 → 台股', '#FFFFFF', 34, 1, 'start', False, 4) + _txt(1024, 1900, 'DRIVE SAFE', '#FFD100', 34, 1, 'end', True, 4)
+    return _svg(s)
+
 # 卡片／字幕條樣式（只用 color／background／box-shadow／radius，不改幾何，避免版面位移）
 THEMES = {
     '02': dict(pal=_pal('#050A07', '#D6F5DC', '#FFB000', '#FFCB52', '#B87F00', '#4ADE80', '#8A9A90', '#0C1610', '#163020', '#0A120D', '#0C1610'),
@@ -491,6 +597,21 @@ THEMES = {
     '17': dict(pal=_pal('#EFEADD', '#1A1A18', '#A8261A', '#C4402F', '#7E1C13', '#3F3B32', '#66635A', '#F9F6ED', '#E6DCC3', '#E2DED2', '#F9F6ED'),
                head=head_ink, decor=decor_ink,
                css='.card{border-radius:3px;box-shadow:inset 0 0 0 2px #1A1A18,0 0 0 6px rgba(26,26,24,.08)}.row{border-radius:3px;box-shadow:inset 0 0 0 2px rgba(26,26,24,.7)}.strap{border-radius:3px;background:#F9F6ED!important;box-shadow:inset 0 0 0 4px #1A1A18,inset 0 0 0 10px #F9F6ED,inset 0 0 0 12px #A8261A}.strap .tx{color:#1A1A18!important}.strap .end{display:none}.tab{border-radius:0;background:#1A1A18;color:#F6EFE0}.ok{border-radius:4px}'),
+    '20': dict(pal=_pal('#0A2340', '#F2F8FF', '#FFB02E', '#FFCA6B', '#C47F0C', '#7FD4FF', '#93A9C2', '#102E52', '#1D4A7C', '#0C2746', '#102E52'),
+               head=head_satellite, decor=decor_satellite,
+               css='.card{border-radius:18px;box-shadow:inset 0 0 0 2px rgba(127,212,255,.6)}.row{border-radius:18px;box-shadow:inset 0 0 0 2px rgba(127,212,255,.45)}.strap{border-radius:18px;background:#0C2746!important;box-shadow:inset 0 0 0 4px #7FD4FF}.strap .tx{color:#F2F8FF!important}.strap .end{display:none}.tab{border-radius:14px 14px 0 0}'),
+    '21': dict(pal=_pal('#143D3A', '#FFF3D6', '#FFB13B', '#FFC96E', '#C9801A', '#9FE6C8', '#A9BDB4', '#1F524C', '#2F6E64', '#19463F', '#1F524C'),
+               head=head_tv, decor=decor_tv,
+               css='.card{border-radius:34px;box-shadow:inset 0 0 0 5px #E9D9B4,inset 0 0 36px rgba(0,0,0,.35)}.row{border-radius:34px;box-shadow:inset 0 0 0 3px #E9D9B4}.strap{border-radius:34px;background:#4A2A16!important;box-shadow:inset 0 0 0 6px #E9D9B4}.strap .tx{color:#FFF3D6!important}.strap .end{display:none}.tab{border-radius:22px 22px 0 0}'),
+    '22': dict(pal=_pal('#D9B382', '#2A2118', '#A3150E', '#C22A20', '#7C0E09', '#123A6B', '#4E4438', '#FFF7A8', '#FFC4D3', '#F1E3C0', '#FFF7A8'),
+               head=head_sticky, decor=decor_sticky,
+               css='.card{border-radius:2px;box-shadow:8px 12px 0 rgba(60,35,10,.28)}.row{border-radius:2px;box-shadow:6px 9px 0 rgba(60,35,10,.28)}.strap{border-radius:2px;background:#FFFDF4!important;box-shadow:inset 0 0 0 4px #2A2118,10px 12px 0 rgba(60,35,10,.28)}.strap .tx{color:#2A2118!important}.strap .end{display:none}.tab{border-radius:0}'),
+    '23': dict(pal=_pal('#2B2F33', '#F1F3F4', '#FFC21A', '#FFD45C', '#C79200', '#C9D6E0', '#A3ABB2', '#3A4046', '#4E5760', '#32373C', '#3A4046'),
+               head=head_plate, decor=decor_plate,
+               css='.card{border-radius:8px;box-shadow:inset 0 0 0 2px #AEB6BD,0 6px 0 #15181A}.row{border-radius:8px;box-shadow:inset 0 0 0 3px #AEB6BD}.strap{border-radius:8px;background:#1C2024!important;box-shadow:inset 0 0 0 5px #FFC21A,inset 0 0 0 10px #1C2024,inset 0 0 0 12px #AEB6BD}.strap .tx{color:#F1F3F4!important}.strap .end{display:none}.tab{border-radius:6px 6px 0 0}'),
+    '26': dict(pal=_pal('#33373D', '#FFFFFF', '#FFD100', '#FFE04D', '#C9A400', '#FFE89A', '#B4BAC2', '#0B5C3B', '#11804F', '#2A453A', '#0B5C3B'),
+               head=head_traffic, decor=decor_traffic,
+               css='.card{border-radius:26px;box-shadow:inset 0 0 0 3px #FFFFFF}.row{border-radius:20px;box-shadow:inset 0 0 0 4px #FFFFFF}.strap{border-radius:20px;background:#FFD100!important;box-shadow:inset 0 0 0 6px #17181A}.strap .tx{color:#17181A!important}.strap .end{display:none}.tab{border-radius:14px 14px 0 0;background:#FFD100;color:#17181A}'),
     '27': dict(pal=_pal('#E6D6B4', '#2B2420', '#A82F25', '#C4483C', '#7C1F18', '#1E4E8C', '#665C50', '#FFFBF0', '#FFE9A8', '#EDE1C4', '#FFFBF0'),
                head=head_postcard, decor=decor_postcard,
                css='.card{border-radius:6px;box-shadow:inset 0 0 0 3px #FFFBF0,inset 0 0 0 5px #8A7A5C,8px 10px 0 rgba(43,36,32,.18)}.row{border-radius:6px;box-shadow:inset 0 0 0 2px #8A7A5C}.strap{border-radius:6px;background:#FFFBF0!important;box-shadow:inset 0 0 0 5px #1E4E8C,inset 0 0 0 9px #FFFBF0,inset 0 0 0 13px #C0392B}.strap .tx{color:#2B2420!important}.strap .end{display:none}.tab{border-radius:0}'),
