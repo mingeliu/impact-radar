@@ -30,7 +30,31 @@ if __name__ == '__main__':
     from engine import Engine
     os.makedirs(out, exist_ok=True); eng = Engine(device='cpu'); v = np.load(vp) if vp else None
     RATE = min(1.05, max(0.9, float(os.environ.get('SYNTH_RATE', '1.0'))))   # 2026-12-23：只有新趨勢線以環境變數加快（1.05）；晨報不設＝1.0；上限 1.05（1.08 曾出現異常）
+    QC = os.environ.get('SYNTH_QC') == '1'; QC_RETRY_TOTAL = int(os.environ.get('SYNTH_QC_RETRY_TOTAL', '8')); retried = 0
+    if QC:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        try: from tts_qc import check
+        except Exception as e: print('qc 不可用，略過:', e, flush=True); QC = False
     for k, t in enumerate(lines):
-        if v is None: y, info = eng.synth(t, seed=0, rate=RATE); v = info['voice']; np.save(os.path.join(os.path.dirname(os.path.abspath(out)), 'voice.npy'), v)
-        else: y, _ = eng.synth(t, voice=v, seed=0, rate=RATE)
-        sf.write(f'{out}/{k:04d}.wav', norm(y.astype('float32')), 16000, subtype='PCM_16'); print('line', start + k, flush=True)
+        if v is None:
+            y, info = eng.synth(t, seed=0, rate=RATE); v = info['voice']; np.save(os.path.join(os.path.dirname(os.path.abspath(out)), 'voice.npy'), v)
+            sf.write(f'{out}/{k:04d}.wav', norm(y.astype('float32')), 16000, subtype='PCM_16')
+        elif not QC: y, _ = eng.synth(t, voice=v, seed=0, rate=RATE); sf.write(f'{out}/{k:04d}.wav', norm(y.astype('float32')), 16000, subtype='PCM_16')
+        else:   # 異常偵測＋重合成（2026-12-23）：依序試 (seed0,RATE)→(seed1,RATE)→(seed0,1.0)→(seed1,1.0)；最多 4 次、全 run 重合成總上限 QC_RETRY_TOTAL；皆異常則取分數最低者（退路＝不擋產線）
+            best = None
+            for n, (sd, rt) in enumerate(((0, RATE), (1, RATE), (0, 1.0), (1, 1.0))):
+                if n and (retried >= QC_RETRY_TOTAL or (rt == RATE and RATE == 1.0)): break
+                if n: retried += 1
+                y, _ = eng.synth(t, voice=v, seed=sd, rate=rt); tp = f'{out}/{k:04d}.try{n}.wav'; sf.write(tp, norm(y.astype('float32')), 16000, subtype='PCM_16')
+                try: q = check(tp)
+                except Exception as e: q = dict(flag=False, f0_out=0, max_spec=0, long_pause=0, reasons=['qc_error:' + str(e)[:60]])
+                print('qc', start + k, f'try{n} seed={sd} rate={rt}', q, flush=True)
+                key = (q['flag'], q['f0_out'], q['max_spec'])
+                if best is None or key < best[0]: best = (key, tp, n)
+                if not q['flag']: break
+            os.replace(best[1], f'{out}/{k:04d}.wav')
+            for n in range(4):
+                try: os.remove(f'{out}/{k:04d}.try{n}.wav')
+                except OSError: pass
+            if best[0][0]: print('qc WARN line', start + k, '重合成後仍異常，採用最佳', flush=True)
+        print('line', start + k, flush=True)

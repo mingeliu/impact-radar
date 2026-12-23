@@ -123,8 +123,8 @@ def main():
     st(stage='tts')
     shutil.rmtree(f'{WD}/wav', ignore_errors=True)
     env = dict(os.environ, AF_FRONTEND_PYTHON=f'{BM}/venv6/bin/python')
-    r = run(['systemd-run', '--user', '--scope', '--quiet', f'--setenv=AF_FRONTEND_PYTHON={BM}/venv6/bin/python', '--setenv=SYNTH_RATE=1.05', '-p', 'MemoryMax=6500M', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=2400',
-             f'{BM}/venv6/bin/python', f'{PROD}/synth_fixed.py', 'lines.txt', 'wav', '0'], cwd=WD, env=env, timeout=2500)
+    r = run(['systemd-run', '--user', '--scope', '--quiet', f'--setenv=AF_FRONTEND_PYTHON={BM}/venv6/bin/python', '--setenv=SYNTH_RATE=1.02', '--setenv=SYNTH_QC=1', '--setenv=SYNTH_QC_RETRY_TOTAL=4', '-p', 'MemoryMax=6500M', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=3000',
+             f'{BM}/venv6/bin/python', f'{PROD}/synth_fixed.py', 'lines.txt', 'wav', '0'], cwd=WD, env=env, timeout=3100)
     open(f'{WD}/synth.log', 'w').write(r.stdout + r.stderr)
     n = len(glob.glob(f'{WD}/wav/*.wav'))
     if r.returncode or n != len(L): raise RuntimeError(f'TTS 失敗 rc={r.returncode} wav={n}/{len(L)}')
