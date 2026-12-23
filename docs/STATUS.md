@@ -180,3 +180,9 @@
 - 產線（已改，備份 `*.bak-20261223-qc`）：新增 `tts_qc.py`；`synth_fixed.py` 在 `SYNTH_QC=1` 時對第 1 句以後逐句偵測，異常依序重試 (seed0,rate)→(seed1,rate)→(seed0,1.0)→(seed1,1.0)，每句最多 4 次、全 run 重合成上限 `SYNTH_QC_RETRY_TOTAL`（趨勢設 4），皆異常則取分數最佳並印 WARN（不擋產線）；`tts_qc` 匯入失敗＝略過 QC。第 0 句（錨點）不檢查。晨報不設 `SYNTH_QC` → 完全不受影響。
 - 產線設定變更（需使用者知悉）：`SYNTH_RATE` 1.05→**1.02**（1.05 四句全旗標，QC 會每句重試）；TTS `RuntimeMaxSec` 2400→3000、timeout 2500→3100（重試上限 4 次約 +10～20 min；service TimeoutStartSec=4200 仍夠）。
 - 未驗證：整條趨勢線未端到端跑（下次 14:00 timer 首跑）；首跑請看 `synth.log` 的 `qc` 行與 WARN。
+
+## 晨報 TTS 同新趨勢：rate 1.0→1.02＋異常偵測重合成（2026-12-23，使用者指示）
+- 改動：`pipeline.py` 的 `synth_fixed()` systemd-run 加 `SYNTH_RATE=1.02`、`SYNTH_QC=1`、`SYNTH_QC_RETRY_TOTAL=2`（每事件；機制同新趨勢，見上節）。備份 `pipeline.py.bak-20261223-rate102qc`。非固定音色的退路配音路徑（pipeline.py 的 `bm_synth`）未動。
+- 試聽（2026-12-23 晨報事件 1 文案 9 句，實際走 synth_fixed＋QC，各 −24.0 LUFS）：`~/work/tts-env/morning_102/morning_rate102qc_n24.mp3`（語音 74.5 s）對照原 rate1.0 `morning_rate100_n24.mp3`（80.3 s，縮約 7%）。QC：第 1 句重合成 2 次後以 rate1.0 通過；第 2、8 句旗標但重試額度已用完（f0_out=6，剛好在閾值），保留並印 WARN；第 0 句為錨點不檢查。對照原 1.0 版以同一偵測器掃也有 1 句旗標（第 4 句）。聽感未驗證。
+- 逾時評估：此 9 句 TTS 實測 33.6 min（原 21–24 min，+約 10 min，2 次重試）；晨報 3 事件序列產製，+10 min×3 會讓第 3 支（原 07:21 完成）超過 07:40 發布。對策：`impact-radar-video.timer` 06:00→**05:30**（hermes 04_final 近三日寫入約 03:02–03:05，12-22 事故日例外 07:43），備份 `.timer.bak-20261223-0530`，repo `video/systemd/` 同步；單次 service TimeoutStartSec=2h、synth_timeout=3600 不變。最壞（重試額度用盡）第 3 支約 07:20 前完成。
+- 生效：下一次 **2026-12-24 05:30** 的 `impact-radar-video.timer`。未驗證：整條晨報線（影片渲染、發布）未端到端跑；首跑請看 `out/<日期>/synth.log` 的 `qc` 行與 WARN，及三支是否趕上 07:10/07:25/07:40。

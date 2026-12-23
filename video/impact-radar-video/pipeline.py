@@ -97,7 +97,8 @@ def synth_fixed(lines, wd):
         if done >= len(lines): break
         tmp = f'{wd}/wav_tmp'; shutil.rmtree(tmp, ignore_errors=True)
         pf = f'{wd}/pending.txt'; open(pf, 'w', encoding='utf-8').write('\n'.join(lines[done:]) + '\n')
-        cmd = ['systemd-run', '--user', '--scope', '--quiet', f"--setenv=AF_FRONTEND_PYTHON={CFG['bm_py']}", '-p', f"MemoryMax={CFG['mem_max']}", '-p', 'MemorySwapMax=0',
+        cmd = ['systemd-run', '--user', '--scope', '--quiet', f"--setenv=AF_FRONTEND_PYTHON={CFG['bm_py']}", '--setenv=SYNTH_RATE=1.02', '--setenv=SYNTH_QC=1', '--setenv=SYNTH_QC_RETRY_TOTAL=2',  # 2026-12-23：晨報同新趨勢 rate1.02+異常偵測重合成；每事件重合成上限 2（3 事件序列產製，須趕 07:10/07:25/07:40 發布）
+               '-p', f"MemoryMax={CFG['mem_max']}", '-p', 'MemorySwapMax=0',
                CFG['bm_py'], f'{HERE}/synth_fixed.py', pf, tmp, str(done)] + ([vp] if done and os.path.exists(vp) else [])
         log(f'固定音色配音 從第 {done} 句續跑，剩 {len(lines) - done} 句')
         with open(f'{wd}/synth.log', 'a') as lf:
