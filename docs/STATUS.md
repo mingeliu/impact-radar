@@ -97,6 +97,12 @@
 - 全部盤點見 docs/CREDENTIALS.md「憑證效期總表」。唯一短效者是 Threads（60 天）：已 refresh 至 2027-02-21，並由 `cred_watch.py` 每日自動續期；FB／IG Page token 不過期但 data access 2027-03-21；YouTube 已 In production；其餘 API key／PAT 無到期。
 - 新增每日監看（a1 timer 02:45）與 hermes `cred_probe.py`；告警走 hermes Telegram。
 
+## 文件與備份核對（2026-12-23）
+- 今日各事項已在 STATUS／CREDENTIALS：OAuth Production＋/privacy、/about（上節）、YT 新 token 與頻道驗證（上節）、Threads 續期至 2027-02-21＋`cred_watch.py` 02:45、憑證盤點結論（CREDENTIALS 總表）。本節補：
+- **Telegram 告警實收**：`cred_watch`／`fb_token_tool` 的 Telegram 發送在程式層執行無錯誤，並送過一則「【測試】…可忽略」；**使用者是否實際收到尚未確認**（agent 側無法讀取 Telegram 收件匣），待使用者回覆後更新。
+- **新憑證備份**：見 CREDENTIALS §2。新 YT oauth／新 Threads token 預計 12-24 02:30（a1）起進備份；快照 sha256 驗證須由 sshca 端做，未驗證。
+- **舊 YT 備份檔去留**：`~/.yt_oauth.json.bak-20261223-preprod`（Testing 模式的舊 refresh token，約 12-26 失效，不在備份來源清單）保留到 12-26 後 `yt_stats.py` 驗證新 token 仍有效，之後可刪（屬刪除憑證，待使用者同意）。同理 `~/.threads_token.bak-20261223`、`~/.threads_token.bak`、hermes `~/.env.bak-20261222-expiredtoken`、`~/.fb_page_token_new` 一併列入 12-26 後清理清單。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。

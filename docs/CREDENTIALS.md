@@ -42,7 +42,9 @@
 ## 4. 驗證紀錄（只記雜湊前綴，不記值）
 - hermes：首傳 18MB 成功；歸戶為 restic 快照；以 sshca 端 restic 還原 `latest` 到暫存目錄（2371 檔、25.5MiB），`main.env`、`hermes.env`、`hermes-auth.json`、`site-git-config` 的 sha256 與 hermes 原檔**全部一致**、權限 600；暫存目錄已刪除。
 - claude-a1：首傳成功並歸戶；還原 `latest`（47 檔、420KiB）後 `.threads_token`、`.yt_oauth.json`、`.yt_client.json`、`.hf_token_tmp`、`hosts.yml`、SSH 私鑰的 sha256 與原檔全部一致、權限 600；暫存目錄已刪除。
-- 兩台下一次排程（12-21 02:30／02:50）尚未實跑，屬未驗證。
+- 排程實跑（2026-12-23 查 systemd 狀態）：claude-a1 timer 02:30（12-23 02:30 成功，exit 0）、hermes timer 02:50（12-23 02:51 成功，exit 0），下一次皆為 12-24。**限制**：備份清單／快照內容在 sshca 端，兩台 agent 無讀取權限（/opt/backup-vault/core 權限拒絕，且 agent session 無 sudo），所以「清單含哪些檔」只能以來源設定推論，快照層級的 sha256 驗證須由使用者在 sshca 管理頁還原或請管理者以 restic 還原比對（做法同 §4）。
+- **新憑證何時進備份**：hermes 暫存樹（`stage-hermes.sh`）每次複製 `~/.env`、`~/.hermes/scripts`、`my_knowledge_vault/scripts`——12-22 還原的不過期 FB token 與 `FB_APP_ID` 已在 12-23 02:51 那次之前，**已含**；`fb_token_tool.py`、`cred_probe.py`、`site_push.py`、建站程式變更 12-23 02:51 之後才建立／修改，**下一次（12-24 02:50）才含**。a1 來源清單直接列 `.threads_token`、`.yt_oauth.json`（同路徑，內容隨檔更新）：新 YT oauth（12-23 09:56）與新 Threads token（12-23 09:59）晚於 12-23 02:30 那次，**目前快照裡仍是舊值，12-24 02:30 起才含新值**。`.threads_token.meta`、`*.bak*` 不在來源清單（meta 可由 `cred_watch.py` 重建、bak 為臨時備份）。
+- 待驗證（12-24 02:30／02:50 之後）：請在 sshca 還原 a1 `latest` 比對 `.yt_oauth.json`／`.threads_token` 的 sha256 與本機一致；一致才算新憑證已進加密備份。若備份遲遲未更新，在兩台各執行 `sudo systemctl start backup-vault-host-agent.service`（agent session 無權，需使用者）。
 
 
 ## FB Page token：型別、事故與長效化（2026-12-22）
