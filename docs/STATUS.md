@@ -134,6 +134,7 @@
   - 中文 Extra／Extra-v2 底模：release 說明放在 openi（OpenI 啟智社群）平台，**無 GitHub／HF 授權標示，頁面本機無法驗證**（連線逾時）；Extra 版使用 IDEA-CCNL Erlangshen-MegatronBert-1.3B 當 BERT（該模型自身授權未查）。
   - 社群常見衍生（HF 搜尋）：Style-Bert-VITS2 系列標示混雜——cc-by-sa-4.0、cc-by-nc-4.0、mit、agpl-3.0、unknown；多數沿用其訓練語料授權（例如 litagin/style_bert_vits2_jvnv 明寫「繼承 JVNV 語料 CC-BY-SA-4.0」），不是底模授權。無單一「可商用中文底模」的明確依據。
 - 判讀：AGPL 約束的是程式碼（自架並對外提供網路服務時須提供原始碼）；以其產生的音訊本身是否受約束屬法律判斷，未驗證。權重本身無明示授權、訓練語料不公開，商用風險與 BertVITS2pp base 相同（見上節），**不建議當作可商用替代**。
+- **已向作者發 issue（2026-12-23，使用者核准）**：https://github.com/KdaiP/BertVITS2pp/issues/1 （中英並陳，詢問權重授權／訓練資料來源與授權／是否需標註，並請補 HF license 欄位；內文未含個資；以使用者 GitHub 帳號發出）。待回覆前 BertVITS2pp 僅限內部評估；回覆後更新本節。
 - 結論連動：可商用且授權清楚的現成選項仍是 BlueMagpie（Apache-2.0）；其他路徑見上節（向作者確認／可商用語料自訓）。
 
 ## 未解／風險
