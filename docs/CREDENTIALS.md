@@ -64,3 +64,22 @@
 - **YouTube 統計授權（youtube.readonly）**：現行 `~/.yt_oauth.json` 只有 `youtube.upload`，讀不到觀看數。已備好：`yt_auth_url.py --stats`（upload＋youtube.readonly 同時同意）、`yt_auth_exchange.py`（授權後檢查 scope）、`yt_stats.py`（讀 `state/*.yt.json` 全部影片的觀看／按讚／留言；授權前執行會明說缺 scope，已實測）。
   - **與 12-26 refresh token 到期合併處理**（OAuth 同意畫面仍是「測試」狀態時 refresh token 7 天失效）：① Google Cloud Console（專案 `impact-radar-518203`）→ OAuth 同意畫面 → 按「發布應用程式」（In production）；②（由我）執行 `python3 -I yt_auth_url.py --stats` 產 URL；③ 使用者開啟 URL、選品牌頻道、同意兩項權限（會出現「未驗證應用程式」警示，自用可繼續）；④ 把導向後（打不開屬正常）的完整網址貼給我，我執行 `yt_auth_exchange.py` 寫入新 refresh token。**我不會代為發布應用程式。**
   - 風險：未發布前授權的 refresh token 仍會在 7 天後失效，所以務必**先發布再授權**。
+
+## 憑證效期總表與監看（2026-12-23 實測；不含任何值）
+| 憑證 | 型別 | 到期 | 監看／處置 |
+|---|---|---|---|
+| FB Page token（`FB_ACCESS_TOKEN`／`FB_PAGE_ACCESS_TOKEN`，FB 與 IG 共用） | PAGE，26 scope（含 pages_manage_posts、instagram_content_publish） | `expires_at=0` 不過期；**data access 2027-03-21** | hermes cron 02:30 `fb_token_tool.py check`，剩 14／3 天告警；到期前需使用者重新授權（`install`） |
+| IG 發布 | 同上 Page token（IG 帳號 meuliu2001） | 同上 | 同上 |
+| Threads token（`~/.threads_token`，a1） | 長效 60 天 | 2026-12-23 refresh 後 **2027-02-21**（meta：`.threads_token.meta`） | a1 `cred_watch.py` 每日 02:45：剩 <21 天自動 refresh、失敗或 <7 天告警；舊檔 `.threads_token.bak-20261223`、`.bak` |
+| YouTube OAuth（`~/.yt_oauth.json`，a1） | refresh token，應用程式 In production，scope upload＋readonly | 無固定到期（六個月未使用或被撤銷才失效） | `cred_watch.py` 每日實際 refresh，`invalid_grant` 即告警 |
+| GitHub PAT（hermes `~/.env` `Github_API_key`、站台 repo remote） | classic PAT（ghp_） | 無到期日（API 標頭無 expiration） | `cred_probe.py` 每日活性；若日後出現到期標頭會 WARN |
+| GitHub CLI（a1 `gh`） | OAuth（gho_），scope repo/workflow/gist/read:org | 無到期日 | `cred_watch.py` 每日活性 |
+| Gemini API key（`~/.hermes/.env`） | API key | 無到期（可被撤銷） | `cred_probe.py` 每日 models 清單 200 |
+| NVIDIA API key（`~/.hermes/.env`） | API key | 無到期標示 | 同上 |
+| FinMind token（`~/.env`） | JWT，**無 exp 欄位** | 不明（由 FinMind 端決定，可能依方案） | 每日 user_info 活性；失效即告警 |
+| HF token（`~/.hf_token_tmp`，a1） | read 權限 access token（2026-12-18 建立） | 無到期 | `cred_watch.py` 每日 whoami |
+| Telegram bot token（`~/.env`、`~/.hermes/.env`） | bot token | 無到期 | 告警通道本身；`fb_token_tool` 使用 |
+| `HERMES_LLM_*`、`HERMES_CUSTOM_…KEY*` | 內部 LLM 閘道 token | 不明（本檔無 exp） | 生成失敗會由晨報 wrapper 告警；未做獨立活性檢查 |
+| Cloudflare token | 目前**沒有**（站台由 GitHub 推送觸發 Workers 部署） | — | 要讀流量時才需 API token（見前述） |
+- 監看實作：a1 `impact-radar-credwatch.timer`（每日 02:45，`video/impact-radar-video/cred_watch.py`）＋hermes `cred_probe.py`（`video/ops/cred_probe.py`）＋hermes cron 02:30 `fb_token_tool.py check`。告警一律走 hermes Telegram（a1 本身沒有外送通道），同訊息一天一次。
+- 需使用者才能處理的：FB data access 2027-03-21 前重新授權一次；FinMind token 效期需到 FinMind 帳號頁確認。

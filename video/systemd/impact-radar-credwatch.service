@@ -1,0 +1,6 @@
+[Unit]
+Description=impact-radar 憑證到期／失效每日監看（Threads 自動 refresh、YT、HF、gh、hermes 端 GitHub/Gemini 等；告警走 hermes Telegram）
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/cred_watch.py

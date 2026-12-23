@@ -93,6 +93,10 @@
 - 實測：refresh 換 access 成功；頻道 `UC5Fbk5Zb8lR5aqJkzuJFAzQ`（智慧應用情報站，與 12-22 影片 x8lLW7kiL9Q 的 channelId 一致）；`yt_stats.py` 讀得到 8 支影片觀看／按讚／留言數。未上傳測試影片。
 - 觀察點：12-26（原 Testing 模式 7 天到期日）之後再跑一次 `yt_stats.py`，確認 refresh token 未失效；`state/yt_auth.json` 已由 exchange 刪除。
 
+## 憑證效期盤點與監看（2026-12-23）
+- 全部盤點見 docs/CREDENTIALS.md「憑證效期總表」。唯一短效者是 Threads（60 天）：已 refresh 至 2027-02-21，並由 `cred_watch.py` 每日自動續期；FB／IG Page token 不過期但 data access 2027-03-21；YouTube 已 In production；其餘 API key／PAT 無到期。
+- 新增每日監看（a1 timer 02:45）與 hermes `cred_probe.py`；告警走 hermes Telegram。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
