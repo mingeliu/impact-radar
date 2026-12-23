@@ -108,7 +108,7 @@
 - 男聲參考：BlueMagpie 沒有固定男聲 speaker，改用其「風格描述」（`description='台灣男性新聞主播，聲音低沉穩重…'`，seed 0）自行合成 10.8 秒參考音檔 `male/ref_m1_s0.wav`，並以自相關估基頻確認 130Hz 屬男聲；BlueMagpie 權重與程式為 Apache-2.0，故參考音檔無授權問題。是否像「台灣腔」未代判。
 - 量測：男聲克隆 RTF 2.91（合成 48.6s／音檔 16.7s，載入 15.6s）、峰值 RSS 3.0GB；女聲 length_scale 0.67 RTF 2.24；兩者在 6G 護欄下完成。
 - 授權提醒：克隆用 `BertVITS2pp_pretrained/checkpoint.pt`，HF 頁面未標示授權（finetuned 系列才標 CC-BY-NC-SA 4.0 禁商用），商用前須向作者確認；本批試聽檔未用 finetuned 權重。
-- 男聲換主題 30 秒版（12-23）：`out/male_clone_30s.mp3`，主題＝今日晨報第三則「台積電 ADR 重挫約四成…（美晶片管制法案恐慌拋售）」旁白前 6 句（195 字），35.0 秒，RTF 1.85，峰值 2.8GB，同參數（length_scale 0.67、-24 LUFS）。
+- 男聲換主題 30 秒版（12-23）：`out/male_clone_30s.mp3`，主題＝今日晨報第三則「台積電 ADR 重挫百分之四，美晶片管制法案引發拋售，拖累台股半導體鏈」旁白前 6 句（195 字），35.0 秒，RTF 1.85，峰值 2.8GB，同參數（length_scale 0.67、-24 LUFS）。
 - 未做：BlueMagpie 產男聲參考很慢（每條約 285 秒），僅產 1 條；未比較多個 seed。
 
 ## 未解／風險
