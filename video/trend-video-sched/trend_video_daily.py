@@ -123,7 +123,7 @@ def main():
     st(stage='tts')
     shutil.rmtree(f'{WD}/wav', ignore_errors=True)
     env = dict(os.environ, AF_FRONTEND_PYTHON=f'{BM}/venv6/bin/python')
-    r = run(['systemd-run', '--user', '--scope', '--quiet', f'--setenv=AF_FRONTEND_PYTHON={BM}/venv6/bin/python', '-p', 'MemoryMax=6500M', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=2400',
+    r = run(['systemd-run', '--user', '--scope', '--quiet', f'--setenv=AF_FRONTEND_PYTHON={BM}/venv6/bin/python', '--setenv=SYNTH_RATE=1.05', '-p', 'MemoryMax=6500M', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=2400',
              f'{BM}/venv6/bin/python', f'{PROD}/synth_fixed.py', 'lines.txt', 'wav', '0'], cwd=WD, env=env, timeout=2500)
     open(f'{WD}/synth.log', 'w').write(r.stdout + r.stderr)
     n = len(glob.glob(f'{WD}/wav/*.wav'))

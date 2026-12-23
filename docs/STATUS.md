@@ -157,3 +157,11 @@
 
 ## 完成標準（本 repo）
 更新本檔 → commit → push → 回讀 origin HEAD 一致。注意 hermes 每日也會 push 站台 build commit，push 前先 `git pull --ff-only`；只 `git add docs/*`，勿 `git add -A`（工作樹有無關未追蹤檔）。
+
+## 新趨勢影片語速調快（2026-12-23，使用者保留 BlueMagpie）
+- 舊語速 rate=1.0（synth_fixed.py 寫死，晨報／新趨勢共用）→ 新趨勢線改 1.05；晨報不動（不設環境變數＝1.0）。
+- 機制：`synth_fixed.py` 讀環境變數 `SYNTH_RATE`（夾在 0.9–1.05，上限 1.05，因 1.08 曾異常）；`trend_video_daily.py` 的 systemd-run 加 `--setenv=SYNTH_RATE=1.05`。備份 `*.bak-20261223-rate`（claude-a1 本機）。
+- 試聽：`~/work/tts-env/trend_rate/trend_rate105.mp3`（2026-12-23 趨勢稿前 4 句，35.8 s，含句間 0.35 s 空白）。
+- 實測：4 句總長 40.12 s（1.0）→ 34.72 s（1.05），為 0.865 倍，比預期 5% 縮短多（約 13.5%）；原因未查（可能 rate 非線性，或錨點音色隨 rate 改變）。若嫌太快可把 trend_video_daily.py 的 SYNTH_RATE 調回 1.02。
+- 響度：串接試聽檔 −24.5 LUFS / peak −4.4 dBFS（各句已單獨正規化，串接後 0.5 偏差；正式影片由 loudness.py 最終正規化到 −24）。
+- 未驗證：整條趨勢線（影片組裝、時長 fit、發布）未端到端執行，下一次 14:00 trend-video.timer 起生效；首跑後需看時長與聽感。

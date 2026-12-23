@@ -29,7 +29,8 @@ if __name__ == '__main__':
     lines = [l.strip() for l in open(sys.argv[1], encoding='utf-8') if l.strip()]; out = sys.argv[2]; start = int(sys.argv[3]); vp = sys.argv[4] if len(sys.argv) > 4 else None
     from engine import Engine
     os.makedirs(out, exist_ok=True); eng = Engine(device='cpu'); v = np.load(vp) if vp else None
+    RATE = min(1.05, max(0.9, float(os.environ.get('SYNTH_RATE', '1.0'))))   # 2026-12-23：只有新趨勢線以環境變數加快（1.05）；晨報不設＝1.0；上限 1.05（1.08 曾出現異常）
     for k, t in enumerate(lines):
-        if v is None: y, info = eng.synth(t, seed=0); v = info['voice']; np.save(os.path.join(os.path.dirname(os.path.abspath(out)), 'voice.npy'), v)
-        else: y, _ = eng.synth(t, voice=v, seed=0, rate=1.0)
+        if v is None: y, info = eng.synth(t, seed=0, rate=RATE); v = info['voice']; np.save(os.path.join(os.path.dirname(os.path.abspath(out)), 'voice.npy'), v)
+        else: y, _ = eng.synth(t, voice=v, seed=0, rate=RATE)
         sf.write(f'{out}/{k:04d}.wav', norm(y.astype('float32')), 16000, subtype='PCM_16'); print('line', start + k, flush=True)
