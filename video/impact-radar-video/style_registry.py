@@ -15,12 +15,15 @@ NAMES = {
     '21': ('復古電視', 5), '22': ('便利貼牆', 5), '23': ('工業銘牌', 5), '24': ('櫻花粉', 6), '25': ('深海聲納', 6),
     '26': ('交通號誌', 5), '27': ('郵票明信片', 4), '28': ('包浩斯', 3), '29': ('森林', 6), '30': ('星圖', 6),
 }
-ENABLED = ('01', '02', '05', '07', '09', '19')   # 模板完成者才可列入；其餘不得被選中
+ENABLED = ('01', '02', '03', '04', '05', '07', '09', '11', '12', '18', '19')   # 模板完成者才可列入；其餘不得被選中
 STYLES = {k: dict(id=k, name=n, batch=b, enabled=k in ENABLED) for k, (n, b) in NAMES.items()}
 
 def rotation_pool():
     """可輪替清單。01 是退路／關閉輪替時的預設，第 6 批正式納入前不佔輪替日。"""
     return [k for k in sorted(STYLES) if STYLES[k]['enabled'] and k != DEFAULT]
+
+# 輪替錨點：ANCHOR_DAY 輪到 ANCHOR_ID，之後逐日往下。清單變長時把錨點設在已公告的日期，當天風格不跳掉。
+ANCHOR_DAY, ANCHOR_ID = _date(2026, 12, 24), '19'
 
 def pick(day, cfg):
     """day='YYYY-MM-DD'（可帶 -e2／-trend 尾碼）→ 風格 id。"""
@@ -30,4 +33,4 @@ def pick(day, cfg):
         return fixed if STYLES.get(fixed, {}).get('enabled') else DEFAULT
     pool = rotation_pool()
     if cfg.get('style_rotation') is not True or not pool: return DEFAULT
-    return pool[_date.fromisoformat(day[:10]).toordinal() % len(pool)]
+    return pool[(pool.index(ANCHOR_ID) + (_date.fromisoformat(day[:10]) - ANCHOR_DAY).days) % len(pool)]

@@ -1,4 +1,4 @@
-"""新風格（02／05／07／09／19）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
+"""新風格（02／03／04／05／07／09／11／12／18／19）主題層：沿用 opusvideo 的排版引擎（字寬估算、斷行、縮字，資訊結構不變），
 只改配色、單一標頭、背景圖案、卡片樣式，並把進場動畫排成一次一個。不改 opusvideo 本身（01 不受影響）。
 對外：build(sid, lines, wav_dir, date, final_text, outdir, src_assets) → 秒數；apply(doc, sid, date, brand, sub) → doc（新趨勢線用）。
 任何結構對不上就丟例外，由呼叫端退回 01。"""
@@ -117,6 +117,96 @@ def decor_kline():
     return _svg(s)
 
 
+# ---------------- 03 報紙頭版
+SERIF = "font-family:'DejaVu Serif','NotoTC',serif;"
+def head_newspaper(date, brand, sub):
+    return (_box(0, 0, W, 204, 'background:#E4E1D8')
+            + _box(36, 12, 1008, 3, 'background:#111111')
+            + _t(56, 21, 'THE IMPACT DAILY', 22, '#111111', SERIF + 'letter-spacing:4px') + _t(624, 21, date, 24, '#111111', SERIF + 'text-align:right;letter-spacing:2px', 400)
+            + _t(0, 50, brand, 104, '#111111', BOLD + 'text-align:center;letter-spacing:22px;text-indent:22px', W)
+            + _box(36, 171, 1008, 6, 'background:#111111') + _box(36, 180, 1008, 2, 'background:#111111')
+            + _t(0, 182, '頭版 ‧ ' + sub, 19, '#111111', 'text-align:center;letter-spacing:5px', W))
+def decor_newspaper():
+    s = _line(28, 222, 28, 1748, '#111111', 2, .55) + _line(1052, 222, 1052, 1748, '#111111', 2, .55) + _line(40, 222, 40, 1748, '#111111', 1, .25) + _line(1040, 222, 1040, 1748, '#111111', 1, .25)
+    s += _line(36, 232, 1044, 232, '#111111', 2) + _line(36, 1760, 1044, 1760, '#111111', 6) + _line(36, 1770, 1044, 1770, '#111111', 2)
+    for col in range(3):   # 版面下方的假內文欄
+        x = 56 + col * 250
+        for i in range(8): s += _rect(x, 1790 + i * 15, 226 if i % 4 != 3 else 150, 6, '#111111', .28)
+        s += _line(x + 238, 1784, x + 238, 1906, '#111111', 1, .5)
+    s += _rect(812, 1788, 212, 116, '#111111') + _txt(918, 1850, '號外', '#E4E1D8', 52, 1, 'middle', False, 10) + _txt(918, 1886, 'EXTRA', '#E4E1D8', 24, 1, 'middle', True, 8)
+    return _svg(s)
+
+# ---------------- 04 極簡白
+def head_minimal(date, brand, sub):
+    return (_box(0, 0, W, 204, 'background:#FFFFFF') + _box(56, 62, 14, 84, 'background:#1F5BFF')
+            + _t(96, 54, brand, 62, '#111418', BOLD) + _t(98, 130, sub, 22, '#6B7280', 'letter-spacing:5px')
+            + _t(624, 68, date, 30, '#111418', 'text-align:right;letter-spacing:3px', 400) + _box(56, 192, 968, 2, 'background:#E5E7EB'))
+def decor_minimal():
+    s = _rect(56, 1776, 968, 2, '#E5E7EB') + _rect(56, 1776, 120, 6, '#1F5BFF')
+    s += _txt(56, 1838, 'GLOBAL EVENTS → TAIWAN STOCKS', '#9CA3AF', 24, 1, 'start', False, 6)
+    return _svg(s)
+
+# ---------------- 11 工程藍圖
+def head_blueprint(date, brand, sub):
+    frame = (_rect(0, 0, W, 204, '#0E3A6E') + '<rect x="36" y="22" width="1008" height="164" fill="none" stroke="#EAF4FF" stroke-width="3"/>'
+             + _line(668, 22, 668, 186, '#EAF4FF', 2) + _line(668, 104, 1044, 104, '#EAF4FF', 2) + _line(36, 138, 668, 138, '#EAF4FF', 2))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{frame}</svg>')
+            + _t(60, 45, brand, 62, '#EAF4FF', BOLD) + _t(60, 150, sub, 21, '#7FE0FF', 'letter-spacing:4px')
+            + _t(690, 34, 'DATE 出圖日', 18, '#A9CBEF', 'letter-spacing:3px') + _t(690, 62, date, 30, '#EAF4FF', MONO)
+            + _t(690, 116, 'DWG NO. TW-IMPACT', 18, '#A9CBEF', MONO) + _t(690, 146, 'SCALE 1:1  SHEET A', 18, '#A9CBEF', MONO))
+def decor_blueprint():
+    s = ''.join(_line(0, y, W, y, '#EAF4FF', 1, .16 if y % 200 == 0 else .07) for y in range(200, H, 40))
+    s += ''.join(_line(x, 204, x, H, '#EAF4FF', 1, .16 if x % 200 == 0 else .07) for x in range(20, W, 40))
+    def dim(x, y0, y1): return _line(x, y0, x, y1, '#7FE0FF', 2, .8) + ''.join(f'<path d="M{x} {y} l-7 {d} h14 Z" fill="#7FE0FF" opacity=".8"/>' for y, d in ((y0, 18), (y1, -18))) + _line(x - 14, y0, x + 14, y0, '#7FE0FF', 2, .8) + _line(x - 14, y1, x + 14, y1, '#7FE0FF', 2, .8)
+    s += dim(28, 250, 1740) + dim(1052, 250, 1740)
+    s += _rect(0, 1760, W, 160, '#0E3A6E') + '<rect x="36" y="1772" width="1008" height="120" fill="none" stroke="#EAF4FF" stroke-width="3"/>' + _line(700, 1772, 700, 1892, '#EAF4FF', 2)
+    s += _txt(60, 1822, 'PROJECT: GLOBAL IMPACT → TAIWAN', '#EAF4FF', 26, .9) + _txt(60, 1866, 'DRAWN BY: AI DIGEST · REV. DAILY', '#A9CBEF', 22, .9)
+    s += f'<circle cx="780" cy="1832" r="34" fill="none" stroke="#7FE0FF" stroke-width="2"/>' + _line(732, 1832, 828, 1832, '#7FE0FF', 2) + _line(780, 1784, 780, 1880, '#7FE0FF', 2) + _txt(1020, 1842, '藍圖', '#EAF4FF', 48, 1, 'end', False, 10)
+    return _svg(s)
+
+# ---------------- 12 黑金
+GOLD = '#D9AE4E'
+def _diamond(x, y, r, o=1): return f'<path d="M{x} {y - r} L{x + r} {y} L{x} {y + r} L{x - r} {y} Z" fill="{GOLD}" opacity="{o}"/>'
+def head_blackgold(date, brand, sub):
+    s = ('<defs><linearGradient id="bg12" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2110"/><stop offset="1" stop-color="#120E08"/></linearGradient></defs>'
+         + f'<rect x="0" y="0" width="{W}" height="204" fill="url(#bg12)"/><rect x="36" y="16" width="1008" height="172" fill="none" stroke="{GOLD}" stroke-width="3"/>'
+         + f'<rect x="46" y="26" width="988" height="152" fill="none" stroke="{GOLD}" stroke-width="1"/>' + _diamond(120, 90, 20) + _diamond(960, 90, 20) + _diamond(154, 90, 8) + _diamond(926, 90, 8))
+    return (_box(0, 0, W, 204, '', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{s}</svg>')
+            + _t(0, 40, brand, 80, '#F0CF7A', BOLD + 'text-align:center;letter-spacing:12px;text-indent:12px', W)
+            + _t(64, 140, sub, 20, GOLD, 'letter-spacing:4px') + _t(616, 140, date, 24, '#F6EBCB', MONO + 'text-align:right;letter-spacing:4px', 400))
+def decor_blackgold():
+    s = _rect(0, 204, 8, H - 204, GOLD) + _rect(W - 8, 204, 8, H - 204, GOLD) + _line(22, 222, 22, 1746, GOLD, 2, .6) + _line(1058, 222, 1058, 1746, GOLD, 2, .6)
+    for y in range(300, 1700, 280): s += _diamond(22, y, 10) + _diamond(1058, y, 10)
+    s += _line(36, 1760, 1044, 1760, GOLD, 3) + _line(36, 1772, 1044, 1772, GOLD, 1)
+    for i in range(13):   # 裝飾藝術放射扇
+        a = math.radians(180 + i * 15); s += _line(540, 1920, round(540 + 140 * math.cos(a)), round(1920 + 140 * math.sin(a)), GOLD, 2, .8)
+    for r in (50, 96, 140): s += f'<path d="M{540 - r} 1920 A{r} {r} 0 0 1 {540 + r} 1920" fill="none" stroke="{GOLD}" stroke-width="3" opacity=".85"/>'
+    s += _txt(56, 1860, 'PREMIUM BRIEF', GOLD, 26, .9, 'start', False, 6) + _txt(1024, 1860, '台股影響 · 精選', GOLD, 26, .9, 'end', False, 6)
+    return _svg(s)
+
+# ---------------- 18 機場看板
+def _flaps(x, y, s, w, h, fs, fg='#FFC400', bg='#101113', gap=4):
+    out = ''
+    for i, ch in enumerate(s):
+        if ch == ' ': continue
+        out += _box(x + i * (w + gap), y, w, h, f'background:{bg};border-radius:6px', _t(0, (h - round(fs * 1.15)) // 2, ch, fs, fg, MONO + 'text-align:center', w) + _box(0, h // 2 - 1, w, 2, 'background:#000000;opacity:.75'))
+    return out
+def head_airport(date, brand, sub):
+    plane = '<path d="M92 34 c6 0 10 8 10 18 v22 l48 30 v14 l-48 -15 v30 l16 12 v11 l-26 -8 -26 8 v-11 l16 -12 v-30 l-48 15 v-14 l48 -30 v-22 c0 -10 4 -18 10 -18 Z" fill="#111111"/>'
+    return (_box(0, 0, W, 204, 'background:#FFC400', f'<svg width="{W}" height="204" style="position:absolute;left:0;top:0">{plane}</svg>')
+            + _t(184, 20, brand, 68, '#111111', BOLD) + _t(186, 102, sub, 22, '#111111', 'letter-spacing:4px')
+            + _t(724, 32, 'DEPARTURES', 30, '#111111', BOLD + MONO + 'text-align:right', 300) + _t(724, 80, '國際衝擊看板', 26, '#111111', 'text-align:right;letter-spacing:4px', 300)
+            + _box(0, 134, W, 70, 'background:#24272B') + _flaps(56, 141, date, 42, 56, 36) + _flaps(724, 141, 'ON TIME', 38, 56, 34, '#FFFFFF', gap=5))
+def decor_airport():
+    s = ''.join(_line(0, y, W, y, '#000000', 3, .55) + _line(0, y + 3, W, y + 3, '#FFFFFF', 1, .06) for y in range(300, 1760, 96))
+    s += _rect(0, 204, 12, 1556, '#FFC400', .9) + _rect(W - 12, 204, 12, 1556, '#24272B')
+    s += _rect(0, 1760, W, 160, '#24272B') + _rect(0, 1760, W, 6, '#FFC400')
+    for i, ch in enumerate('NOW BOARDING'):
+        if ch != ' ': x = 56 + i * 50; s += f'<rect x="{x}" y="1794" width="46" height="68" rx="6" fill="#101113"/>' + _txt(x + 23, 1842, ch, '#FFFFFF', 40, 1, 'middle', True, 0) + _line(x, 1828, x + 46, 1828, '#000000', 2)
+    s += _rect(736, 1794, 288, 68, '#FFC400') + _txt(880, 1842, 'GATE  TW ›', '#111111', 36, 1, 'middle', True, 1)
+    s += _txt(56, 1900, 'TRANSFER: GLOBAL → TAIWAN', '#8B929B', 22, 1)
+    return _svg(s)
+
 # 卡片／字幕條樣式（只用 color／background／box-shadow／radius，不改幾何，避免版面位移）
 THEMES = {
     '02': dict(pal=_pal('#050A07', '#D6F5DC', '#FFB000', '#FFCB52', '#B87F00', '#4ADE80', '#8A9A90', '#0C1610', '#163020', '#0A120D', '#0C1610'),
@@ -134,6 +224,21 @@ THEMES = {
     '19': dict(pal=_pal('#0E1116', '#EEF2F7', '#FF4D4F', '#FF7A7C', '#C9363A', '#F5C451', '#2FC56B', '#161B23', '#243042', '#12201A', '#161B23'),
                head=head_kline, decor=decor_kline,
                css='.card{border-radius:4px;box-shadow:inset 0 0 0 2px #2b3444}.strap{background:#161B23!important;box-shadow:inset 0 0 0 3px #F5C451}.strap .tx{color:#EEF2F7!important}.strap .end{background:#F5C451}.tab{background:#F5C451}'),
+    '03': dict(pal=_pal('#E4E1D8', '#111111', '#111111', '#2E2E2E', '#000000', '#4A4030', '#66645E', '#F4F2EB', '#D6D0BC', '#D9D6CC', '#F4F2EB'),
+               head=head_newspaper, decor=decor_newspaper,
+               css='.card{border-radius:0;box-shadow:inset 0 0 0 2px #111111}.row{border-radius:0;box-shadow:inset 0 0 0 2px #111111}.strap{background:#F4F2EB!important;box-shadow:inset 0 0 0 3px #111111,inset 0 0 0 8px #F4F2EB,inset 0 0 0 10px #111111}.strap .tx{color:#111111!important}.strap .end{display:none}.tab{border-radius:0}.ok{border-radius:0}'),
+    '04': dict(pal=_pal('#FFFFFF', '#111418', '#1F5BFF', '#4A7BFF', '#1746C4', '#4B5563', '#9CA3AF', '#F4F5F7', '#E5ECFF', '#FAFAFB', '#FFFFFF'),
+               head=head_minimal, decor=decor_minimal,
+               css='.card{border-radius:20px;box-shadow:inset 0 0 0 2px #E5E7EB}.row{border-radius:20px}.strap{border-radius:20px;background:#F4F5F7!important}.strap .tx{color:#111418!important}.strap .end{background:#1F5BFF}.tab{border-radius:14px 14px 0 0}'),
+    '11': dict(pal=_pal('#0E3A6E', '#EAF4FF', '#7FE0FF', '#B5EEFF', '#49B8DE', '#BFD9F5', '#9DB7D4', '#124478', '#1D5C9C', '#0F3C70', '#124478'),
+               head=head_blueprint, decor=decor_blueprint,
+               css='.card{border-radius:0;box-shadow:inset 0 0 0 2px rgba(234,244,255,.6)}.row{border-radius:0;box-shadow:inset 0 0 0 2px rgba(234,244,255,.6)}.strap{border-radius:0;background:#0E3A6E!important;box-shadow:inset 0 0 0 4px #EAF4FF}.strap .tx{color:#EAF4FF!important}.strap .end{background:#7FE0FF}.tab{border-radius:0}.ok{border-radius:0}'),
+    '12': dict(pal=_pal('#0C0A07', '#F6EBCB', '#D9AE4E', '#F0CF7A', '#9C7726', '#C9A862', '#8F8778', '#18140C', '#2C2413', '#110F0B', '#18140C'),
+               head=head_blackgold, decor=decor_blackgold,
+               css='.card{border-radius:2px;box-shadow:inset 0 0 0 2px rgba(217,174,78,.65)}.row{border-radius:2px;box-shadow:inset 0 0 0 2px rgba(217,174,78,.65)}.strap{background:#18140C!important;box-shadow:inset 0 0 0 3px #D9AE4E,inset 0 0 0 9px #18140C,inset 0 0 0 10px #D9AE4E}.strap .tx{color:#F6EBCB!important}.strap .end{display:none}.tab{border-radius:0}'),
+    '18': dict(pal=_pal('#15171A', '#FFFFFF', '#FFC400', '#FFD84D', '#C99A00', '#F2DC8F', '#8B929B', '#24272B', '#363B41', '#1B1D20', '#24272B'),
+               head=head_airport, decor=decor_airport,
+               css='.card{border-radius:10px;box-shadow:inset 0 0 0 2px #3A3F45}.row{border-radius:10px}.strap{border-radius:10px;background:#0B0C0E!important;box-shadow:inset 0 0 0 4px #3A3F45}.strap .tx{color:#FFC400!important}.strap .end{background:#FFC400}.tab{border-radius:10px 10px 0 0}#progbar{background:#111111!important}'),
 }
 
 STEP = 0.46          # opusvideo.js 進場動畫 0.45s；間隔 >= 它＝一次只動一個
