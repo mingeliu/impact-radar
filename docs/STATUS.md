@@ -83,6 +83,11 @@
 - 量測：AISHELL-3 合成 70.7s／音檔 36.9s（RTF 1.92）、峰值 RSS 4.3GB；克隆 46.8s／22.1s（RTF 2.12）、峰值 3.3GB；模型載入 4～9s。頭尾無異音（頭尾 30ms 峰值<0.004、無樣本跳變），已加 15ms／40ms 淡入出，響度 -24.4 LUFS。
 - 重要限制：①預設分句 75 字，單段峰值 >5.8GB 會超過 6G 護欄被殺，必須 `max_chars=30`（驅動腳本已設）。②本機無 ffmpeg 共享庫，torchaudio 讀寫會失敗，驅動腳本改用 soundfile。③授權：程式與 ModernBERT MIT，但 `aishell3.pt` 等 finetuned 權重為 **CC-BY-NC-SA 4.0（禁商用）**，若頻道有營利不可用；base 權重授權待確認。④AISHELL-3 有多處 >1s 停頓。口音未代判。
 
+## 隱私權政策／關於頁（2026-12-23，Google OAuth 驗證要求）
+- 網址：https://impact-radar.mingeliu.workers.dev/privacy 、 https://impact-radar.mingeliu.workers.dev/about （curl 皆 200，全站導覽列與首頁已連結）。
+- 實作：`build_static_site.build_legal_pages()`（每次建站重新產生，因站台目錄會整個重建；備份 `build_static_site.py.bak-20261223-legal`）。內容為實際用途：自動化新聞整理、YouTube 上傳（upload／readonly 僅限自有頻道）、不蒐集訪客個資、Google API 使用者資料政策有限使用聲明；聯絡方式用公開的 GitHub issues 與 FB 粉專，未放 Email／個資。若啟用 Cloudflare Web Analytics 需同步更新 privacy 文案。
+- OAuth 同意畫面填寫：首頁＝`https://impact-radar.mingeliu.workers.dev/`、隱私權政策＝`/privacy`。網域驗證可能還需 Search Console 驗證 `impact-radar.mingeliu.workers.dev`（見 CREDENTIALS 的 GSC 步驟）。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
