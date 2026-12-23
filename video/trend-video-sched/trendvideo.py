@@ -15,7 +15,7 @@ def recolor(doc):
     for a, b in PALETTE.items(): doc = re.sub(re.escape(a), b, doc, flags=re.I)
     return doc
 
-def build(lines, roles, meta, wav_dir, outdir, src_assets):
+def build(lines, roles, meta, wav_dir, outdir, src_assets, style='01'):
     date, topic = meta['date'], (meta.get('topic_zh') or meta['topic']); names, roman = roles['names'], roles['roman']; chs = roles['chapters']
     os.makedirs(f'{outdir}/assets', exist_ok=True)
     pcm, durs = b'', []
@@ -127,6 +127,8 @@ def build(lines, roles, meta, wav_dir, outdir, src_assets):
 <script>const TOTAL={TOTAL:.3f}, WIPES={json.dumps([round(x, 3) for x in wipes])};
 {JS}</script>
 </body></html>'''
-    doc = recolor(doc)
+    if style == '01': doc = recolor(doc)
+    else:
+        import style_themes; doc = style_themes.apply(doc, style, date, '新趨勢', 'NEW TREND · 全球衝擊雷達')
     open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc)
     return TOTAL

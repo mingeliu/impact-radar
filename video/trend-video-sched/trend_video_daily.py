@@ -72,6 +72,33 @@ def trend_meta(t, L):
     return dict(title=title, description=desc, link=link, tags=['Shorts', '新趨勢', '全球衝擊雷達'], event_title=topic_zh, topic_zh=topic_zh, lines=L)
 def R_NAMES(t): return [s[1] for s in t['sections']]
 
+def pick_style():
+    """與晨報同一份 config.json／同日同風格；任何問題回 01。"""
+    try:
+        sys.path.insert(0, PROD); import style_registry
+        return style_registry.pick(DATE, json.load(open(f'{PROD}/config.json')))
+    except Exception as e: alert(f'風格挑選失敗，用 01: {type(e).__name__}: {e}'); return '01'
+
+def render(L, R, meta, wavd, tmp, style):
+    """composition → HyperFrames 渲染 → 驗證，成功回傳旁白總秒數。"""
+    import trendvideo
+    shutil.rmtree(f'{WD}/hf', ignore_errors=True); total = trendvideo.build(L, R, meta, wavd, f'{WD}/hf', f'{HF}/assets', style)
+    if os.path.exists(tmp): os.remove(tmp)
+    env = dict(os.environ, HYPERFRAMES_CACHE_DIR=f'{HC}/cache', XDG_CACHE_HOME=f'{HC}/xdg', HYPERFRAMES_BROWSER_PATH=f'{HC}/pw/chromium-1260/chrome-linux-arm64/chrome', PATH=f'{HF}/node/bin:{HOME}/.local/hf-bin:/usr/bin:/bin')
+    cli = os.path.realpath(f'{HF}/node_modules/.bin/hyperframes')
+    r = run(['systemd-run', '--user', '--scope', '--quiet', '-u', f'trendvideo-render-{DATE}', '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=900',
+             f'{HF}/node/bin/node', cli, 'render', f'{WD}/hf', '-o', tmp, '-q', 'looks', '--quiet'], cwd=f'{WD}/hf', env=env, timeout=960)
+    run(['systemctl', '--user', 'kill', '--signal=SIGKILL', f'trendvideo-render-{DATE}.scope'])
+    if r.returncode: raise RuntimeError(f'渲染失敗 rc={r.returncode}: {(r.stdout + r.stderr)[-300:]}')
+    # 驗證：1080x1920、影音俱全、時長與旁白差 ≤0.6s
+    p = json.loads(run([f'{HOME}/.local/hf-bin/ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration', '-of', 'json', tmp]).stdout)['streams']
+    v = [s for s in p if s['codec_type'] == 'video']; a = [s for s in p if s['codec_type'] == 'audio']; bad = []
+    if not v or (v[0]['width'], v[0]['height']) != (1080, 1920): bad.append('解析度')
+    if not a: bad.append('無音訊')
+    if v and abs(float(v[0]['duration']) - total) > 0.6: bad.append('時長')
+    if bad: raise RuntimeError(f'成品驗證不過: {bad}')
+    return total
+
 def publish():
     """YT → FB（Reels＋動態連 YT）。各步驟獨立：一步失敗只 alert，不影響下一步與其他產線；各自 marker 防重複。"""
     vm = json.load(open(f'{HERE}/state/{KEY}.video.json'))
@@ -130,28 +157,19 @@ def main():
     if r.returncode or n != len(L): raise RuntimeError(f'TTS 失敗 rc={r.returncode} wav={n}/{len(L)}')
     if STOP == 'tts': return 0
     # composition + 渲染
-    st(stage='render'); import trendvideo
+    st(stage='render')
     sys.path.insert(0, PROD); L, R, wavd, _ = fit_len(L, R); meta['roles'] = R; meta['lines'] = L
-    shutil.rmtree(f'{WD}/hf', ignore_errors=True); total = trendvideo.build(L, R, meta, wavd, f'{WD}/hf', f'{HF}/assets')
     tmp = f'{WD}/video_trend.tmp.mp4'; out = f'{WD}/video_trend.mp4'
-    env = dict(os.environ, HYPERFRAMES_CACHE_DIR=f'{HC}/cache', XDG_CACHE_HOME=f'{HC}/xdg', HYPERFRAMES_BROWSER_PATH=f'{HC}/pw/chromium-1260/chrome-linux-arm64/chrome', PATH=f'{HF}/node/bin:{HOME}/.local/hf-bin:/usr/bin:/bin')
-    cli = os.path.realpath(f'{HF}/node_modules/.bin/hyperframes')
-    r = run(['systemd-run', '--user', '--scope', '--quiet', '-u', f'trendvideo-render-{DATE}', '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=900',
-             f'{HF}/node/bin/node', cli, 'render', f'{WD}/hf', '-o', tmp, '-q', 'looks', '--quiet'], cwd=f'{WD}/hf', env=env, timeout=960)
-    run(['systemctl', '--user', 'kill', '--signal=SIGKILL', f'trendvideo-render-{DATE}.scope'])
-    if r.returncode: raise RuntimeError(f'渲染失敗 rc={r.returncode}: {(r.stdout + r.stderr)[-300:]}')
-    # 驗證：1080x1920、影音俱全、時長與旁白差 ≤0.6s
-    p = json.loads(run([f'{HOME}/.local/hf-bin/ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration', '-of', 'json', tmp]).stdout)['streams']
-    v = [s for s in p if s['codec_type'] == 'video']; a = [s for s in p if s['codec_type'] == 'audio']; bad = []
-    if not v or (v[0]['width'], v[0]['height']) != (1080, 1920): bad.append('解析度')
-    if not a: bad.append('無音訊')
-    if v and abs(float(v[0]['duration']) - total) > 0.6: bad.append('時長')
-    if bad: raise RuntimeError(f'成品驗證不過: {bad}')
+    picked = used = pick_style()
+    try: total = render(L, R, meta, wavd, tmp, picked)
+    except Exception as e:
+        if picked == '01': raise
+        alert(f'風格 {picked} 失敗，退回 01: {type(e).__name__}: {str(e)[:300]}'); used = '01'; total = render(L, R, meta, wavd, tmp, used)
     try:  # 響度統一 -24 LUFS（2026-12-21）；失敗只記錄、保留原檔
         import loudness; b4, af = loudness.normalize(tmp); log(f'響度 {b4:.1f} → {af:.1f} LUFS')
     except Exception as e: log(f'[WARN] 響度統一失敗，保留原檔: {e}')
     os.replace(tmp, out)
-    json.dump(dict(date=KEY, video=out, bytes=os.path.getsize(out), seconds=round(total, 1), topic=t['topic'], made_at=time.strftime('%F %T')), open(f'{HERE}/state/{KEY}.video.json', 'w'), ensure_ascii=False, indent=1)
+    json.dump(dict(date=KEY, video=out, bytes=os.path.getsize(out), seconds=round(total, 1), topic=t['topic'], renderer='opuscar' if used == '01' else 'theme', style=used, style_selected=picked, made_at=time.strftime('%F %T')), open(f'{HERE}/state/{KEY}.video.json', 'w'), ensure_ascii=False, indent=1)
     json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     st(stage='done', video=out, seconds=round(total, 1)); log(f'影片完成: {out} {total:.1f}s')
     return 0 if NOPUB else publish()

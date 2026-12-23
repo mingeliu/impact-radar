@@ -21,7 +21,9 @@ CFG = dict(host='HERMES_USER@HERMES_HOST',
            opus_enabled=False, opus_timeout=900, opus_mem='6G',
            # 固定音色配音（2026-12-20 使用者核准 A 版：固定 voice 向量 + rate1.0 + 響度正規化 + 去股票代碼）。失敗寫 alerts.log 並退回現行逐句配音。
            # 還原＝config.json 設 "voice_fix": false，或 cp pipeline.py.bak-20261220-voicefix pipeline.py
-           voice_fix=True)
+           voice_fix=True,
+           # 風格輪替（2026-12-23；見 style_registry.py）。預設關閉＝一律 01（現行 opuscar）。指定單一風格用 style_fixed: "05"
+           style_rotation=False, style_fixed=None)
 CFG.update(json.load(open(f'{HERE}/config.json')) if os.path.exists(f'{HERE}/config.json') else {})
 SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', CFG['host']]
 os.makedirs(f'{HERE}/logs', exist_ok=True); os.makedirs(f'{HERE}/state', exist_ok=True)
@@ -129,13 +131,16 @@ def hf_validate(video, total):
 
 def make_hf(wd, lines, date, out, style='hf'):
     """動態版：產 composition → systemd scope(MemoryMax/MemorySwapMax/RuntimeMaxSec) 渲染 → 驗證 → 原子換入 out。失敗丟例外（呼叫端退下一層）。
-    style='hf' 用 hfvideo（通用版面）；style='opus' 用 opusvideo（深色新聞包裝），同一個渲染器與護欄。"""
+    style='hf' 用 hfvideo（通用版面）；style='opus' 用 opusvideo（深色新聞包裝）；style='sNN' 為輪替風格（style_themes），同一個渲染器與護欄。"""
     sys.path.insert(0, HERE)
+    themed = re.fullmatch(r's(\d\d)', style)
     if style == 'opus': import opusvideo as mod   # 延後 import：opusvideo 有任何問題不影響 HyperFrames 層
+    elif themed: import style_themes
     else: import hfvideo as mod
-    tmo, mem = (CFG['opus_timeout'], CFG['opus_mem']) if style == 'opus' else (CFG['hf_timeout'], CFG['hf_mem'])
+    build = (lambda *a: style_themes.build(themed.group(1), *a)) if themed else mod.build
+    tmo, mem = (CFG['opus_timeout'], CFG['opus_mem']) if style == 'opus' or themed else (CFG['hf_timeout'], CFG['hf_mem'])
     hd = f'{wd}/{style}'; shutil.rmtree(hd, ignore_errors=True)
-    total = mod.build(lines, f'{wd}/wav', date, open(f'{wd}/04_final.txt', encoding='utf-8').read(), hd, f"{CFG['hf_dir']}/assets")
+    total = build(lines, f'{wd}/wav', date, open(f'{wd}/04_final.txt', encoding='utf-8').read(), hd, f"{CFG['hf_dir']}/assets")
     tmp = f'{wd}/video_{style}.mp4'
     if os.path.exists(tmp): os.remove(tmp)
     unit = f'hfrender-{style}-{date}-{os.getpid()}'
@@ -155,8 +160,22 @@ def make_hf(wd, lines, date, out, style='hf'):
     if bad: raise RuntimeError(f'成品驗證不過: {bad}')
     os.replace(tmp, out); log(f'動態版[{style}]完成，渲染 {time.time()-t0:.0f}s')
 
-def make_video(wd, lines, hero, date, out):
-    """順序：opuscar（若啟用）→ HyperFrames → 靜態版；任何一層失敗（例外、逾時、驗證不過）寫 alerts.log 並退下一層，確保當日有影片。回傳 'opuscar'、'hyperframes' 或 'static'。"""
+def pick_style(date):
+    """當日風格 id；註冊表任何問題一律回 01，不擋產線。"""
+    try:
+        sys.path.insert(0, HERE); import style_registry
+        return style_registry.pick(date, CFG)
+    except Exception as e:
+        alert(date, f'風格挑選失敗，用 01: {type(e).__name__}: {str(e)[:200]}'); return '01'
+
+def make_video(wd, lines, hero, date, out, style='01'):
+    """style 不是 01 時先渲染該風格（回傳 'theme'），失敗退回下列順序。
+    順序：opuscar（若啟用）→ HyperFrames → 靜態版；任何一層失敗（例外、逾時、驗證不過）寫 alerts.log 並退下一層，確保當日有影片。回傳 'opuscar'、'hyperframes' 或 'static'。"""
+    if style != '01':
+        try: make_hf(wd, lines, date, out, f's{style}'); return 'theme'
+        except Exception as e:
+            alert(date, f'風格 {style} 失敗，退回 01: {type(e).__name__}: {str(e)[:300]}')
+            if os.path.exists(out): os.remove(out)
     if CFG.get('opus_enabled'):
         try: make_hf(wd, lines, date, out, 'opus'); return 'opuscar'
         except Exception as e:
@@ -216,14 +235,16 @@ def produce(date, n, text, hero, force):
         else: lines = synth(lines, wd)
         open(f'{wd}/lines.txt', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         out = f'{wd}/video.mp4'
-        renderer = make_video(wd, lines, f'{wd}/hero.png', date, out)
+        picked = pick_style(date)
+        renderer = make_video(wd, lines, f'{wd}/hero.png', date, out, picked)
+        used = picked if renderer == 'theme' else ('01' if renderer == 'opuscar' else None)   # HyperFrames／靜態版不屬任何風格
         try:  # 響度統一 -24 LUFS（2026-12-21）；失敗 alert、保留原檔
             import loudness; b4, af = loudness.normalize(out); log(f'[{key}] 響度 {b4:.1f} → {af:.1f} LUFS')
         except Exception as e: alert(key, f'響度統一失敗，保留原檔: {e}')
         sha = hashlib.sha256(open(out, 'rb').read()).hexdigest()
-        info = dict(date=key, video=out, bytes=os.path.getsize(out), sha256=sha, event=p['title'], renderer=renderer, made_at=f'{datetime.now():%F %T}', secs=round(time.time()-t0))
+        info = dict(date=key, video=out, bytes=os.path.getsize(out), sha256=sha, event=p['title'], renderer=renderer, style=used, style_selected=picked, made_at=f'{datetime.now():%F %T}', secs=round(time.time()-t0))
         json.dump(info, open(marker, 'w'), ensure_ascii=False, indent=1)
-        log(f'完成 [{key}][{renderer}] {out} {info["bytes"]}B 耗時 {info["secs"]}s'); return True
+        log(f'完成 [{key}][{renderer}][style={used}] {out} {info["bytes"]}B 耗時 {info["secs"]}s'); return True
     except Exception as e:
         alert(key, f'影片產線失敗(第{n}則): {type(e).__name__}: {e}'); return False
 
