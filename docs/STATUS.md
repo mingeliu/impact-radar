@@ -103,6 +103,13 @@
 - **新憑證備份**：見 CREDENTIALS §2。新 YT oauth／新 Threads token 預計 12-24 02:30（a1）起進備份；快照 sha256 驗證須由 sshca 端做，未驗證。
 - **舊 YT 備份檔去留**：`~/.yt_oauth.json.bak-20261223-preprod`（Testing 模式的舊 refresh token，約 12-26 失效，不在備份來源清單）保留到 12-26 後 `yt_stats.py` 驗證新 token 仍有效，之後可刪（屬刪除憑證，待使用者同意）。同理 `~/.threads_token.bak-20261223`、`~/.threads_token.bak`、hermes `~/.env.bak-20261222-expiredtoken`、`~/.fb_page_token_new` 一併列入 12-26 後清理清單。
 
+## BertVITS2pp 試點補充：1.5 倍速與男聲（2026-12-23，隔離、不動產線、不發布）
+- 使用者反映克隆版原速偏慢（同文案 22 秒）。產出（皆 -24 LUFS mp3，路徑 `~/work/tts-env/bertvits2pp/out/`）：`clone_bluemagpie_x1.5.mp3`（原克隆以 ffmpeg atempo=1.5，14.8 秒）、`male_clone.mp3`（男聲克隆，直接以 length_scale=0.67 合成，16.7 秒，基頻中位數 113Hz＝男聲範圍）、`female_clone_natural.mp3`（女聲克隆同樣 length_scale=0.67，16.0 秒，197Hz；供與 x1.5 比較，直接調語速通常比後製變速自然）。
+- 男聲參考：BlueMagpie 沒有固定男聲 speaker，改用其「風格描述」（`description='台灣男性新聞主播，聲音低沉穩重…'`，seed 0）自行合成 10.8 秒參考音檔 `male/ref_m1_s0.wav`，並以自相關估基頻確認 130Hz 屬男聲；BlueMagpie 權重與程式為 Apache-2.0，故參考音檔無授權問題。是否像「台灣腔」未代判。
+- 量測：男聲克隆 RTF 2.91（合成 48.6s／音檔 16.7s，載入 15.6s）、峰值 RSS 3.0GB；女聲 length_scale 0.67 RTF 2.24；兩者在 6G 護欄下完成。
+- 授權提醒：克隆用 `BertVITS2pp_pretrained/checkpoint.pt`，HF 頁面未標示授權（finetuned 系列才標 CC-BY-NC-SA 4.0 禁商用），商用前須向作者確認；本批試聽檔未用 finetuned 權重。
+- 未做：BlueMagpie 產男聲參考很慢（每條約 285 秒），僅產 1 條；未比較多個 seed。
+
 ## 未解／風險
 1. **憑證外洩**：2026-12-20 操作失誤把 Threads token 印進對話紀錄，建議重發；`~/.fb_page_token_new`、`~/.fb_app_secret` 已安裝到 hermes 後建議刪除；hermes 站台 repo 的 git remote 內嵌認證；hermes `.bash_history` 有金鑰片段。
 2. **首次真實執行未驗**：04:00 新蒐集路徑、14:00 新趨勢影片、Threads／IG 公開發布（從未發過公開測試貼文）、深度版 v2 新 prompt（`=== 30秒重點 ===`）首次真 LLM 輸出、配音人耳品質。
