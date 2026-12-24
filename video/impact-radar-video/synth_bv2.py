@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BertVITS2pp 男聲克隆配音 worker（2026-12-24 使用者核准換男聲；權重 MIT，作者回覆見 docs/STATUS.md）。
 介面同 synth_fixed.py：synth_bv2.py LINES.txt OUTDIR START [VOICE]（VOICE 忽略，音色固定為參考音檔）→ OUTDIR/NNNN.wav（16 kHz 單聲道，-24 LUFS、peak<=-3 dBFS）。
-用 ~/work/tts-env/bertvits2pp/venv 的 python、cwd=repo 執行（HF_HUB_OFFLINE=1）。每句：合成(max_chars=30、length_scale=0.67)→去直流＋15/40ms 淡入出→重取樣 16k→正規化。
+用 ~/work/tts-env/bertvits2pp/venv 的 python、cwd=repo 執行（HF_HUB_OFFLINE=1）。每句：合成(max_chars=48、length_scale=0.67)→去直流＋15/40ms 淡入出→重取樣 16k→正規化。
 QC（BV2_QC=1）：tts_qc.check 旗標則換 torch seed 重合成（每句最多 3 次、全 run 上限 BV2_QC_RETRY_TOTAL），皆異常取最佳；任何例外 → 非 0 結束（由呼叫端退回 BlueMagpie）。"""
 import sys, os, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
@@ -16,8 +16,8 @@ from scipy.signal import resample_poly
 from synth_fixed import lufs
 CKPT = f'{ROOT}/repo/pretrained/BertVITS2pp/checkpoint.pt'; REF = os.environ.get('BV2_REF', f'{ROOT}/male/ref_m1_s0.wav')   # BV2_REF 可換參考音檔（女聲試點用；預設＝男聲）
 LS = float(os.environ.get('BV2_LENGTH_SCALE', '0.67'))
-_E = os.environ.get   # 韻律旋鈕（2026-12-24 試點；預設值＝現行產線設定，不設環境變數行為不變）
-SYN = dict(max_chars=int(_E('BV2_MAX_CHARS', '30')), sentence_pause=float(_E('BV2_SENT_PAUSE', '0.2')), clause_pause=float(_E('BV2_CLAUSE_PAUSE', '0.1')),
+_E = os.environ.get   # 韻律旋鈕（2026-12-24 試點；預設值＝A 版（2026-12-24 使用者定案：max_chars48、句停頓0.3、逗號停頓0.15）；舊值 30／0.2／0.1）
+SYN = dict(max_chars=int(_E('BV2_MAX_CHARS', '48')), sentence_pause=float(_E('BV2_SENT_PAUSE', '0.3')), clause_pause=float(_E('BV2_CLAUSE_PAUSE', '0.15')),
            noise_scale=float(_E('BV2_NOISE_SCALE', '0.6')), noise_scale_w=float(_E('BV2_NOISE_W', '0.8')), sdp_ratio=float(_E('BV2_SDP', '0.5')))
 def finish(w, sr):
     w = np.asarray(w, dtype='float64').reshape(-1); w = w - w.mean()
