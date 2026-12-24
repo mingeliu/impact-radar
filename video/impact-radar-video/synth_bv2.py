@@ -16,6 +16,9 @@ from scipy.signal import resample_poly
 from synth_fixed import lufs
 CKPT = f'{ROOT}/repo/pretrained/BertVITS2pp/checkpoint.pt'; REF = f'{ROOT}/male/ref_m1_s0.wav'
 LS = float(os.environ.get('BV2_LENGTH_SCALE', '0.67'))
+_E = os.environ.get   # 韻律旋鈕（2026-12-24 試點；預設值＝現行產線設定，不設環境變數行為不變）
+SYN = dict(max_chars=int(_E('BV2_MAX_CHARS', '30')), sentence_pause=float(_E('BV2_SENT_PAUSE', '0.2')), clause_pause=float(_E('BV2_CLAUSE_PAUSE', '0.1')),
+           noise_scale=float(_E('BV2_NOISE_SCALE', '0.6')), noise_scale_w=float(_E('BV2_NOISE_W', '0.8')), sdp_ratio=float(_E('BV2_SDP', '0.5')))
 def finish(w, sr):
     w = np.asarray(w, dtype='float64').reshape(-1); w = w - w.mean()
     fi, fo = int(sr * .015), int(sr * .04); w[:fi] *= np.linspace(0, 1, fi); w[-fo:] *= np.linspace(1, 0, fo)
@@ -39,7 +42,7 @@ if __name__ == '__main__':
             if n and (used >= CAP or not QC): break
             if n: used += 1
             torch.manual_seed(1000 * n + 7)
-            wave, sr = eng.synthesize(t, speaker_id=0, language='auto', exclude_languages=['ja', 'ko'], reference_audio=[REF], max_chars=30, length_scale=LS)
+            wave, sr = eng.synthesize(t, speaker_id=0, language='auto', exclude_languages=['ja', 'ko'], reference_audio=[REF], length_scale=LS, **SYN)
             y = finish(wave.detach().cpu().numpy(), sr); p = f'{out}/{k:04d}.try{n}.wav'; sf.write(p, y, 16000, subtype='PCM_16')
             if not QC: best = ((False, 0, 0), p); break
             try: q = check(p)
