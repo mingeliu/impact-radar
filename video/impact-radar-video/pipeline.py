@@ -94,6 +94,18 @@ def synth_fixed(lines, wd):
     lines = [strip_codes(l) for l in lines]
     wav = f'{wd}/wav'; shutil.rmtree(wav, ignore_errors=True); os.makedirs(wav); vp = f'{wd}/voice.npy'
     if os.path.exists(vp): os.remove(vp)
+    import voice_engine
+    if voice_engine.engine() == 'bv2':   # 2026-12-24 男聲（BertVITS2pp 克隆，MIT）；任何失敗 → 清空 wav 退回下方 BlueMagpie（Apache-2.0）
+        t0 = time.time()
+        try:
+            pf = f'{wd}/pending_bv2.txt'; open(pf, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+            with open(f'{wd}/synth_bv2.log', 'a') as lf:
+                r = subprocess.run(voice_engine.bv2_cmd(pf, wav, 0), stdout=lf, stderr=lf, timeout=2400, cwd=HERE)
+            n = len([f for f in os.listdir(wav) if f.endswith('.wav')])
+            if r.returncode or n != len(lines): raise RuntimeError(f'BV2 rc={r.returncode} wav={n}/{len(lines)}')
+            log(f'男聲配音(BertVITS2pp)完成 {n} 句，{time.time()-t0:.0f}s'); return lines
+        except Exception as e:
+            alert(wd, f'男聲(BertVITS2pp)配音失敗，退回 BlueMagpie: {type(e).__name__}: {e}'); shutil.rmtree(wav, ignore_errors=True); os.makedirs(wav)
     done = 0; t0 = time.time(); level = {}
     for tries in range(len(lines) + 3):
         if done >= len(lines): break

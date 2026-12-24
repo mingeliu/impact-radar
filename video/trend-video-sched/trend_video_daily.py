@@ -150,11 +150,21 @@ def main():
     st(stage='tts')
     shutil.rmtree(f'{WD}/wav', ignore_errors=True)
     env = dict(os.environ, AF_FRONTEND_PYTHON=f'{BM}/venv6/bin/python')
-    r = run(['systemd-run', '--user', '--scope', '--quiet', f'--setenv=AF_FRONTEND_PYTHON={BM}/venv6/bin/python', '--setenv=SYNTH_RATE=1.02', '--setenv=SYNTH_QC=1', '--setenv=SYNTH_QC_RETRY_TOTAL=4', '-p', 'MemoryMax=6500M', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=3000',
+    sys.path.insert(0, PROD); import voice_engine; bv2_ok = False
+    if voice_engine.engine() == 'bv2':   # 2026-12-24 男聲（BertVITS2pp 克隆）；失敗 → 清空 wav 退回下方 BlueMagpie
+        try:
+            r0 = run(voice_engine.bv2_cmd('lines.txt', 'wav', 0), cwd=WD, timeout=2400)
+            open(f'{WD}/synth_bv2.log', 'w').write(r0.stdout + r0.stderr)
+            n0 = len(glob.glob(f'{WD}/wav/*.wav')); bv2_ok = (r0.returncode == 0 and n0 == len(L))
+            if not bv2_ok: raise RuntimeError(f'BV2 rc={r0.returncode} wav={n0}/{len(L)}')
+            log(f'男聲配音(BertVITS2pp)完成 {n0} 句')
+        except Exception as e:
+            alert(f'男聲(BertVITS2pp)配音失敗，退回 BlueMagpie: {type(e).__name__}: {e}'); shutil.rmtree(f'{WD}/wav', ignore_errors=True)
+    r = bv2_ok or run(['systemd-run', '--user', '--scope', '--quiet', f'--setenv=AF_FRONTEND_PYTHON={BM}/venv6/bin/python', '--setenv=SYNTH_RATE=1.02', '--setenv=SYNTH_QC=1', '--setenv=SYNTH_QC_RETRY_TOTAL=4', '-p', 'MemoryMax=6500M', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=3000',
              f'{BM}/venv6/bin/python', f'{PROD}/synth_fixed.py', 'lines.txt', 'wav', '0'], cwd=WD, env=env, timeout=3100)
-    open(f'{WD}/synth.log', 'w').write(r.stdout + r.stderr)
+    if r is not True: open(f'{WD}/synth.log', 'w').write(r.stdout + r.stderr)
     n = len(glob.glob(f'{WD}/wav/*.wav'))
-    if r.returncode or n != len(L): raise RuntimeError(f'TTS 失敗 rc={r.returncode} wav={n}/{len(L)}')
+    if r is not True and (r.returncode or n != len(L)): raise RuntimeError(f'TTS 失敗 rc={r.returncode} wav={n}/{len(L)}')
     if STOP == 'tts': return 0
     # composition + 渲染
     st(stage='render')

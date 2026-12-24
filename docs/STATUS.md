@@ -241,3 +241,16 @@
   - 主 repo LICENSE＝MIT（GitHub API `spdx_id=MIT`）。
 - 範圍／殘餘：授權僅涵蓋 `BertVITS2pp_pretrained`；同作者 `BertVITS2pp_finetuned` 仍為 CC-BY-NC-SA 4.0（禁商用）。README 仍未列訓練資料來源與其授權，作者的 MIT 聲明是否涵蓋上游資料／上游 Bert-VITS2 權重（我先前查為未標示）**未再查證**，這是作者陳述、非法律意見。
 - 產線：**未換**，仍 BlueMagpie（Apache-2.0）；等使用者決定是否換男聲。
+
+## 換男聲：晨報＋新趨勢 TTS 改用 BertVITS2pp 男聲克隆（2026-12-24 使用者核准；2026-12-25 起首跑生效）
+- 前提：作者 KdaiP 確認 pretrained 權重 MIT、可商用（見上節；並已於 issue #1 回覆致謝：https://github.com/KdaiP/BertVITS2pp/issues/1#issuecomment-8014325015 ）。
+- 機制：`video/impact-radar-video/voice_engine.json`（`engine`＋`effective_from=2026-12-25`）決定引擎；`voice_engine.py` 提供 `engine()`／`bv2_cmd()`，環境變數 `VOICE_ENGINE_FORCE=bv2|bluemagpie` 可強制（試點／回滾）。**回滾＝把 json 的 engine 改成 `bluemagpie`**（或刪檔）。
+- 新增 `synth_bv2.py`（在 `~/work/tts-env/bertvits2pp/venv` 跑；該 venv 為此裝了 scipy）：參考音檔＝BlueMagpie 風格描述合成的男聲 `male/ref_m1_s0.wav`（Apache-2.0）、`length_scale=0.67`、`max_chars=30`（避免記憶體超 6G）、去直流＋15/40ms 淡入出、重取樣 16 kHz 單聲道（下游斷言 16k/mono）、每句 −24 LUFS 且 peak≤−3 dBFS。去代碼沿用 pipeline 的 `strip_codes`（晨報）／新趨勢既有旁白清理，BV2 前不另改。
+- QC：沿用 `tts_qc.check`，旗標則換 torch seed 重合成（每句≤3 次、全 run 上限 3）。**閾值是女聲 BlueMagpie 校出來的**；實測男聲晨報 9 句、新趨勢 8 句全部一次通過，但因從未觸發，重試路徑在 BV2 上未實戰驗證。
+- 退路：`pipeline.py`（晨報）與 `trend_video_daily.py`（新趨勢）都先跑 BV2（systemd scope 6G、逾時 2400 s），任何失敗（rc≠0、句數不符、逾時）→ alert → 清空 wav → 沿用原 BlueMagpie（rate1.02＋QC）流程。實測：故意讓 BV2 失敗（`BV2_LENGTH_SCALE=abc`）→ 立即 alert 並進入 BlueMagpie，2 句 294 s 完整產出 wav（該測試於 08:34 在 `logs/alerts.log` 留了兩行測試告警，非真實事故）。
+- 備份：`pipeline.py.bak-20261224-bv2`、`trend_video_daily.py.bak-20261224-bv2`（claude-a1 本機）。
+- 試點完整影音（晨報 12-23 事件 1 文案，強制 bv2，`out/pilot-bv2/video.mp4`）：TTS 132 s（BlueMagpie 實測 21–33 min）、渲染 234 s、1080×1920、影音長度皆 63.63 s＝語音 60.92 s＋9×0.3 s GAP；響度 −21.2→−24.0 LUFS（loudness.normalize）。字幕對齊：影片音訊靜音點（4.96／21.90／37.25／40.67／43.21／47.56／52.76／60.04／63.22 s）對預期句界（5.00／21.94／37.30／40.72／43.26／47.60／52.80／60.13／63.32 s）誤差 ≤0.09 s；抽幀 2／12／30／52 s 畫面與當時句子一致（標題、事件、衝擊、時間軸）。版面既有的長標題截斷（如「Anthropi」）與換聲無關。
+- 新趨勢 12-23 文案 8 句 BV2：TTS 115 s，語音 55.7 s（BlueMagpie 78.3 s），16k 單聲道。聽感試聽檔：`~/work/tts-env/bv2_prod/bv2_male_morning_n24.mp3`（60.9 s）、`bv2_male_trend_n24.mp3`（55.7 s），皆 −24.0 LUFS。
+- 語速注意：length_scale 0.67 使旁白總長比 BlueMagpie 短約 24%（晨報 60.9 vs 80.3 s），是否「正常語速」需使用者聽；`BV2_LENGTH_SCALE` 環境變數可調（預設 0.67）。
+- timer 評估：晨報每事件 TTS 約 2.2 min、全流程約 7 min，三事件約 20～25 min（原 82 min），**可調回 06:00**（06:25 前完成，遠早於 07:10 發布）。但 BV2 若全面失敗退回 BlueMagpie，最壞約 +80 min、06:00 起跑會趕不上 07:40，故首跑前**維持 05:30**，首跑成功後再決定是否改回 06:00（改法：`impact-radar-video.timer` OnCalendar）。新趨勢 14:00 timer 不動；其 TTS 由約 13 min 降到約 2 min。
+- 授權／殘餘：BV2 權重 MIT 為作者陳述（上游資料授權未再查）；男聲參考音檔由 BlueMagpie 合成（Apache-2.0）。未驗證：整條晨報／新趨勢線未在正式 timer 下跑過（12-25 05:30 起），今日 14:00 新趨勢仍是 BlueMagpie（`effective_from=2026-12-25`）。首跑請看 `out/<日期>/synth_bv2.log` 的 `qc` 行與 alerts.log 有無「退回 BlueMagpie」。
