@@ -85,3 +85,6 @@
 | Cloudflare token | 目前**沒有**（站台由 GitHub 推送觸發 Workers 部署） | — | 要讀流量時才需 API token（見前述） |
 - 監看實作：a1 `impact-radar-credwatch.timer`（每日 02:45，`video/impact-radar-video/cred_watch.py`）＋hermes `cred_probe.py`（`video/ops/cred_probe.py`）＋hermes cron 02:30 `fb_token_tool.py check`。告警一律走 hermes Telegram（a1 本身沒有外送通道），同訊息一天一次。
 - 需使用者才能處理的：FB data access 2027-03-21 前重新授權一次；FinMind token 效期需到 FinMind 帳號頁確認。
+
+## 第三方模型授權證據（2026-12-24；非憑證，僅記證據位置）
+- BertVITS2pp_pretrained：MIT、可商用——作者回覆 https://github.com/KdaiP/BertVITS2pp/issues/1#issuecomment-7995704379 ；HF 卡 https://huggingface.co/KdaiP/BertVITS2pp_pretrained（快照 sha `2e064d58`）。細節見 `docs/STATUS.md`「BertVITS2pp_pretrained 授權更新」。產線仍用 BlueMagpie（Apache-2.0）。

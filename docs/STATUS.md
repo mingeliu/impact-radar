@@ -232,3 +232,12 @@
 - 已知：真實素材 DOM 的「卡內文字相疊」1 景同 01（共用版型誤報）；6 檔個股時理由單行貼卡底（各款共有）。
 - 下一步：使用者比對外觀（要擋 20 須在 12-25 05:30 前；24 須在 12-29 05:30 前）；累積 2～3 輪觀看數據後決定淘汰。
 - 報告：claude-a1 `~/work/reviews/style-rotation-batch6-2026-12-23.md`；試點檔 `~/work/impact-radar-video/style_pilot/batch6/`（不入庫）。
+
+## BertVITS2pp_pretrained 授權更新：作者回覆 MIT、可商用（2026-12-24 查證；產線不換）
+- 結論：上節「未標示」已被更新——作者 KdaiP 於 2026-12-23 14:10 UTC 在 issue #1 回覆：pretrained 權重為 **MIT（同主 repo）**，含營利 YouTube 影片的生成音訊在內的商用**允許**，並已補 HF 模型卡 license 欄位。
+- 證據（2026-12-24 實測）：
+  - 回覆原文：https://github.com/KdaiP/BertVITS2pp/issues/1#issuecomment-7995704379 （issue 仍 open，留言者 KdaiP）。
+  - HF 模型頁 https://huggingface.co/KdaiP/BertVITS2pp_pretrained ：API `cardData.license=mit`、tags 含 `license:mit`；README 前置欄位 `license: mit`；檔案僅 `checkpoint.pt`、`README.md`、`.gitattributes`；模型快照 sha `2e064d58e3bf0fab5d38cd62738570e351078d04`、lastModified 2026-12-23T13:53:36Z（日後若被改，以此快照為當時證據）。
+  - 主 repo LICENSE＝MIT（GitHub API `spdx_id=MIT`）。
+- 範圍／殘餘：授權僅涵蓋 `BertVITS2pp_pretrained`；同作者 `BertVITS2pp_finetuned` 仍為 CC-BY-NC-SA 4.0（禁商用）。README 仍未列訓練資料來源與其授權，作者的 MIT 聲明是否涵蓋上游資料／上游 Bert-VITS2 權重（我先前查為未標示）**未再查證**，這是作者陳述、非法律意見。
+- 產線：**未換**，仍 BlueMagpie（Apache-2.0）；等使用者決定是否換男聲。
