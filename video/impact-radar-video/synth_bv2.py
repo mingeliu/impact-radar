@@ -14,7 +14,7 @@ def _save(path, wav, sr, *a, **k): sf.write(path, wav.numpy().T, sr, subtype='PC
 torchaudio.load, torchaudio.save = _load, _save      # 本機無 ffmpeg 共享庫：只換 I/O
 from scipy.signal import resample_poly
 from synth_fixed import lufs
-CKPT = f'{ROOT}/repo/pretrained/BertVITS2pp/checkpoint.pt'; REF = f'{ROOT}/male/ref_m1_s0.wav'
+CKPT = f'{ROOT}/repo/pretrained/BertVITS2pp/checkpoint.pt'; REF = os.environ.get('BV2_REF', f'{ROOT}/male/ref_m1_s0.wav')   # BV2_REF 可換參考音檔（女聲試點用；預設＝男聲）
 LS = float(os.environ.get('BV2_LENGTH_SCALE', '0.67'))
 _E = os.environ.get   # 韻律旋鈕（2026-12-24 試點；預設值＝現行產線設定，不設環境變數行為不變）
 SYN = dict(max_chars=int(_E('BV2_MAX_CHARS', '30')), sentence_pause=float(_E('BV2_SENT_PAUSE', '0.2')), clause_pause=float(_E('BV2_CLAUSE_PAUSE', '0.1')),
