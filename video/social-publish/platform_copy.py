@@ -74,6 +74,7 @@ def yt(meta, key):
 def _cover(meta, key):
     if kind_of(key) == 'morning':
         g, _ = _stocks(meta['description']); l1 = _clause((meta.get('lines') or [meta['title']])[0], 14)
+        if meta.get('hook_type') == 'impact' and _hook_line(meta): l1 = _hook_line(meta).replace('，', '，<br>')   # 2026-12-26：封面主標＝完整結論句（逗號後換行，不再只剩前半）
         return [l1, ('受益股 ' + ' '.join(g[:3])) if g else '台股受益 受害一次看']
     t = meta.get('topic_zh') or meta.get('topic') or ''; t = _wcut(t, 26)
     return ['新趨勢', t]

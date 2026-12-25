@@ -54,8 +54,8 @@ def make_cover(cover_text, out):
     l1, l2 = (cover_text + ['', ''])[:2]
     html = f'''<html><body style="margin:0;width:1080px;height:1920px;background:{bg};font-family:'Noto Sans CJK TC',sans-serif;color:{fg};display:flex;flex-direction:column;justify-content:center;padding:0 90px;box-sizing:border-box">
 <div style="font-size:42px;letter-spacing:6px;color:{ac};margin-bottom:60px">{'NEW TREND · 新趨勢' if trend else '全球衝擊雷達 · 台股'}</div>
-<div style="font-size:{130 if len(l1) <= 8 else (96 if len(l1) <= 9 else 78)}px;font-weight:900;line-height:1.25;color:{ac}">{l1}</div>
-<div style="font-size:{72 if len(l2) <= 14 else 56}px;font-weight:700;line-height:1.4;margin-top:50px">{l2}</div>
+<div style="font-size:{(lambda m: min(130, max(64, int(900 / (m + 0.4)) // 4 * 4)) if '<br>' in l1 else (130 if m <= 8 else (96 if m <= 9 else 78)))(max(len(x) for x in l1.split('<br>')))}px;font-weight:900;line-height:1.25;color:{ac};text-wrap:balance;word-break:keep-all;line-break:strict">{l1}</div>
+<div style="font-size:{72 if len(l2) <= 14 else 56}px;font-weight:700;line-height:1.4;margin-top:50px;text-wrap:balance;word-break:keep-all;line-break:strict">{l2}</div>
 <div style="height:10px;width:220px;background:{ac};margin-top:70px"></div></body></html>'''
     h = out + '.html'; open(h, 'w', encoding='utf-8').write(html)
     r = sh([ch, '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--window-size=1080,1920', '--virtual-time-budget=2000', f'--screenshot={out}.png', 'file://' + h], timeout=60)

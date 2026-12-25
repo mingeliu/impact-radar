@@ -30,7 +30,46 @@ def tw(text, fs): return sum(cw(c) for c in text) * fs * 1.04 + 3
 
 TOK = re.compile(NUM.pattern + r"|[A-Za-z0-9][A-Za-z0-9.,%$+/'_#&\-]*|.", re.S)
 
-def tokens(text): return TOK.findall(text)
+_JB = {}
+DOMAIN_WORDS = ['承壓', '受惠', '受益', '受害', '訂單', '結構', '供應鏈', '伺服器', '散熱', '出貨', '營收', '獲利', '毛利', '先進封裝', '晶圓代工', '半導體', '晶片', '管制', '關稅', '貿易戰', '短期', '長期', '中期',
+                '衝擊', '轉型', '模型', '公司', '台廠', '業者', '市場', '預期', '庫存', '客戶', '議價', '算力', '雲端', '龍頭', '代工', '品牌', '設計', '服務', '需求', '拋售', '重挫', '大漲', '大跌', '下修', '上修', '不變', '改變', '轉變', '增加', '減少', '提升', '下滑', '成長', '維持', '持平', '大增', '暴增', '放緩', '加速', '擴大', '縮小', '調整', '壓力', '風險', '機會', '趨勢', '政策', '法案', '消息', '財報', '股價', '市值', '產能', '產業', '企業', '國際', '美國', '中國', '台灣', '全球', '資金', '投資', '成本', '價格', '競爭', '合作', '布局', '擴產', '減產', '受限', '放行', '禁令', '補貼', '重組', '整合', '分歧', '回升', '回落', '美中', '中美', '北京', '華府', '川普', '輝達', '台積電', '聯發科', '日月光', '日月光投控', '聯電', '南亞科', '緯穎', '廣達', '技嘉', '鴻海', '華碩', '宏碁']
+def _jieba():
+    """CJK 斷詞（2026-12-26）：避免『模／型』『伺服／器』『承／壓』被斷行拆開；jieba 在 vendor/，缺少就退回逐字（fail-open）。"""
+    if 'j' not in _JB:
+        try:
+            import sys as _s; _v = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor')
+            if _v not in _s.path: _s.path.insert(0, _v)
+            import jieba; jieba.setLogLevel(60)
+            for w in DOMAIN_WORDS: jieba.add_word(w, 3000)
+            _JB['j'] = jieba
+        except Exception: _JB['j'] = None
+    return _JB['j']
+
+def tokens(text):
+    raw = TOK.findall(text); jb = _jieba()
+    if not jb: return raw
+    out, run = [], ''
+    def flush():
+        nonlocal run
+        if run: out.extend(w for w in jb.cut(run, HMM=False) if w); run = ''
+    for t in raw:
+        if len(t) == 1 and '\u4e00' <= t <= '\u9fff': run += t
+        else: flush(); out.append(t)
+    flush(); return out
+
+PUNCT_ONLY = set('，。、；：！？,.;:!?…）」』』》】 ')
+def _orphan(line, width, fs):
+    """最後一行只剩 ≤2 個有效字（或寬度不到 18%）＝落單字。"""
+    core = ''.join(c for c in line if c not in PUNCT_ONLY)
+    return len(core) <= 2 or tw(line, fs) < 0.18 * width
+
+def balance(ls, text, width, fs):
+    """末行落單字時，逐步縮窄斷行寬度重排（行數不變）；找不到就維持原樣。"""
+    if len(ls) < 2 or not _orphan(ls[-1], width, fs): return ls
+    for k in range(1, 15):
+        l2 = wrap(text, width * (1 - 0.03 * k), fs)
+        if len(l2) == len(ls) and not _orphan(l2[-1], width, fs): return l2
+    return ls
 
 def wrap(text, width, fs):
     """貪婪斷行；英數詞/數字整個不切；行首禁標點、行尾禁開括號。"""
@@ -57,7 +96,7 @@ def fit(text, width, height, hi, lo, lh=1.3):
     text = re.sub(r'\s+', ' ', text).strip()
     for fs in list(range(hi, lo - 1, -2)) + list(range(lo - 2, 23, -2)):
         ls = wrap(text, width, fs)
-        if len(ls) * fs * lh <= height and max(tw(l, fs) for l in ls) <= width: return fs, ls
+        if len(ls) * fs * lh <= height and max(tw(l, fs) for l in ls) <= width: return fs, balance(ls, text, width, fs)
         if fs <= lo and fs > 24 and fs - 2 < lo:
             # 低於 lo 只為了容納過寬的單一詞，不為了多塞行數
             if max(tw(l, fs) for l in ls) <= width: break
@@ -202,6 +241,9 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
     hz = roles['hz']; sums = roles['sums']
     ben = names_of(lines[roles['ben']]) if roles['ben'] is not None else []
     harm = names_of(lines[roles['harm']]) if roles['harm'] is not None else []
+    jb = _jieba()
+    if jb:
+        for _nm in ben + harm: jb.add_word(_nm, 8000)   # 個股名稱整詞不拆（『聯／電』『日月光投／控』）
     def kwtxt(k): return '・'.join(t for t, _, _ in kws(lines[k]))
     rd = [('事件', 'EVENT', kwtxt(sums[0]) if sums else trunc(ev['title'] or lines[0], 16))]
     if len(sums) > 1: rd.append(('衝擊', 'IMPACT', kwtxt(sums[1])))
@@ -264,7 +306,7 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
             d = info.get(nm) or next((v for kk, v in info.items() if kk.startswith(nm) or nm.startswith(kk)), {}); code = d.get('code', ''); reason = d.get('reason', '')
             nfs0 = (110 if n <= 2 else 84) if n <= 3 else (68 if n == 4 else 56); cfs = (40 if n <= 2 else 34) if n <= 3 else (30 if n == 4 else 26)
             done = False
-            for rsn in ((reason, '') if reason else ('',)):      # 放不下就整段省略理由（不留空、不溢出）
+            for rsn in ((reason, '') if (reason and n <= 4) else ('',)):      # 放不下就整段省略理由（不留空、不溢出）；2026-12-26：>=5 檔時理由字級太小（手機看不清、貼卡底）一律省略，只留名稱＋代碼
                 for nfs in range(nfs0, 35, -2):
                     nf, nt = fit1(nm, tx_w - (0 if n <= 3 or not code else tw(code, cfs) + 24), nfs, 36)
                     rfs = max(22, ((40 if n <= 2 else 34) if n <= 3 else (32 if n == 4 else 28)) - (nfs0 - nfs) // 3); rl = []; rfs2 = 0
@@ -272,7 +314,7 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
                         if n > 3: rfs2, rt = fit1(rsn, tx_w, rfs, 22); rl = [rt]
                         else: rfs2, rl = fit(rsn, tx_w, 2 * rfs * 1.3, rfs, 26, 1.3)
                     hc = round(nf * 1.2) + (round(cfs * 1.25) if (code and n <= 3) else 0) + ((len(rl) * round(rfs2 * 1.3) + 6) if rl else 0)
-                    if hc <= rh - 8 - 16: done = True; break
+                    if hc <= rh - 8 - (30 if n > 3 else 16): done = True; break   # 2026-12-26：>3 檔時上下各留較多內距，理由不貼卡底
                 if done: break
             y0 = 8 + (rh - 8 - hc) // 2; inner = ''
             if code and n <= 3: inner += text(code, 34, y0, cfs, C['gold'], cls='mono'); y0 += round(cfs * 1.25)
