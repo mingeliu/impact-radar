@@ -8,7 +8,7 @@ if '--out' in sys.argv: OUT = sys.argv[sys.argv.index('--out') + 1]
 NAMES = {'0056': '元大高股息', '00878': '國泰永續高股息', '00919': '群益台灣精選高息', '0050': '元大台灣50', '00918': '大華優利高填息30'}
 TODAY = datetime.date.today(); SITE = 'https://impact-radar.mingeliu.workers.dev'
 def fetch():
-    host = re.search(r"host='HOST')).read()).group(1)
+    host = re.search(r"host='([^')]+)'", open(os.path.expanduser('~/work/impact-radar-video/pipeline.py')).read()).group(1)
     r = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, 'python3 -'], input=open(f'{H}/div_fetch_remote.py').read(), capture_output=True, text=True, timeout=180)
     if r.returncode: raise SystemExit('取資料失敗: ' + r.stderr[-200:])
     return json.loads(r.stdout)
