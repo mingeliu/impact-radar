@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 每日 23:40 (Asia/Taipei) 數據迴圈
+[Timer]
+OnCalendar=*-*-* 23:40:00 Asia/Taipei
+Persistent=false
+[Install]
+WantedBy=timers.target

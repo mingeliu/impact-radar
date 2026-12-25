@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""週檢討（2026-12-26）：把最新快照與 experiments.jsonl 合併，依 鉤子型／標題型／風格／時段／引擎 分組統計各平台平均表現，並給出『連續樣本不足或表現墊底』的淘汰建議（只是建議，不自動改產線）。用法: weekly_review.py [DAYS=14]"""
+import os, sys, json, glob, statistics as S, collections
+A = os.path.dirname(os.path.abspath(__file__)); days = int(sys.argv[1]) if len(sys.argv) > 1 else 14
+snaps = sorted(glob.glob(f'{A}/data/20*.json')); snap = json.load(open(snaps[-1])) if snaps else {'videos': {}}
+E = {}
+for l in open(f'{A}/experiments.jsonl'):
+    if l.strip(): r = json.loads(l); E[r['key']] = r
+def val(v, plat):
+    p = v.get(plat) or {}
+    return {'yt': p.get('views'), 'fb_reel': p.get('views'), 'ig_reel': p.get('views'), 'threads': p.get('views')}.get(plat)
+rows = []
+for k, v in snap['videos'].items():
+    e = E.get(k); 
+    if not e: continue
+    rows.append(dict(e, yt=val(v, 'yt'), fb=val(v, 'fb_reel'), ig=val(v, 'ig_reel'), th=val(v, 'threads'), ig_share=((v.get('ig_reel') or {}).get('shares')), ig_saved=((v.get('ig_reel') or {}).get('saved')), fb_ret3=(((v.get('fb_reel') or {}).get('ret') or {}).get('3'))))
+for r in rows: r['slot'] = (r['slot'] or '??')[:2] + 'h'
+rows = [r for r in rows if r['date'] >= (__import__('datetime').date.today() - __import__('datetime').timedelta(days=days)).isoformat()]
+print(f'# 週檢討（近 {days} 天，{len(rows)} 支；快照 {snaps[-1][-15:-5] if snaps else "無"}）\n')
+def grp(field):
+    g = collections.defaultdict(list)
+    for r in rows: g[r[field]].append(r)
+    print(f'## 依 {field}\n| {field} | n | YT 平均 | FB Reel 平均 | IG 平均 | Threads 平均 | FB 3s 留存 |\n|---|---|---|---|---|---|---|')
+    m = lambda L, k: round(S.mean([x[k] for x in L if isinstance(x[k], (int, float))]), 1) if any(isinstance(x[k], (int, float)) for x in L) else '-'
+    scores = {}
+    for key, L in sorted(g.items(), key=lambda kv: str(kv[0])):
+        print(f"| {key} | {len(L)} | {m(L,'yt')} | {m(L,'fb')} | {m(L,'ig')} | {m(L,'th')} | {m(L,'fb_ret3')} |"); scores[key] = (len(L), m(L, 'fb'))
+    ok = {k: v for k, v in scores.items() if v[0] >= 3 and isinstance(v[1], float) and k not in (None, 'None', '??h')}
+    if len(ok) >= 2:
+        worst = min(ok, key=lambda k: ok[k][1]); best = max(ok, key=lambda k: ok[k][1])
+        if worst != best: print(f"\n> 建議：{field}=`{worst}`（n={ok[worst][0]}，FB 平均 {ok[worst][1]}）連續落後 `{best}`（{ok[best][1]}）→ 下週減少或淘汰；樣本 <3 的組別不下結論。\n")
+    print()
+for f in ('hook_type', 'title_type', 'style', 'slot', 'voice', 'kind'): grp(f)

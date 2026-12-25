@@ -21,6 +21,10 @@ def main():
     video = json.load(open(vm))['video']; meta = json.load(open(f'{HERE}/out/{date}/meta.json', encoding='utf-8')); meta['spec'] = probe(video)
     ym = f'{HERE}/state/{date}.yt.json'
     if os.path.exists(ym): meta['yt_url'] = 'https://youtu.be/' + json.load(open(ym))['id']
+    try:   # 2026-12-26：FB 長說明（無連結）＋首則留言（連結放這裡，含 UTM）；失敗退回舊版（hermes 端會用舊 caption／連結貼文）
+        sys.path.insert(0, os.path.expanduser('~/work/social-publish')); import platform_copy
+        meta['fb_caption'] = platform_copy.fb_caption(meta, date); meta['fb_comment'] = platform_copy.fb_comment(meta, date, meta.get('yt_url'))
+    except Exception as e: log(f'fb 新版文案略過，退回舊版: {type(e).__name__}: {e}')
     st = f'{RD}/staging/{date}'
     subprocess.run(SSH + [f'mkdir -p {st}'], check=True, timeout=60)
     json.dump(meta, open(f'{HERE}/out/{date}/meta_fb.json', 'w', encoding='utf-8'), ensure_ascii=False)

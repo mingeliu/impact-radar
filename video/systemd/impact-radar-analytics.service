@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 每日數據迴圈（唯讀抓 YT/FB/IG/Threads 指標＋實驗紀錄；週日另產週檢討）
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/analytics/collect.py
+ExecStartPost=/bin/bash -c 'if [ "$(date +%%u)" = 7 ]; then /usr/bin/python3 -I %h/work/analytics/weekly_review.py 14 > %h/work/analytics/reports/weekly-$(date +%%F).md; fi'
+TimeoutStartSec=15min

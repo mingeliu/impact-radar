@@ -329,3 +329,20 @@
 - 報告：`docs/ANALYTICS-20261226.md`（逐支對照表、FB 貼文分型、時段、標題特徵、FB 留存、FB 連結版 0 觀看、IG 1–2、Threads；證據／推論分標）。
 - 重點：YT 15 支合計 1,507 views，12-20、12-21（04:00–04:39 台北發布，63 s）兩支占 97%，其餘 13 支中位 3；FB Reels 中位 120（粉專僅 6 追蹤者，Reels 走推薦面），連結／文字／圖片貼文平均 ≈3（追蹤者規模，非故障）；IG Reels views 1–6、reach 1–3（7 追蹤者、帳號歷史主題不符）；FB 留存 3 s 52%／5 s 30%／10 s 18%；YT Analytics API 未啟用故無留存。
 - 附帶：①查 FB 洞察時一段 Page token 字串曾顯示在對話輸出（未入檔），是否輪替待使用者決定；②上輪回改 YT 說明漏帶 `defaultAudioLanguage` 造成 3 支變 en-US，已修回 zh-TW（`yt_desc.py` 已修）。
+
+## 全自動營運 P0（2026-12-26，使用者全權授權；明早 05:30 晨報／14:00 趨勢起生效）
+目標：賺錢（自有產品導流）；紅線：官方 API、無自動互動他人、無買粉、AI 揭露、原創框架。本批只做 P0（①②③④），⑤選題加權、⑥獲利導流為 P1。
+- **① 一稿四包裝**：
+  - 前 3 秒結論衝擊句：`narration.impact_hook()` 把第 0 句旁白（＝字幕同一行）改成「{受益1}、{受益2}受惠，{承壓1}承壓。」≤20 字（名單直接取自報告，不另造內容；缺側則只寫一側；都缺退回原鉤子）；新趨勢 `trendnarr` 改為「新趨勢：{中文題目}。」（與 YT 標題同源，≤22 字，無題目退回舊鉤子）。實測 12-25 稿：鉤子 17 字、語音 3.05 s、第 1.5 s／3.0 s 抽幀字幕即該句，影片 51.6 s、1080×1920、−24.0 LUFS。
+  - 各平台包裝（`social-publish/platform_copy.py`）：YT＝搜尋型短標題「{結論句}｜台股受益股 #Shorts」（≈30 字，原 60–70 字會被截斷）；IG＝首行結論句＋轉傳／收藏 CTA（3 種輪替）＋UTM 連結＋AI 揭露＋免責；Threads＝8 種提問輪替（含具名受益／承壓股）＋UTM 連結＋「AI 生成，非投資建議」；FB＝長說明（`fb_caption`，無連結）。
+- **② FB 連結改留言**：Reel 說明不放連結；Reel 與影音專屬貼文各發一則「首則留言」（完整報告含 UTM＋YouTube 連結＋「AI 生成」聲明）；影音貼文主文不再附連結卡。hermes 端 `fb_video_publish.py`／`fb_trend_publish.py` 加 `comment_once()`（marker 防重複，失敗只印不擋）；本機 `fb_video.py` 把 `fb_caption`／`fb_comment` 放進 meta；舊 meta 無此欄位則走舊流程（可回退）。API 可行性已實測：對現有 Reel／貼文各發一則測試留言並立即刪除，皆成功（測試留言在公開頁短暫可見數秒）。主文（06:30 hermes 主貼文）未動。
+- **③ AI 標籤**：
+  - YouTube：`status.containsSyntheticMedia` 可在 insert／update 寫入、**不會被 videos.list 回傳**（官方文件），故讀回為空≠沒設；上傳程式本來就設 true。
+  - Instagram：Meta changelog（2026-06-22）新增 container 參數 `is_ai_generated`，可讀回 `GET /{media}?fields=is_ai_generated`；`ig_reel_publish.py` 已帶 true（被拒則退回不帶旗標）並於發布後讀回印出。現有 IG Reels 讀回皆 false（證明欄位可讀）。**尚未真實發布驗證**。
+  - Facebook Reels：官方文件未見對應參數；`fb_*_publish.py` 的 finish 呼叫嘗試帶 `is_ai_generated=true`，被拒自動退回，結果印在 log【未驗證，視首跑】。Threads：無標籤 API。
+  - 全平台保留文字揭露＋非投資建議聲明（YT 說明、IG、FB 說明＋留言、Threads、影片頁腳、網站）。
+- **④ 數據迴圈**：`~/work/analytics/`（repo `video/analytics/`）。`collect.py`（systemd user `impact-radar-analytics.timer` 每日 23:40）唯讀抓 YT（逐支觀看／讚／留言／秒數）、FB Reels（views、plays、平均觀看、留存 1/3/5/10/15/30 s、重播、讚留言）、FB 影音貼文（post_media_view）、IG（views／reach／shares／saved／total_interactions／平均觀看／is_ai_generated）、Threads（views／讚／回覆／轉發），寫 `data/日期.json`＋`metrics_long.csv`；FB／IG 經 ssh 在 hermes 跑 `metrics_fb_ig.py`（token 只在 hermes）。`experiments.jsonl`＝每 key 一筆實驗紀錄（鉤子型、標題型、風格、時段、引擎、秒數；只寫一次）；`weekly_review.py`（週日自動、也可手動）依分組出各平台平均並給「樣本≥3 且落後」的淘汰**建議**（不自動改產線）。已實測：15 支＋FB／IG 16 key＋Threads 14 則入庫，週檢討可產出（`reports/weekly-2026-12-26.md`）。
+  - 限制：**連結點擊**目前量不到（靜態站無分析，UTM 已加在連結上，需 P1 加 Cloudflare Web Analytics 或自有轉址計數）；YT 留存需啟用 YouTube Analytics API（待使用者）；`metrics_long.csv` 同日重跑會重複列，分析時取每日最後一筆。
+- **備份**：`narration.py.bak-20261226-hook`、`trendnarr.py.bak-…-hook`、`trend_video_daily.py.bak-…-hook`、`platform_copy.py.bak-…-pack`、`fb_video(_publish).py.bak-…-comment`、`fb_trend_publish.py.bak-…-comment`、`ig_reel_publish.py.bak-…-ailabel`。回退＝還原對應檔。
+- **明早首跑要看**：①晨報 05:30 起三支的首句是否為結論句、`synth_bv2.log`；②07:10 起 FB 是否出現首則留言（hermes staging `fb_reel_comment.txt`／`fb_feed_comment.txt`）、log 內 `is_ai_generated` 行；③IG 讀回 `is_ai_generated`；④23:40 `analytics` 快照；⑤YT 標題已改短（含「台股受益股」）。
+- **P1（尚未做）**：⑤選題加權（Trends＋熱門話題，守台股關聯與事實查證、不標題黨）；⑥網站訂閱／自有產品導流位＋UTM 點擊量測（需決定產品／訂閱方式與是否加 CF Web Analytics）；FB／Threads 檔案連結檢查。

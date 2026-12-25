@@ -64,7 +64,7 @@ def trend_meta(t, L):
     topic = t['topic'].strip(); topic_zh = trendnarr.trend_title(t) or narration.zh(topic); title = f'新趨勢：{topic_zh}'
     if len(title) > 88: title = title[:87] + '…'
     title += ' #Shorts'
-    hook = L[0].replace('今日新趨勢：', '', 1)
+    hook = L[0].replace('今日新趨勢：', '', 1).replace('新趨勢：', '', 1)
     src = f'（原題：{topic}）' if topic_zh != topic else ''
     desc = (f'{hook}{src}\n\n四維度：' + '／'.join(R_NAMES(t)) + f'\n\n完整報告：{link}\n\n'
             '【AI 揭露】本影片文稿由 AI 彙整後生成，旁白為 AI 合成語音（BlueMagpie TTS），畫面為程式自動合成。\n'

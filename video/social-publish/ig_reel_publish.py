@@ -50,12 +50,17 @@ def main():
     else:
         pp = dict(media_type='REELS', video_url=url, caption=cap, share_to_feed='true')
         if len(sys.argv) > 4: pp['cover_url'] = sys.argv[4]
-        cid = call('POST', f'{iid}/media', **pp)['id']; open(ck, 'w').write(cid + '\n')
+        try: cid = call('POST', f'{iid}/media', is_ai_generated='true', **pp)['id']   # 2026-12-26 Meta「AI info」標籤（2026-06-22 changelog；IG container 參數）
+        except SystemExit as e: print('is_ai_generated 被拒，退回不帶旗標:', str(e)[:160]); cid = call('POST', f'{iid}/media', **pp)['id']
+        open(ck, 'w').write(cid + '\n')
     for i in range(40):
         s = call('GET', cid, fields='status_code,status')
         if s.get('status_code') == 'FINISHED': break
         if s.get('status_code') in ('ERROR', 'EXPIRED'): raise SystemExit(f'container {s}')
         time.sleep(15)
     else: raise SystemExit('container 逾時未 FINISHED（未發布，下次重跑沿用同一 container）')
-    m = call('POST', f'{iid}/media_publish', creation_id=cid)['id']; open(mk, 'w').write(f'{m}|{key}\n'); print('IG 已發布', m); return 0
+    m = call('POST', f'{iid}/media_publish', creation_id=cid)['id']; open(mk, 'w').write(f'{m}|{key}\n'); print('IG 已發布', m)
+    try: print('IG AI 標籤讀回 is_ai_generated =', call('GET', m, fields='is_ai_generated').get('is_ai_generated'))
+    except SystemExit as e: print('IG AI 標籤讀回失敗:', str(e)[:120])
+    return 0
 sys.exit(main())

@@ -55,7 +55,9 @@ def build(t):
     hs = [x for x in sents(hp) if len(x) >= 24] or sents(hp)
     hs = [x for x in hs if not x.startswith(('我', '筆者'))] or hs     # 第一人稱不當鉤子
     hk = first_clip(hs, 40) or clip(hs[0], 70) or hs[0]
-    lines = ['今日新趨勢：' + hk.rstrip('。') + '。']
+    try: tt = (trend_title(t, 22) or '').strip().rstrip('。')   # 2026-12-26：前 3 秒鉤子＝『新趨勢：』＋中文題目（與 YT 標題同源，≤22 字，是一句有立場的論斷）
+    except Exception: tt = ''
+    lines = ['新趨勢：' + tt + '。'] if 6 <= len(tt) <= 22 else ['今日新趨勢：' + hk.rstrip('。') + '。']
     chapters = []
     for i, (rm, name, paras) in enumerate(secs):
         a = len(lines)
