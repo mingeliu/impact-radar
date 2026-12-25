@@ -88,6 +88,13 @@ def strip_codes(l):
     for r in CODE_RE: l = r.sub('', l)
     return l
 
+def _disclose(wd, eng):
+    """2026-12-25：AI 揭露句依實際引擎改寫 meta.json（YT 說明欄來源）；失敗只 alert，不擋產線。"""
+    try:
+        import voice_engine; voice_engine.mark_used(wd, eng)
+        if os.path.exists(f'{wd}/meta.json'): log(f'揭露句依實際引擎={eng} 改寫 meta.json: {voice_engine.fix_meta(f"{wd}/meta.json", eng)}')
+    except Exception as e: alert(wd, f'揭露句改寫失敗（meta 仍為預設 BlueMagpie 字樣）: {type(e).__name__}: {e}')
+
 def synth_fixed(lines, wd):
     """固定音色配音：synth_fixed.py 第0句建 voice，後續沿用；某句失敗(G2P)→該句升級清理後以同一 voice 續跑。回傳去代碼後的 lines；任何無法完成 → 丟例外由呼叫端退回現行配音。"""
     sys.path.insert(0, HERE); import narration
@@ -103,7 +110,7 @@ def synth_fixed(lines, wd):
                 r = subprocess.run(voice_engine.bv2_cmd(pf, wav, 0), stdout=lf, stderr=lf, timeout=2400, cwd=HERE)
             n = len([f for f in os.listdir(wav) if f.endswith('.wav')])
             if r.returncode or n != len(lines): raise RuntimeError(f'BV2 rc={r.returncode} wav={n}/{len(lines)}')
-            log(f'男聲配音(BertVITS2pp)完成 {n} 句，{time.time()-t0:.0f}s'); return lines
+            log(f'男聲配音(BertVITS2pp)完成 {n} 句，{time.time()-t0:.0f}s'); _disclose(wd, 'bv2'); return lines
         except Exception as e:
             alert(wd, f'男聲(BertVITS2pp)配音失敗，退回 BlueMagpie: {type(e).__name__}: {e}'); shutil.rmtree(wav, ignore_errors=True); os.makedirs(wav)
     done = 0; t0 = time.time(); level = {}
@@ -126,7 +133,7 @@ def synth_fixed(lines, wd):
         if lv > 2: raise RuntimeError(f'第 {done} 句固定音色配音失敗(已升級清理): {lines[done]}')
         log(f'第 {done} 句固定音色配音失敗(rc={r.returncode})，升級清理後重試'); level[done] = lv; lines[done] = narration.sanitize(lines[done], 2)
     if done < len(lines) or len([f for f in os.listdir(wav) if f.endswith('.wav')]) != len(lines): raise RuntimeError(f'固定音色配音不完整 {done}/{len(lines)}')
-    log(f'固定音色配音完成 {done} 句，{time.time()-t0:.0f}s')
+    log(f'固定音色配音完成 {done} 句，{time.time()-t0:.0f}s'); _disclose(wd, 'bluemagpie')
     return lines
 
 def hf_validate(video, total):

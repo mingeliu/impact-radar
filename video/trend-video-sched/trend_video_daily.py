@@ -165,6 +165,10 @@ def main():
     if r is not True: open(f'{WD}/synth.log', 'w').write(r.stdout + r.stderr)
     n = len(glob.glob(f'{WD}/wav/*.wav'))
     if r is not True and (r.returncode or n != len(L)): raise RuntimeError(f'TTS 失敗 rc={r.returncode} wav={n}/{len(L)}')
+    try:   # 2026-12-25：AI 揭露句依實際引擎改寫（原寫死 BlueMagpie）；失敗只 alert
+        eng_used = 'bv2' if bv2_ok else 'bluemagpie'; voice_engine.mark_used(WD, eng_used)
+        meta['description'] = voice_engine.fix_text(meta['description'], eng_used); json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); log(f'揭露句依實際引擎={eng_used}')
+    except Exception as e: alert(f'揭露句改寫失敗（meta 仍為預設 BlueMagpie 字樣）: {type(e).__name__}: {e}')
     if STOP == 'tts': return 0
     # composition + 渲染
     st(stage='render')

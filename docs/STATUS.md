@@ -315,3 +315,10 @@
 - 記憶體：max_chars=48 下 BV2 worker 峰值 RSS 約 **3.6 GB**（輪詢取樣 2 s，6G 護欄內，原 mc30 約 3.0 GB）。
 - 新趨勢路徑（12-23 文案 8 句）：TTS 114 s、語音 55.4 s、無 WARN。
 - 未驗證：正式 timer 下整條線（12-25 05:30 晨報、14:00 新趨勢首跑）；聽感需使用者確認。timer 05:30 維持，首跑成功後再議改回 06:00（見「換男聲」節）。
+
+## AI 揭露改依實際配音引擎＋回改今日 YT 說明（2026-12-25 施工中；使用者要求 12-26 05:30 前完成）
+- 問題（實測）：`narration.py`（晨報）與 `trend_video_daily.py`（新趨勢）把「旁白為 AI 合成語音（BlueMagpie TTS）」寫死在 meta 說明欄，YouTube 說明欄即用它。12-25 起旁白實為 BertVITS2pp 男聲克隆（三支 `synth_bv2.log` 各 10 句、無退回告警），今日 3 支 YT（晨報 `2XwMDZ6asPI`、`wF84SX0i3ek`；新趨勢 `1wvcMw5_lrk`）說明欄讀回仍是 BlueMagpie TTS → 與事實不符。
+- 其他平台掃描：FB Reels（Graph API 讀回近 10 支，含 12-25 三支）、FB 連結貼文、IG、Threads 的揭露句皆為通用「文稿與旁白由 AI 生成」，不含引擎名，**不需回改**（FB `posts` 邊讀取 400，改以 reels 讀回＋範本程式碼核對）；網站 `about.html`、影片畫面頁腳皆為通用「AI 合成語音／AI 彙整與合成語音」，不需改。
+- 修法（明日起生效）：`voice_engine.py` 新增 `mark_used`／`fix_text`／`fix_meta`；晨報 `pipeline.synth_fixed()` 在 BV2 成功或 BlueMagpie 完成時各自記 `voice_used.json` 並改寫 `meta.json` 揭露句；新趨勢 `trend_video_daily.py` 於 TTS 後依 `bv2_ok` 改寫 meta 並重寫 `meta.json`。文字：男聲＝「BertVITS2pp TTS，參考音色由 BlueMagpie 合成」；退回＝「BlueMagpie TTS」。備份 `*.bak-20261225-disclosure`。
+- 兩分支實測（`synth_fixed`，強制 bv2）：BV2 成功→meta 為 BertVITS2pp 字樣、`voice_used=bv2`；故意讓 BV2 失敗（`BV2_LENGTH_SCALE=abc`）→退回 BlueMagpie 完整產出→`voice_used=bluemagpie`、字樣 BlueMagpie TTS（此測試在 alerts.log 留測試告警兩行）。新趨勢路徑以 12-25 真實 meta 對 `fix_text` 兩引擎單元驗證（未整條跑）。
+- 回改今日 YT：現有 OAuth（upload＋readonly）呼叫 `videos.update` 回 403 `insufficientPermissions`；需重新授權加 `youtube.force-ssl`（`yt_auth_url.py --manage`）。待使用者授權後回改並回讀。
