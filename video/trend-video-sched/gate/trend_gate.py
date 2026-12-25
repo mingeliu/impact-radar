@@ -65,18 +65,55 @@ def heat_score(t, dup=0):
         return 45 if age <= 7 else 35
     return None                                                # 無資料 → 中性 50
 
-def score(t, dup=0):
+
+# ---- 2026-12-26 熱門話題加權（Google Trends 台灣每日熱搜 RSS）＋事實查證守門；全部 fail-open：取不到資料＝不加權、不報錯 ----
+HOT_TTL = 3 * 3600; HOT_FILE = f"{HOME}/.hermes/gate_log/hot_tw.json"
+UNVERIFIED = ["傳聞", "據傳", "爆料", "疑似", "rumor", "allegedly", "unconfirmed", "reportedly", "未經證實", "網傳"]
+def hot_terms():
+    """台灣當日熱搜詞（含相關新聞標題）；快取 3 小時；失敗回空清單。"""
+    try:
+        import time, urllib.request, xml.etree.ElementTree as ET
+        if os.path.exists(HOT_FILE) and time.time() - os.path.getmtime(HOT_FILE) < HOT_TTL: return json.load(open(HOT_FILE, encoding="utf-8"))
+        r = urllib.request.urlopen(urllib.request.Request("https://trends.google.com/trending/rss?geo=TW", headers={"User-Agent": "Mozilla/5.0"}), timeout=10).read()
+        root = ET.fromstring(r); ns = {"ht": "https://trends.google.com/trending/rss"}; out = []
+        for it in root.iter("item"):
+            t = (it.findtext("title") or "").strip().lower()
+            if t: out.append(t)
+            for n in it.findall("ht:news_item", ns):
+                x = (n.findtext("ht:news_item_title", namespaces=ns) or "").strip().lower()
+                if x: out.append(x)
+        os.makedirs(os.path.dirname(HOT_FILE), exist_ok=True); json.dump(out, open(HOT_FILE, "w", encoding="utf-8"), ensure_ascii=False); return out
+    except Exception:
+        return []
+def hot_hits(t, terms):
+    """題目／描述與熱搜詞（或其相關新聞標題）的重疊：英文詞需 >=4 字元完整出現；中文以 2-gram 重疊 >=3 個視為命中。回傳命中數（上限 3）。"""
+    s = (t.get("name", "") + " " + t.get("desc", "")).lower(); g = _grams(s); hits = 0
+    for w in terms:
+        if len(w) < 4 and not _cjk(w): continue
+        if _cjk(w):
+            gw = _grams(w)
+            if len(gw) >= 3 and len(g & gw) >= 3: hits += 1
+        elif w in s: hits += 1
+        if hits >= 3: break
+    return hits
+
+def score(t, dup=0, terms=None):
     a, b, h = tw_score(t), hook_score(t), heat_score(t, dup)
     tot = round(W[0]*a + W[1]*b + W[2]*(50 if h is None else h), 1)
     veto = ["HOOK<30"] if b < HOOK_MIN else []
-    return {"name": t.get("name", ""), "source": t.get("source", ""), "tw": a, "hook": b, "heat": h, "total": tot, "veto": veto, "passed": (not veto and tot >= GATE_MIN)}
+    hh = hot_hits(t, terms) if (terms and a >= 15) else 0   # 只對有台灣關聯（tw>=15）的題目加權，避免蹭無關熱搜
+    tot = round(tot + min(12, 6 * hh), 1)                       # 熱門話題加權：最多 +12
+    txt = (t.get("name", "") + " " + t.get("desc", "")).lower()
+    if any(k in txt for k in UNVERIFIED) and dup < 2:           # 事實查證守門：傳聞類且只有單一來源 → 扣 25、標記
+        tot = round(tot - 25, 1); veto.append("UNVERIFIED")
+    return {"name": t.get("name", ""), "source": t.get("source", ""), "tw": a, "hook": b, "heat": h, "hot": hh, "total": tot, "veto": veto, "passed": (not veto and tot >= GATE_MIN)}
 
 def off(flag):  # flag: 'gate' | 'gate_pick'
     return os.path.exists(f"{HOME}/.hermes/{flag}_off") or os.environ.get(flag.upper()) == "0"
 
 def rank(candidates):
-    d = _dups(candidates)
-    rows = [(score(t, d[i]), t) for i, t in enumerate(candidates)]
+    d = _dups(candidates); terms = hot_terms()
+    rows = [(score(t, d[i], terms), t) for i, t in enumerate(candidates)]
     rows.sort(key=lambda x: -x[0]["total"])
     return rows
 

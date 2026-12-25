@@ -37,6 +37,16 @@ def utm(link, source, medium, campaign):
     sep = '&' if '?' in link else '?'
     return f"{link}{sep}utm_source={source}&utm_medium={medium}&utm_campaign={campaign}"
 
+LANDING = 'https://impact-radar.mingeliu.workers.dev/etf-calendar/'
+_LIVE = {}
+def landing(ch, campaign):
+    """免費名單磁鐵落地頁連結（各通路專屬路徑＋UTM）。落地頁未上線（HTTP≠200）就回空字串，呼叫端不放連結。"""
+    if 'ok' not in _LIVE:
+        try:
+            import urllib.request; _LIVE['ok'] = urllib.request.urlopen(urllib.request.Request(LANDING, headers={'User-Agent': 'Mozilla/5.0'}), timeout=6).status == 200
+        except Exception: _LIVE['ok'] = False
+    return utm(f'{LANDING}go/{ch}/', ch, 'lead_magnet', campaign) if _LIVE['ok'] else ''
+
 def yt(meta, key):
     """2026-12-26 一稿四包裝：YT＝搜尋型短標題（結論句＋台股受益股關鍵字，≤55 字）；說明首句含關鍵字；舊版長標題退場。"""
     k = kind_of(key); link = meta['link']
@@ -57,6 +67,8 @@ def yt(meta, key):
     tags = [t[:30] for t in dict.fromkeys(tags)]
     while len(','.join(tags)) > 450: tags.pop()
     desc = first + '\n\n' + meta['description']
+    lm = landing('yt', k)
+    if lm: desc += f'\n\n📊 免費下載：台股高股息 ETF 除息行事曆＋配息試算表（0056／00878／00919／0050／00918）\n{lm}\n（歷史資料整理，非投資建議）'
     return dict(title=title, description=desc, tags=tags)
 
 def _cover(meta, key):
@@ -81,7 +93,8 @@ def ig(meta, key):
     assert len(tags) >= 5
     hook = _hook_line(meta); cta = _pick(key, ['👉 轉給正在關注這幾檔的朋友', '📌 先存起來，下週回頭對照', '🔁 分享給會用到的人，一起追蹤'])
     head = (hook + '｜' if hook and meta.get('hook_type') == 'impact' else '') + head
-    cap = f"{head[:125]}\n\n{body}\n\n{cta}\n完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）\n{ai}\n\n" + ' '.join('#' + t for t in tags) + ' #Reels'
+    lm = landing('ig', k); lmline = f'\n📊 免費 ETF 除息行事曆＋配息試算表（簡介連結／搜尋「全球衝擊雷達」）：{lm}' if lm else ''
+    cap = f"{head[:125]}\n\n{body}\n\n{cta}\n完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）{lmline}\n{ai}\n\n" + ' '.join('#' + t for t in tags) + ' #Reels'
     return dict(caption=cap[:2200], cover_text=_cover(meta, key), hashtags=tags)
 
 def threads(meta, key, yt_url=None):
@@ -99,7 +112,8 @@ def threads(meta, key, yt_url=None):
         line2 = _sent(_body(meta), 60)
         q = _pick(key, ['如果是你，你會在意這件事嗎？', '你覺得這是進步，還是風險？', '你身邊有人遇過類似情況嗎？'])
         tag = '#新趨勢'
-    txt = '\n'.join(x for x in (hook, line2, '', q, utm(link, 'threads', 'post', k), '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
+    lm = landing('threads', k)
+    txt = '\n'.join(x for x in (hook, line2, '', q, utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
     return dict(text=txt[:500])
 
 def fb_caption(meta, key):
@@ -120,6 +134,8 @@ def fb_comment(meta, key, yt_url=None):
     """首則留言：完整報告（UTM）＋ YouTube 連結。"""
     k = kind_of(key); L = [f"完整報告：{utm(meta['link'], 'fb', 'first_comment', k)}"]
     if yt_url: L.append(f"▶ YouTube Shorts：{yt_url}")
+    lm = landing('fb', k)
+    if lm: L.append(f'📊 免費下載｜台股高股息 ETF 除息行事曆＋配息試算表：{lm}')
     L.append('※AI 生成，非投資建議。')
     return '\n'.join(L)
 

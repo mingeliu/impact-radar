@@ -29,6 +29,19 @@ def fb_ig():
         if r.returncode: print('fb/ig 失敗', r.stderr[-200:]); return {}
         return json.loads(r.stdout)
     except Exception as e: print('fb/ig 例外', type(e).__name__, str(e)[:120]); return {}
+def yt_analytics(K):
+    """YouTube Analytics（留存／平均觀看百分比）：需專案啟用 YouTube Analytics API＋token 含 yt-analytics.readonly；未就緒回 {}（不當錯誤）。"""
+    try:
+        sys.path.insert(0, PROD); import yt_desc as Y
+        t = Y.tok(); res = {}; ids = {v['yt_id']: k for k, v in K.items()}
+        for vid, k in ids.items():
+            u = 'https://youtubeanalytics.googleapis.com/v2/reports?' + urllib.parse.urlencode(dict(ids='channel==MINE', startDate='2026-12-01', endDate=TODAY, metrics='views,averageViewPercentage,averageViewDuration,subscribersGained', filters=f'video=={vid}'))
+            r = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'Authorization': 'Bearer ' + t}), timeout=30)); row = (r.get('rows') or [[0, 0, 0, 0]])[0]
+            res[k] = dict(a_views=row[0], avg_view_pct=row[1], avg_view_sec=row[2], subs_gained=row[3])
+        return res
+    except urllib.error.HTTPError as e:
+        print('yt analytics 未就緒 HTTP', e.code); return {}
+    except Exception as e: print('yt analytics 例外', type(e).__name__); return {}
 def threads(K):
     try:
         T = open(os.path.expanduser('~/.threads_token')).read().strip()
@@ -65,9 +78,9 @@ def experiment(k, v, yt):
                 style=vm.get('style'), renderer=vm.get('renderer'), voice=used.get('engine') or ('bv2' if k >= '2026-12-25' else 'bluemagpie'), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'))
 def main():
     K = keys(); snap = dict(date=TODAY, collected_at=time.strftime('%F %T'), videos={})
-    ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K)
+    ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K); yan = yt_analytics(K)
     for k, v in K.items():
-        snap['videos'][k] = dict(yt=ytm.get(k), **{p: x for p, x in (fbig.get(k) or {}).items()}, threads=th.get(k))
+        snap['videos'][k] = dict(yt=dict(ytm.get(k) or {}, **(yan.get(k) or {})) if ytm.get(k) else None, **{p: x for p, x in (fbig.get(k) or {}).items()}, threads=th.get(k))
     json.dump(snap, open(f'{D}/{TODAY}.json', 'w'), ensure_ascii=False)
     new = not os.path.exists(f'{A}/metrics_long.csv')
     with open(f'{A}/metrics_long.csv', 'a', newline='') as f:
