@@ -88,3 +88,6 @@
 
 ## 第三方模型授權證據（2026-12-24；非憑證，僅記證據位置）
 - BertVITS2pp_pretrained：MIT、可商用——作者回覆 https://github.com/KdaiP/BertVITS2pp/issues/1#issuecomment-7995704379 ；HF 卡 https://huggingface.co/KdaiP/BertVITS2pp_pretrained（快照 sha `2e064d58`）。細節見 `docs/STATUS.md`「BertVITS2pp_pretrained 授權更新」。產線仍用 BlueMagpie（Apache-2.0）。
+
+## YouTube OAuth scope 更新（2026-12-25；不含值）
+- `~/.yt_oauth.json`（600）：scope 由 upload＋readonly 擴為 upload＋readonly＋`youtube.force-ssl`（為回改既有影片說明）；產生／交換腳本 `yt_auth_url.py --manage`、`yt_auth_exchange.py`。舊檔備份 `~/.yt_oauth.json.bak-20261225-premanage`（600）。force-ssl 可修改／刪除頻道影片；若不再需要回改，可重新授權回 upload＋readonly。
