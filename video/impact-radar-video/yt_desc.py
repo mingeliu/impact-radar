@@ -15,7 +15,7 @@ if __name__ == '__main__':
             it = get(v, t); print('==', v, it['snippet']['title'] if it else None, it['status'].get('privacyStatus') if it else ''); print(it['snippet']['description'] if it else '')
     elif sys.argv[1] == 'set':
         v, f = sys.argv[2], sys.argv[3]; it = get(v, t); sn = it['snippet']
-        body = dict(id=v, snippet=dict(title=sn['title'], description=open(f, encoding='utf-8').read(), categoryId=sn['categoryId'], tags=sn.get('tags', []), defaultLanguage=sn.get('defaultLanguage', 'zh-TW')))
+        body = dict(id=v, snippet=dict(title=sn['title'], description=open(f, encoding='utf-8').read(), categoryId=sn['categoryId'], tags=sn.get('tags', []), defaultLanguage=sn.get('defaultLanguage', 'zh-TW'), defaultAudioLanguage='zh-TW'))   # 2026-12-26：update 會清掉未帶的欄位，須一併帶 defaultAudioLanguage
         try:
             r = urllib.request.urlopen(urllib.request.Request('https://www.googleapis.com/youtube/v3/videos?part=snippet', json.dumps(body).encode(), method='PUT', headers={'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json'}), timeout=60)
             print('OK', r.status)

@@ -324,3 +324,8 @@
 - 回改今日 YT：現有 OAuth（upload＋readonly）呼叫 `videos.update` 回 403 `insufficientPermissions`；需重新授權加 `youtube.force-ssl`（`yt_auth_url.py --manage`）。待使用者授權後回改並回讀。
 - **未完成（待使用者授權，無人回覆）**：今日 3 支 YT 說明欄仍寫 BlueMagpie TTS。收尾步驟：①`python3 -I yt_auth_url.py --manage` 產網址，品牌頻道帳號同意後取導向 localhost 的完整網址；②先備份 `~/.yt_oauth.json`（12-25 已備份為 `~/.yt_oauth.json.bak-20261225-premanage`，授權後須再核對舊備份可刪時機）；③`python3 -I yt_auth_exchange.py '<完整網址>'`；④`python3 yt_fix_disclosure.py bv2 2XwMDZ6asPI wF84SX0i3ek 1wvcMw5_lrk`（自動改寫＋回讀）；⑤回讀公開頁確認、更新本節。新增 `force-ssl` 會使 token 權限變大（可改／刪頻道影片），完成後可考慮再改回 upload＋readonly。
 - **已完成（2026-12-25 使用者授權後）**：YT OAuth 重新授權，scope＝upload＋readonly＋**force-ssl**（`yt_auth_exchange.py`，授權碼未寫入任何檔案）；今日 3 支（`2XwMDZ6asPI`、`wF84SX0i3ek`、`1wvcMw5_lrk`）說明欄揭露句以 `yt_fix_disclosure.py bv2` 回改為「BertVITS2pp TTS，參考音色由 BlueMagpie 合成」，API 回讀與公開 watch 頁（含 BertVITS2pp、不再含「BlueMagpie TTS）」）皆確認。`yt_stats.py` 仍可讀統計；token 回應含 upload scope（上傳權限在，未實際再上傳；12-26 晨報 07:10 將是首次實測）。舊 token 備份 `~/.yt_oauth.json.bak-20261225-premanage`（與 12-23 preprod 備份同列，12-26 後經使用者同意才刪）。force-ssl 讓 token 可改／刪頻道影片，已記於 `docs/CREDENTIALS.md`。
+
+## 四平台數據深挖（2026-12-26 唯讀，未改產線）
+- 報告：`docs/ANALYTICS-20261226.md`（逐支對照表、FB 貼文分型、時段、標題特徵、FB 留存、FB 連結版 0 觀看、IG 1–2、Threads；證據／推論分標）。
+- 重點：YT 15 支合計 1,507 views，12-20、12-21（04:00–04:39 台北發布，63 s）兩支占 97%，其餘 13 支中位 3；FB Reels 中位 120（粉專僅 6 追蹤者，Reels 走推薦面），連結／文字／圖片貼文平均 ≈3（追蹤者規模，非故障）；IG Reels views 1–6、reach 1–3（7 追蹤者、帳號歷史主題不符）；FB 留存 3 s 52%／5 s 30%／10 s 18%；YT Analytics API 未啟用故無留存。
+- 附帶：①查 FB 洞察時一段 Page token 字串曾顯示在對話輸出（未入檔），是否輪替待使用者決定；②上輪回改 YT 說明漏帶 `defaultAudioLanguage` 造成 3 支變 en-US，已修回 zh-TW（`yt_desc.py` 已修）。
