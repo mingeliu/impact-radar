@@ -2,7 +2,7 @@
 
 > 本 repo 是**網站的建置輸出**（靜態頁，由 hermes 每日 build 後 push；`main` 推上來後由 Cloudflare Workers 靜態資產對外服務，部署觸發方式未驗證）。
 > 產線程式不在本 repo：晨間分析產線在 hermes 主機，影音／社群發布在本機（claude-a1 使用者）。本文件是兩邊的共同說明。
-> 本文件不含任何金鑰值，只寫存放位置。最後更新 2026-12-20；現況與待辦見 `STATUS.md`。
+> 本文件不含任何金鑰值，只寫存放位置。最後更新 2026-12-26；現況與待辦見 `STATUS.md`。
 
 ## 1. 全貌
 
@@ -100,6 +100,15 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - marker（`state/KEY.video.json`）：`renderer`（theme／opuscar／hyperframes／static）、`style`（實際用的 id；hyperframes／static 為 null）、`style_selected`（當日應用的 id）。
 - 測試（不發布）：`tests/test_styles.py`、`tests/test_style_marker.py`、`style_pilot.py`（試點渲染）、`style_variant.py`＋`style_check.js`（版面壓力檢查）、`style_fallback_test.py`、`style_trend_pilot.py`。
 - 還原：`config.json` 移除 `style_rotation`／`style_fixed`（即回 01）；程式還原用各檔 `*.bak-20261223-style`；只退第 6 批用 `style_themes.py`／`style_registry.py`／`style_pilot.py`／`tests/test_styles.py` 的 `.bak-20261224-batch6`；只退第 5 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch5`；只退第 4、5 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch4`；只退第 3、4 批用同四檔的 `.bak-20261223-batch3`；只退第 2、3 批用 `style_themes.py`／`style_registry.py`／`style_fallback_test.py`／`tests/test_styles.py` 的 `.bak-20261223-batch2`。
+
+### 3.9 每週長片（outlier 選題庫，2026-12-26 起）
+- **節奏**：`impact-radar-weekly-longform.timer` 週六 17:00 → `longform_weekly.py run`：取題→腳本→配音→渲染→上傳（private＋`publishAt` 週日 19:00 自動公開）→API 回讀。`impact-radar-weekly-longform-verify.timer` 週日 10:00（缺片告警）、19:20（確認公開、標 done）。與 05:30 晨報、14:00 新趨勢錯開。
+- **佇列**：`docs/longform_queue.json`（30 題，來源 `outlier-topics-30.md`）。狀態 pending→uploaded（已排程、回讀通過）→done（已公開）；模式三名單型 `lane=shorts` 不進長片。模式一／四交替，其次二、五；只取有模板或已附查證事實者。可產製 pending <4 即告警。runner 會自行 commit＋push 佇列檔。
+- **腳本**：試算型 `longform_calc.py`（數字全由程式算；配息三方核對 data.json／xlsx／csv＋證交所 TWT49U，股價 STOCK_DAY；不符即不上片）。解碼型 `longform_decode.py`（佇列 `facts=[{text,source_url,check[]}]` ≥6 條通過查證才呼叫 hermes LLM；未列於事實的數字整句丟棄）。
+- **渲染／聲音**：`longform_render.py`（16:9、A 版式色系、沿用 `longvideo.sub_html`／`render`）；BV2 男聲 A 韻律，失敗退 BlueMagpie（`pipeline.synth_fixed`）；-16 LUFS（`redesign.loud16`）；成片須 480–720 秒。
+- **防重複**：佇列同場次已 uploaded/done 即跳過；`out/long-weekly-<日期>/yt.json` marker；上傳前比對頻道近 50 支同標題。
+- **失敗**：產製／上傳／回讀各重試一次 → Telegram（經 hermes `fb_token_tool.tg`，同 cred_watch）＋`logs/alerts.log`；紀錄 `logs/longform.log`。手動重跑：`python3 -I ~/work/impact-radar-video/longform_weekly.py run`。
+- **演練**：`python3 -I tests/test_longform.py`。停用：`systemctl --user disable --now impact-radar-weekly-longform{,-verify}.timer`。
 
 ## 4. 完整每日時間表（台北時間）
 | 時間 | 位置 | 事件 |

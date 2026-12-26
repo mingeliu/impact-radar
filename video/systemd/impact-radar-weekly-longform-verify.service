@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 每週長片回讀驗證／缺片告警
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/longform_weekly.py verify
+TimeoutStartSec=30min

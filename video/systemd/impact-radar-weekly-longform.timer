@@ -1,0 +1,9 @@
+[Unit]
+Description=每週六 17:00 (Asia/Taipei) 產製每週長片（避開 05:30 晨報與 14:00 新趨勢）
+
+[Timer]
+OnCalendar=Sat *-*-* 17:00:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -94,12 +94,12 @@ window.__timelines = window.__timelines || {{}};
 window.__timelines["root"] = tl;
 </script></body></html>'''
     open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc); return TOTAL
-def render(wd, date, total, hd):
+def render(wd, date, total, hd, max_sec=3600):
     import pipeline as P; C = P.CFG; tmp = f'{wd}/video_long.mp4'
     env = dict(os.environ, HYPERFRAMES_CACHE_DIR=f"{C['hf_cache']}/cache", XDG_CACHE_HOME=f"{C['hf_cache']}/xdg", HYPERFRAMES_BROWSER_PATH=C['hf_chromium'], PATH=f"{C['hf_dir']}/node/bin:{C['hf_ffbin']}:/usr/bin:/bin")
     cli = os.path.realpath(f"{C['hf_dir']}/node_modules/.bin/hyperframes"); unit = f'hfrender-long-{date}-{os.getpid()}'
-    cmd = ['systemd-run', '--user', '--scope', '--quiet', '-u', unit, '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=3600', f"{C['hf_dir']}/node/bin/node", cli, 'render', hd, '-o', tmp, '-q', 'looks', '--quiet']
-    with open(f'{wd}/long_render.log', 'w') as lf: r = subprocess.run(cmd, stdout=lf, stderr=lf, timeout=3700, env=env, cwd=hd)
+    cmd = ['systemd-run', '--user', '--scope', '--quiet', '-u', unit, '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '-p', f'RuntimeMaxSec={max_sec}', f"{C['hf_dir']}/node/bin/node", cli, 'render', hd, '-o', tmp, '-q', 'looks', '--quiet']
+    with open(f'{wd}/long_render.log', 'w') as lf: r = subprocess.run(cmd, stdout=lf, stderr=lf, timeout=max_sec + 100, env=env, cwd=hd)
     subprocess.run(['systemctl', '--user', 'kill', '--signal=SIGKILL', f'{unit}.scope'], capture_output=True)
     if r.returncode: raise RuntimeError('渲染失敗 ' + open(f'{wd}/long_render.log', errors='replace').read()[-300:])
     return tmp

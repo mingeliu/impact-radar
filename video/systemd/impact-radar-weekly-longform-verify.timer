@@ -1,0 +1,10 @@
+[Unit]
+Description=週日 10:00（缺片告警）與 19:20（確認公開、標 done）
+
+[Timer]
+OnCalendar=Sun *-*-* 10:00:00 Asia/Taipei
+OnCalendar=Sun *-*-* 19:20:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target
