@@ -1,0 +1,13 @@
+# 需要人工操作的項目（API 做不到；2026-12-26）
+
+| 項目 | API 可否 | 手動步驟 |
+|---|---|---|
+| Instagram 簡介連結 | 不可（IG Graph API 的 `website` 為唯讀） | IG app → 個人檔案 → 編輯個人檔案 → 連結 → 新增外部連結 → 貼上 `https://impact-radar.mingeliu.workers.dev/etf-calendar/go/ig/` |
+| Threads 簡介連結 | 不可（Threads API 無寫入個人檔案欄位） | Threads app → 個人檔案 → 編輯個人檔案 → 連結 → 貼上 `https://impact-radar.mingeliu.workers.dev/etf-calendar/go/threads/` |
+| Facebook 置頂貼文 | 不可（Graph API 無置頂端點） | 粉專 → 找到最新一則動態貼文（或 Reel）→ 右上「…」→「置頂貼文」。建議置頂含首則留言連結的動態貼文 |
+| Facebook 粉專「網站」欄 | **已用 API 設好**（`/etf-calendar/go/fb/`，已回讀確認） | 無須動作 |
+| YouTube 頻道簡介連結 | 不可（Data API 無頻道連結寫入） | YouTube Studio → 自訂 → 基本資料 → 連結 → 加入 `https://impact-radar.mingeliu.workers.dev/etf-calendar/go/yt/` |
+| YouTube Analytics API | 不可（專案層級；`serviceusage` 對目前 token 回 403） | Google Cloud Console → 專案 123343303290 → API 與服務 → 啟用「YouTube Analytics API」；再執行 `yt_auth_url.py --manage --analytics` 取得授權網址並完成同意（授權碼不要貼進檔案或 log） |
+| 自訂縮圖（長片） | 理論上可（thumbnails.set，需頻道電話驗證）；本次未做縮圖產線 | Studio → 內容 → 該影片 → 縮圖 上傳 |
+
+連結都是各通路專屬路徑，Worker 計數器（`/_stats`）會依路徑分別計數；`go/yt`、`go/ig`、`go/threads`、`go/fb`。

@@ -45,7 +45,7 @@ def xlsx(D, path):
     for sid, x in D.items():
         for r in x['rows']: w3.append([sid, x['name'], r['ex'], r['pay'], r['cash'], r['announce']])
     w4 = wb.create_sheet('說明與聲明')
-    for t in ['【非投資建議】本表僅整理公開歷史配息資料供個人試算，不構成任何投資建議或邀約，投資請自行評估風險。', '【資料限制】資料可能延遲或有誤，除息日、配息金額以各投信公告與證交所資料為準。', '【0050】依投信公告 0050 於 2025 年進行股票分割，分割前後每單位金額不可直接比較。',
+    for t in ['【非投資建議】本表僅整理公開歷史配息資料供個人試算，不構成任何投資建議或邀約，投資請自行評估風險。', '【資料限制】資料可能延遲或有誤，除息日、配息金額以各投信公告與證交所資料為準。', '【0050】0050 已於 2025 年 6 月 18 日完成 1 拆 4 受益權單位分割（元大投信公告，非除權），分割前後每單位金額不可直接比較。',
               '【歷史不代表未來】配息來自 ETF 收益與費用後的可分配收益，金額每次不同，亦可能含本金；高配息不等於高報酬。', f'【更新】資料日期 {TODAY}；更新與下載：{SITE}/etf-calendar/', '【AI 揭露】本站內容與工具由 AI 輔助製作，資料以程式整理。']: w4.append([t])
     w4.column_dimensions['A'].width = 120; wb.save(path)
 def page(D):
@@ -69,7 +69,7 @@ def page(D):
 <p class="warn"><b>非投資建議。</b>本頁僅整理公開歷史資料供個人試算，不構成任何投資建議；歷史配息不代表未來，金額與日期以投信公告為準。資料日期 {TODAY}。</p>
 <h2>線上試算（近 12 個月已除息配息）</h2><div class="card">{inputs}<p>近 12 個月試算現金配息合計：<b id="tot">0</b> 元（未計稅費）</p><p class="muted">試算＝持有單位數 × 近 12 個月每單位現金配息加總；非預測。</p></div>
 <h2>各檔除息行事曆</h2>{cal}
-<h2>常見問題</h2><p><b>資料哪來？</b>FinMind 彙整公開資料，更新時間見上。<b>0050？</b>依投信公告 0050 於 2025 年有股票分割，分割前後金額不可直接比較。<b>會員／付費？</b>目前免費；之後可能推出進階工具，不影響本表。</p>
+<h2>常見問題</h2><p><b>資料哪來？</b>FinMind 彙整公開資料，更新時間見上。<b>0050？</b>0050 已於 2025 年 6 月 18 日完成 1 拆 4 受益權單位分割（元大投信公告，非除權），分割前的每單位配息金額不可與分割後直接比較。<b>會員／付費？</b>目前免費；之後可能推出進階工具，不影響本表。</p>
 <p class="muted">【AI 揭露】本頁與試算表由 AI 輔助製作，資料以程式整理。來源與方法：<a href="/about">關於本站</a>。</p>
 <script>
 const inputs=[...document.querySelectorAll('input[data-id]')];function calc(){{let t=0;inputs.forEach(i=>t+=(+i.value||0)*(+i.dataset.sum));document.getElementById('tot').textContent=Math.round(t).toLocaleString()}}inputs.forEach(i=>i.addEventListener('input',calc));calc();

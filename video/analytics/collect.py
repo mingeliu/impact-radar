@@ -110,7 +110,7 @@ def clicks():
     """點擊計數 Worker（video/click-counter）：GET /_stats?t=token → 每日×事件×通路×bot；Worker 未上線（404／403）回 {}＝缺口。"""
     try:
         t = open(f'{A}/.click_token').read().strip()
-        r = json.load(urllib.request.urlopen('https://impact-radar.mingeliu.workers.dev/_stats?' + urllib.parse.urlencode(dict(t=t)), timeout=30))
+        r = json.load(urllib.request.urlopen(urllib.request.Request('https://impact-radar.mingeliu.workers.dev/_stats?' + urllib.parse.urlencode(dict(t=t)), headers={'User-Agent': 'impact-radar-analytics/1.0'}), timeout=30))
         return r.get('rows', [])
     except Exception as e: print('點擊計數 Worker 未就緒', type(e).__name__); return []
 def experiment(k, v, yt):
@@ -146,6 +146,8 @@ def main():
     except Exception as e: print('yt channel 取不到', type(e).__name__)
     snap['account'] = acc; snap['posts_rows'] = posts_table(K, snap, fbig)
     json.dump(snap, open(f'{D}/{TODAY}.json', 'w'), ensure_ascii=False)
+    if os.path.exists(f'{A}/metrics_long.csv'):   # 同日重跑＝覆寫該日列（2026-12-26 去重）
+        _rows = list(csv.reader(open(f'{A}/metrics_long.csv', encoding='utf-8'))); csv.writer(open(f'{A}/metrics_long.csv', 'w', newline='', encoding='utf-8')).writerows([r for i, r in enumerate(_rows) if i == 0 or r[0] != TODAY])
     new = not os.path.exists(f'{A}/metrics_long.csv')
     with open(f'{A}/metrics_long.csv', 'a', newline='') as f:
         w = csv.writer(f)
