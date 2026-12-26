@@ -178,6 +178,13 @@ def build(params, today=None):
            '每多花一萬元生活費，背後要多準備的本金，比多數人想的大很多。',
            '所以先把每月的固定支出算清楚，比急著挑標的更重要。']
     ch('三種情境試算', '月花多少 要幾張', it)
+    it = [(f'再看 {py} 年的紀錄，同樣是每季一次。', None)]
+    for r in prev:
+        it.append((f'{md(r["ex"])}除息，每單位配 {g(r["cash"])} 元。', (md(r['ex']) + ' 除息', f'{g(r["cash"])} 元')))
+    it += [(f'四次合計是 {g(low)} 元，一張一年只領到 {money(low * 1000)}。', (f'{py} 年合計', f'{g(low)} 元')),
+           f'跟近 12 個月的 {money(per * 1000)}相比，一張一年差了 {money((per - low) * 1000)}。',
+           '所以只看最近一次或最近一年，很容易高估以後能領的錢。']
+    ch(f'{py} 年配多少', f'{py} 年逐季配息', it)
     ch('配息縮水的情境', f'同樣月領 {M(m0)}', [
         ('這一段最重要：配息不是固定薪水。', None),
         (f'{sid} 在 {py} 年四次配息合計，只有 {g(low)} 元。', (f'{py} 年每單位', f'{g(low)} 元')),
@@ -221,6 +228,33 @@ def build(params, today=None):
         it.append((f'如果股價下跌 {p}%，{wan(base["principal"])}元的部位，市值剩大約 {wan(v)}元。', (f'股價 -{p}%', f'約 {wan(v)}')))
     it += ['領配息的同時，本金的市值是會上下波動的。', '短期內要用到的錢，不適合放在這裡。']
     ch('要存多久與下跌風險', '累積時間與市值', it)
+    last = ttm[-1]['cash']; quick = need(m0, last * 4, price); units = math.ceil(m0 * 12 / per - 1e-9)
+    ch('三個常見算錯', '別這樣算', [
+        ('接著講三個很常見的算錯方式。', None),
+        (f'第一個錯，拿最近一次的 {g(last)} 元直接乘以 4。', ('最近一次 ×4', f'{g(last * 4)} 元')),
+        (f'這樣算出來只要 {quick["lots"]} 張，比用近 12 個月算的 {base["lots"]} 張少很多。', ('錯誤算法張數', f'{quick["lots"]} 張')),
+        '一次比較高的配息，不代表每一季都會一樣高。',
+        ('第二個錯，把配息率當成報酬率。', ('配息率 ≠ 報酬率', f'{y:.1f}%')),
+        '除息的時候股價會先扣掉配息，之後有沒有漲回來並不保證。',
+        '所以看一檔 ETF，要把配息加上價格變化一起看。',
+        ('第三個錯，以為一定要整張買。', ('改用零股算', f'{units:,} 股')),
+        f'照同樣的目標，實際需要的是大約 {units:,} 個單位。',
+        '用零股可以分批慢慢買，不用一次湊滿一整張。',
+        '零股的成交價和手續費跟整股可能不同，下單前要看清楚。',
+    ])
+    it = [('那如果現在手上沒有一大筆錢，分批買會怎樣？', None),
+          f'假設股價固定在 {g(price)} 元，配息固定 {g(per)} 元，而且配息不再投入。',
+          '這是為了讓算式簡單，實際上兩個都會變。']
+    plan = []
+    for save in (10000, 20000, 30000):
+        u5 = int(save * 60 / price); u10 = int(save * 120 / price); plan.append(dict(save=save, u5=u5, u10=u10, m5=round(u5 * per / 12), m10=round(u10 * per / 12)))
+    for q in plan:
+        it += [(f'每月投入 {M(q["save"])}，五年大約累積 {q["u5"]:,} 個單位。', (f'月投 {M(q["save"])}・5 年', f'月均 {q["m5"]:,}')),
+               f'照這個配息水準，平均每月大約 {money(q["m5"])}。',
+               (f'持續十年大約 {q["u10"]:,} 個單位，平均每月約 {money(q["m10"])}。', (f'月投 {M(q["save"])}・10 年', f'月均 {q["m10"]:,}'))]
+    it += [f'如果配息換成 {py} 年的水準，上面的月均金額大約要打 {low / per * 10:.1f} 折。',
+           '重點是先把投入的節奏固定下來，再看配息怎麼變。']
+    ch('分批存能領多少', '五年與十年', it)
     it = [(f'最後用同一套算法，看其他三檔高股息 ETF 月領 {M(m0)}的結果。', None), '順序依代號排列，不是推薦排名。']
     for c in cmp:
         it += [(f'{c["id"]}，近 12 個月配 {g(c["ttm"])} 元，收盤價 {g(c["price"])} 元。', (f'{c["id"]} 近 12 月', f'{g(c["ttm"])} 元')),
@@ -230,6 +264,18 @@ def build(params, today=None):
            '不要只看本金最低的那一檔，先看清楚它持有什麼。',
            '挑之前，請先讀公開說明書和最近的配息組成。']
     ch('同樣月領比一比', f'月領 {M(m0)} 對照', it)
+    ch('常見問題', '四個常見問題', [
+        ('最後回答四個常見問題。', None),
+        ('第一，什麼時候買才領得到這一次配息？', ('領息資格', '除息日前買進')),
+        '要在除息日的前一個交易日收盤以前持有，除息當天才買就領不到。',
+        ('第二，要不要等配息公告再決定？', ('配息金額', '看公告')),
+        '每一次的金額以投信公告為準，公告之前都只是猜測。',
+        ('第三，季配是不是比月配差？', ('配息頻率', '影響現金流')),
+        '頻率只影響進帳的時間分布，不代表整年領得比較多或比較少。',
+        ('第四，可以全部放在同一檔嗎？', ('集中風險', '要評估')),
+        '放在一檔算起來簡單，但配息政策一改，影響就是全部。',
+        '要不要分散，看你能不能接受收入突然變少。',
+    ])
     ch('自己算一次', '免費試算表', [
         ('想換成自己的數字，說明欄有免費的除息行事曆和試算表。', ('下載', '說明欄連結')),
         ('打開試算表，填入你持有或打算持有的單位數。', ('① 填單位數', '黃色欄位')),
@@ -246,10 +292,10 @@ def build(params, today=None):
         '過去配息不代表未來，投資有風險，請自行評估。',
         '旁白為 AI 合成語音，畫面與文稿由程式自動產生。',
     ])
-    title = f'月領 {M(m0).replace(" ", "")}要存幾張 {sid}？配息縮水本金要多近一倍' if 1.7 <= lo['principal'] / base['principal'] <= 2.1 else f'月領 {M(m0).replace(" ", "")}要存幾張 {sid}？配息縮水本金要多存多少'
+    title = f'月領 {M(m0)}要存幾張 {sid}？配息縮水本金要多近一倍' if 1.7 <= lo['principal'] / base['principal'] <= 2.1 else f'月領 {M(m0)}要存幾張 {sid}？配息縮水本金要多存多少'
     calc = dict(asof_dividend=str(asof), price=price, price_day=str(pday), price_source='TWSE STOCK_DAY', dividend_source='etf-calendar/data.json（=xlsx=csv）＋TWSE TWT49U 逐筆核對',
                 ttm_rows=ttm, ttm=per, prev_year=py, prev_rows=prev, prev_total=low, mean=mid, scenarios=sc, low=lo, mid=md_, keep_monthly=keep, payments=pays, nhi=nhi, nhi_source=NHI_SRC,
-                save_years=saves, drops=drops, compare=cmp, formula='lots=ceil(monthly*12/per_unit/1000); principal=lots*1000*price')
+                save_years=saves, quick_x4=quick, odd_lot_units=units, accumulate=plan, drops=drops, compare=cmp, formula='lots=ceil(monthly*12/per_unit/1000); principal=lots*1000*price')
     return dict(title=title, chapters=chapters, lines=lines, speech=[speak(l) for l in lines], calc=calc,
                 thumb=[f'月領{M(m0).replace(" ", "")}', f'要存幾張 {sid}？', f'{base["lots"]} 張 vs {lo["lots"]} 張'],
                 tags=['台股', 'ETF', '高股息', sid, name, '存股', '月配息試算', '退休規劃', '全球衝擊雷達'],

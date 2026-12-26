@@ -9,5 +9,6 @@
 | YouTube 頻道簡介連結 | 不可（Data API 無頻道連結寫入） | YouTube Studio → 自訂 → 基本資料 → 連結 → 加入 `https://impact-radar.mingeliu.workers.dev/etf-calendar/go/yt/` |
 | YouTube Analytics API | 不可（專案層級；`serviceusage` 對目前 token 回 403） | Google Cloud Console → 專案 123343303290 → API 與服務 → 啟用「YouTube Analytics API」；再執行 `yt_auth_url.py --manage --analytics` 取得授權網址並完成同意（授權碼不要貼進檔案或 log） |
 | 自訂縮圖（長片） | **不可**：thumbnails.set 回 403「沒有上傳自訂縮圖權限」＝頻道尚未做電話驗證 | 先在 YouTube Studio 完成頻道電話驗證（studio.youtube.com → 設定 → 頻道 → 功能資格 → 中級功能），之後我會用 API 自動補；縮圖已備好：`docs/longform-thumb-20261226.png`（1280×720） |
+| 每週長片縮圖 | 同上（403） | 電話驗證後由 runner 上傳時自動設定；既有的檔案在 `~/work/impact-radar-video/out/long-weekly-<日期>/thumb.png` |
 
 連結都是各通路專屬路徑，Worker 計數器（`/_stats`）會依路徑分別計數；`go/yt`、`go/ig`、`go/threads`、`go/fb`。

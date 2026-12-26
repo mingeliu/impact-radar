@@ -446,3 +446,10 @@
 - **長片 v2 API 回讀（Pjjc5xWVjG4）**：privacy=public、processingStatus=succeeded、PT3M16S、zh-TW、標題正確、說明含【AI 揭露】／不構成投資建議／ETF 導流連結／報告連結（UTM）／章節時間碼；縮圖為自動幀（maxres 142KB）；oEmbed 200。v1（qwJPQqYu404）仍為 private，API 回讀說明相同、觀看 1（變私人前）。
 - **Workers Build 大 PNG 失敗（低成本重現）**：不可見建置日誌（`gh api` check-run 無輸出、CF 儀表板無權限），故**根因未確認**。二分結果：同一 commit 新增 ≥1.02MB 圖檔（1.02／1.19／1.20／1.55MB 四種組合）一律在 ~21 秒失敗；≤0.91MB（含 0.48MB JPG）成功。推測是單次部署的新增資產大小／上傳逾時門檻（Cloudflare 文件的單檔 25MiB、2 萬檔上限遠未到），**僅為推測**。對策：每個 commit 新增二進位資產 <0.9MB，分批推；推完查 check-runs。
 - **其他完成**：選題階段丟棄亂碼事件、Threads 佇列 Telegram 通知、YT Analytics 可得性盤點、email 收集規格（均見 `docs/DAILY-OPTIMIZE.md` 與各 docs）。
+
+## 每週長片（outlier 選題庫接進產線，2026-12-27）
+- **定案**（使用者 2026-12-26）：把選題庫接進產線，每週一支長片，週日 19:00 公開。流程／防重複／告警見 `ARCHITECTURE.md` §3.9；佇列 `docs/longform_queue.json`。
+- **第一支**：https://youtu.be/rb15c6Fbh_U 《月領 4 萬要存幾張 00878？配息縮水本金要多近一倍》。API 回讀：585 秒、private、`publishAt` 2026-12-27T11:00Z（台北 19:00）、processing succeeded、說明含 AI 揭露／章節／ETF 連結／免責；上傳時帶 `containsSyntheticMedia=true`，但 API 回讀不回傳此欄。**公開與否待 19:20 verify timer 確認**。
+- **排程**：`impact-radar-weekly-longform.timer`（週六 17:00，下次 2027-01-02）、`…-verify.timer`（週日 10:00／19:20）。演練 `tests/test_longform.py` 通過。
+- **未完成**：①可自動產製的題目只剩 3 支（#18、#22、#28，撐到 2027-01-17）：#1／#6／#26 解碼型缺已查證事實 `facts`，其餘長片題缺模板（告警已發 Telegram）；②解碼型 LLM 路徑與長片的 BlueMagpie 退路未實跑；③自訂縮圖 403（待頻道電話驗證；`~/work/impact-radar-video/out/long-weekly-2026-12-27/thumb.png`）。
+- **下一步**：2026-12-27 19:20 後確認佇列 #2 轉 done；2027-01-17 前補 `facts` 或新模板。
