@@ -15,13 +15,19 @@
 - ✅ 2026-12-26 長片處理完成驗證：processingStatus=succeeded、PT3M16S、公開頁渲染（標題／頻道／說明／AI 標籤正常；播放器受資料中心 IP 的「確認不是機器人」牆擋，同環境對既有 Short 亦同）；自訂縮圖 API 403（頻道未電話驗證）→ 手動項，縮圖已備。
 - ✅ 2026-12-27 手機可讀性：量測＋放大字級（詳見 `docs/PHONE-READABILITY-20261227.md`）；長片改版 v2 重新上傳（https://youtu.be/Pjjc5xWVjG4），v1（qwJPQqYu404）設為私人；ETF 頁手機版修正。
 
+- ✅ 2026-12-27 新趨勢專用版式 RT（手機 390px 量測、實渲染、config 開關＋退路）：見 `docs/PHONE-READABILITY-20261227.md`「新趨勢」；趨勢鉤子 22→28 字放寬。
+- ✅ 2026-12-27 選題階段丟棄亂碼事件：`narration.events()` 加 `garbled_event()`（標題或 FB 鉤子含亂碼代碼即剔除；全被剔除時退回原清單不擋產線）；對 29 筆歷史事件回測僅命中 12-26 那則「6 與 d3」（3 份副本），無誤殺。
+- ✅ 2026-12-27 Threads 回覆佇列外部通知：`daily` 有新待審留言時經 hermes 既有 Telegram 通道（同 cred_watch）通知擁有者，只擬稿絕不送出；以合成資料驗證通知內容與 `notified` 旗標，通道可呼叫性已確認（未真送測試訊息）。
+- ✅ 2026-12-27 YT Analytics 可得性盤點：`docs/YT-ANALYTICS-INVENTORY.md`（滑走率與 CTR API 都沒有）。
+- ✅ 2026-12-27 email 收集規格：`docs/EMAIL-CAPTURE-SPEC.md`（只備規格，需使用者決策）。
+
 ## 待辦（依優先序）
-1. 新趨勢（14:00）專用版式（旁白為四維度結構，`redesign.py` 不適用；建議 A 大字卡＋C 吉祥物）。
-2. 選題階段過濾上游亂碼事件：標題與旁白已清碼，但事件本身若整篇都是亂碼（`code_noise_kept`）仍會產出，需在選題階段直接丟棄。
+1. 新趨勢 RT 版式明日 14:00 首次真實上線，需驗：alerts.log 有無「風格 RT 失敗」、成品 -16 LUFS、FB／IG／YT 發布；鉤子句偏長時再縮。
+2. 亂碼事件過濾目前只看標題／鉤子；若亂碼出現在內文且標題乾淨仍會產出（已有整句剔除）。
 3. 晨報事件選題是否注入熱門／重大題材（如央行 AI 鬧錢荒）：需決策，未改 O1 prompt。
 4. 改版後成效追蹤：A 版 vs 舊風格的 avg view %／views_7d（需 YT Analytics API；先用 Data API 觀看數）。
-5. Threads 回覆草稿佇列：接外部通知（目前僅 PENDING.txt）；對照 wiki 的人工核准規格。
-6. ETF 頁：email 名單收集（需選服務；Worker＋DO 可自建，要先定隱私政策）。
+5. Threads 回覆草稿佇列：對照 wiki 的人工核准規格（我讀不到）；首次有真實留言時驗證通知。
+6. ETF 頁 email 名單收集：待使用者依 `docs/EMAIL-CAPTURE-SPEC.md` 決策。
 7. 長片：第 2 支起的腳本自動化（由 deep 報告生成）、縮圖、週更節奏；觀察首支數據再決定。
 8. 新趨勢輪替的 30 款風格僅抽驗 6 款、無手機實機驗證。
 9. YT viewed-vs-swiped（需 Analytics API）。

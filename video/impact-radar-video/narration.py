@@ -74,7 +74,14 @@ def events(text):
         g = grams(e)
         if g and any(grams(k) and len(g & grams(k)) / max(1, len(g | grams(k))) > 0.15 for k in out): continue
         out.append(e)
-    return out
+    clean = [e for e in out if not garbled_event(e)]   # 2026-12-27 選題階段丟棄整篇亂碼事件（標題或鉤子含上游亂碼代碼）；全被丟光時退回原清單不擋產線
+    if len(clean) < len(out): print(f'[narration] 丟棄亂碼事件 {len(out) - len(clean)} 則', file=sys.stderr)
+    return clean or out
+
+def garbled_event(ev):
+    head = ev.splitlines()[0] if ev.strip() else ''
+    hk = re.search(r'FB鉤子：(.+)', ev)
+    return has_code_noise(head) or has_code_noise(hk.group(1) if hk else '')
 
 def relabel_single(block):
     """把第 n 則事件改標成 I.，讓既有 parse/opusvideo/hfvideo（只讀 I. 區塊）不用改。"""

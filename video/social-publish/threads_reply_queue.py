@@ -40,6 +40,14 @@ def draft():
         if r['status'] == 'pending' and not r['draft'] and not r['note']:
             r['draft'], r['note'] = make_draft(r['text']); n += 1
     save(rows); print(f'已處理 {n} 則（有草稿才可 approve；needs_human 請用 edit 自寫）')
+def notify(msg):
+    """經 hermes 既有 Telegram 通道（同 cred_watch；只通知擁有者，不對外互動）。失敗只印不擋。"""
+    import re, subprocess
+    try:
+        host = re.search(r"host='([^']+)'", open(os.path.expanduser('~/work/impact-radar-video/pipeline.py'), encoding='utf-8').read()).group(1)
+        code = "import sys,os;sys.path.insert(0,os.path.expanduser('~/.hermes/scripts'));import fb_token_tool as t;t.tg(t.load_env(),sys.stdin.read())"
+        subprocess.run(['ssh', '-o', 'BatchMode=yes', host, 'python3', '-c', '"' + code + '"'], input=msg, text=True, timeout=60, check=True); return True
+    except Exception as e: print('通知失敗（不影響佇列）:', type(e).__name__); return False
 def find(rows, i):
     m = [r for r in rows if r['reply_id'].endswith(i)]
     if len(m) != 1: raise SystemExit(f'找不到或不唯一: {i}')
@@ -76,6 +84,12 @@ def main():
         save(rows); print('ok', r['status'])
     elif c == 'daily':   # timer 用：抓留言＋擬稿（絕不送出），並把待人工處理數寫到 reply_queue/PENDING.txt
         fetch(7); draft(); rows = load(); n = sum(1 for r in rows if r['status'] == 'pending'); ok = sum(1 for r in rows if r['status'] == 'pending' and r['draft'])
+        new = [r for r in rows if r['status'] == 'pending' and not r.get('notified')]
+        if new and os.environ.get('THREADS_QUEUE_NOTIFY', '1') == '1':
+            lines = [f"• @{r['user']}：{r['text'][:30].replace(chr(10), ' ')}（{'已擬稿' if r['draft'] else '需人工回覆'}）" for r in new[:5]]
+            if notify(f"💬 Threads 有 {len(new)} 則新留言待你審核（只擬稿，不會自動送出）：\n" + '\n'.join(lines) + "\n審核：threads_reply_queue.py list pending → approve ID → send"):
+                for r in new: r['notified'] = True
+                save(rows)
         open(f'{Q}/PENDING.txt', 'w').write(f"{time.strftime('%F %T')} 待處理 {n} 則（已有草稿 {ok}）；人工審核：threads_reply_queue.py list pending / approve ID / send\n"); print(open(f'{Q}/PENDING.txt').read().strip())
     elif c == 'send': send('--dry' in a)
     else: print(__doc__)

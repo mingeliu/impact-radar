@@ -5,5 +5,6 @@
  "social_mode": "publish",
  "style_rotation": true,
  "layout_mode": "redesign",
- "layout_morning": "RA"
+ "layout_morning": "RA",
+ "layout_trend": "RT"
 }

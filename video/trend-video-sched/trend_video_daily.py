@@ -76,11 +76,16 @@ def pick_style():
     """與晨報同一份 config.json／同日同風格；任何問題回 01。"""
     try:
         sys.path.insert(0, PROD); import style_registry
-        return style_registry.pick(DATE, json.load(open(f'{PROD}/config.json')))
+        _cfg = json.load(open(f'{PROD}/config.json'))
+        if _cfg.get('layout_trend') == 'RT': return 'RT'   # 2026-12-27：移除 layout_trend 即回到風格輪替
+        return style_registry.pick(DATE, _cfg)
     except Exception as e: alert(f'風格挑選失敗，用 01: {type(e).__name__}: {e}'); return '01'
 
 def render(L, R, meta, wavd, tmp, style):
     """composition → HyperFrames 渲染 → 驗證，成功回傳旁白總秒數。"""
+    if style == 'RT':   # 2026-12-27 新趨勢專用版式（手機可讀）；config.json 的 layout_trend 開關，失敗由 main 退回 01
+        sys.path.insert(0, HERE); sys.path.insert(0, PROD); import redesign_trend
+        return redesign_trend.make(L, R, meta, wavd, tmp, WD, DATE)
     import trendvideo
     shutil.rmtree(f'{WD}/hf', ignore_errors=True); total = trendvideo.build(L, R, meta, wavd, f'{WD}/hf', f'{HF}/assets', style)
     if os.path.exists(tmp): os.remove(tmp)
@@ -180,10 +185,10 @@ def main():
         if picked == '01': raise
         alert(f'風格 {picked} 失敗，退回 01: {type(e).__name__}: {str(e)[:300]}'); used = '01'; total = render(L, R, meta, wavd, tmp, used)
     try:  # 響度統一 -24 LUFS（2026-12-21）；失敗只記錄、保留原檔
-        import loudness; b4, af = loudness.normalize(tmp); log(f'響度 {b4:.1f} → {af:.1f} LUFS')
+        import loudness; b4, af = loudness.normalize(tmp, -16.0 if used == 'RT' else loudness.TARGET); log(f'響度 {b4:.1f} → {af:.1f} LUFS')
     except Exception as e: log(f'[WARN] 響度統一失敗，保留原檔: {e}')
     os.replace(tmp, out)
-    json.dump(dict(date=KEY, video=out, bytes=os.path.getsize(out), seconds=round(total, 1), topic=t['topic'], renderer='opuscar' if used == '01' else 'theme', style=used, style_selected=picked, made_at=time.strftime('%F %T')), open(f'{HERE}/state/{KEY}.video.json', 'w'), ensure_ascii=False, indent=1)
+    json.dump(dict(date=KEY, video=out, bytes=os.path.getsize(out), seconds=round(total, 1), topic=t['topic'], renderer='opuscar' if used == '01' else ('redesign' if used == 'RT' else 'theme'), style=used, style_selected=picked, made_at=time.strftime('%F %T')), open(f'{HERE}/state/{KEY}.video.json', 'w'), ensure_ascii=False, indent=1)
     json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     st(stage='done', video=out, seconds=round(total, 1)); log(f'影片完成: {out} {total:.1f}s')
     return 0 if NOPUB else publish()

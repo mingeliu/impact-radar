@@ -414,3 +414,10 @@
 - **ETF 落地頁**：手機版修正日期折行、輸入框 25→46px 高、導覽 24→50px 高、歷史表預設 4 筆其餘收合（頁高 4473→3936px）；無橫向溢出。
 - **未完成**：無實機驗證（只有計算字級＋縮圖目視）；門檻是我自訂；舊 30 風格（新趨勢仍在用）未做手機量測；v2 上傳後的處理完成與公開頁渲染待驗；原長片 v1 的 0 觀看紀錄隨 private 保留。
 - **部署事故（已解）**：本輪推送（`110c61a5`）Cloudflare Workers Build 在 21 秒內失敗（check-run 無日誌；用拋棄式分支二分：同時加入 4 張大 PNG 證據圖（共 1.65MB）才會失敗，任一張或任兩張單獨都成功；原因未確認），線上站台停在上一版約 15 分鐘。改為壓縮成 JPG（共 0.48MB）後 `a48ae9ec` 建置成功並生效。**教訓：往 repo 推圖要小，推完要查 `gh api repos/<repo>/commits/<sha>/check-runs` 的 Workers Builds 結果，不能只看 push 成功。** 拋棄式分支 bisect-a…f 已刪除。
+
+## 後續施工（2026-12-27，task_024cd48a6c2e）
+- **新趨勢 RT 版式上線（config `layout_trend: "RT"`）**：詳見 `docs/PHONE-READABILITY-20261227.md`「新趨勢」。明日 14:00 首次真實上線；退路＝刪 `layout_trend`（回輪替）或 RT 失敗自動退 01。實渲染 12-26 資料：52.5s、-16.0 LUFS、安全區外 0。**事故**：驗證 import 時誤執行 `trend_video_daily.py --help`＝實際跑了 12-26 的發布步驟，所幸 YT／FB 全部命中 marker 全數跳過、未重複發布（log 可證）；已記為教訓：不要對產線腳本用 `--help` 試探。
+- **12-26 14:00 趨勢批 P0 流程實證**：FB Reel 與動態貼文首則留言皆已發出（pipeline.log）；但該批鉤子是舊式「今日新趨勢：…」（`trend_title` 22 字上限抽不到），已放寬到 28 字。
+- **長片 v2 API 回讀（Pjjc5xWVjG4）**：privacy=public、processingStatus=succeeded、PT3M16S、zh-TW、標題正確、說明含【AI 揭露】／不構成投資建議／ETF 導流連結／報告連結（UTM）／章節時間碼；縮圖為自動幀（maxres 142KB）；oEmbed 200。v1（qwJPQqYu404）仍為 private，API 回讀說明相同、觀看 1（變私人前）。
+- **Workers Build 大 PNG 失敗（低成本重現）**：不可見建置日誌（`gh api` check-run 無輸出、CF 儀表板無權限），故**根因未確認**。二分結果：同一 commit 新增 ≥1.02MB 圖檔（1.02／1.19／1.20／1.55MB 四種組合）一律在 ~21 秒失敗；≤0.91MB（含 0.48MB JPG）成功。推測是單次部署的新增資產大小／上傳逾時門檻（Cloudflare 文件的單檔 25MiB、2 萬檔上限遠未到），**僅為推測**。對策：每個 commit 新增二進位資產 <0.9MB，分批推；推完查 check-runs。
+- **其他完成**：選題階段丟棄亂碼事件、Threads 佇列 Telegram 通知、YT Analytics 可得性盤點、email 收集規格（均見 `docs/DAILY-OPTIMIZE.md` 與各 docs）。
