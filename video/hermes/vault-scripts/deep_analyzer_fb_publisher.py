@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""
+全球衝擊雷達深度版 Facebook 發文 Script
+由 cron job 03:45 觸發，發佈主文 + 首則留言含深度版連結（不上傳完整內容）
+"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location("cli_guard", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "cli_guard.py")); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == "__main__": _g.guard(__doc__, pos=(0, 1))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
+import os, sys, json, re, urllib.request, urllib.error, ssl
+from datetime import datetime
+
+# 手動觸發標記
+MANUAL_RUN = os.environ.get("MANUAL_RUN", "") == "1"
+RUN_TAG = "[手動觸發] " if MANUAL_RUN else ""
+
+CTX = ssl.create_default_context()
+CTX.check_hostname = False
+CTX.verify_mode = ssl.CERT_NONE  # 允許內網 Tailscale IP
+CTX.load_default_certs()
+
+# 讀取 .env
+ENV = {}
+try:
+    with open(os.path.expanduser("~/.env")) as f:
+        for line in f:
+            line = line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                ENV[k] = v.strip()
+except OSError as e:
+    print(f"{RUN_TAG}  [WARN] 無法讀取 ~/.env（{e}），將使用空值")
+
+PAGE_ID = ENV.get("FB_PAGE_ID")
+TOKEN   = ENV.get("FB_ACCESS_TOKEN") or ENV.get("FB_PAGE_ACCESS_TOKEN")
+TODAY   = sys.argv[1] if len(sys.argv) > 1 else datetime.now().strftime("%Y-%m-%d")
+ARCHIVE = f"/home/HERMES_USER/my_knowledge_vault/global_impact_radar/{TODAY}"
+DEEP_HTML = f"{ARCHIVE}/{TODAY}-deep.html"
+DEEP_TXT  = f"{ARCHIVE}/{TODAY}-deep.txt"
+MAIN_POST = f"{ARCHIVE}/deep_main_post_id.txt"
+DEEP_URL = f"https://impact-radar.mingeliu.workers.dev/deep/{TODAY}.html"
+
+def api_post(endpoint, payload, token):
+    url = f"https://graph.facebook.com/v20.0/{endpoint}"
+    payload["access_token"] = token
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(url, data=data,
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30, context=CTX) as r:
+            return json.loads(r.read().decode())
+    except json.JSONDecodeError as e:
+        print(f"{RUN_TAG}  [WARN] FB API 回應並非 JSON（{e}）")
+        return {}
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")
+        print(f"{RUN_TAG}   [WARN] FB HTTP {e.code}：{body[:200]}")
+        return {}
+    except Exception as e:
+        print(f"{RUN_TAG}   [WARN] FB API 未知錯誤（{e}）")
+        return {}
+
+print(f"{RUN_TAG}[{datetime.now().strftime('%H:%M:%S')}] 全球衝擊雷達深度版 FB 發文啟動")
+print(f"{RUN_TAG}  日期：{TODAY}")
+
+# 檢查深度版報告是否存在
+has_deep = os.path.exists(DEEP_HTML) or os.path.exists(DEEP_TXT)
+if not has_deep:
+    print(f"{RUN_TAG}  [SKIP] 深度版報告不存在：{DEEP_HTML} / {DEEP_TXT}")
+    sys.exit(0)
+
+# 檢查今日是否已發過（marker 存在即跳過，防重複）
+if os.path.exists(MAIN_POST):
+    with open(MAIN_POST) as f:
+        stored = f.read().strip()
+    if stored:
+        parts = stored.rsplit("|", 1)
+        existing_id = parts[0]
+        post_date = parts[1] if len(parts) > 1 else ""
+        if post_date == TODAY and os.environ.get("FORCE_REPOST", "") != "1":
+            print(f"{RUN_TAG}  [SKIP-MARKER] 今日已發過深度版 FB（{post_date}）：{existing_id}，跳過（FORCE_REPOST=1 可強制）")
+            sys.exit(0)
+        elif post_date == TODAY:
+            print(f"{RUN_TAG}  [INFO] 今日已發過深度版 FB（{post_date}）：{existing_id}，FORCE_REPOST=1 重新發文")
+        else:
+            print(f"{RUN_TAG}  [INFO] 昨日 post（{post_date}）已過期，將重新發文")
+
+# === Step 1: 主文（Aa 紫色漸層） ===
+date_str = datetime.now().strftime("%Y年%m月%d日")
+main_text = f"""{date_str}
+【全球衝擊雷達 深度版】
+👇 詳細完整內容請看首則留言"""
+
+print(f"{RUN_TAG}  主文：{len(main_text)} 字")
+
+try:
+    resp = api_post(f"{PAGE_ID}/feed", {
+        "message": main_text,
+        "published": "true",
+        "text_format_preset_id": "1777259169190672",  # Aa 紫色漸層背景
+    }, TOKEN)
+    post_id = resp.get("id", "")
+    if not post_id:
+        print(f"{RUN_TAG}   [FAIL] 主文發佈失敗（FB 回應無 ID）：{resp}")
+        sys.exit(1)
+    print(f"{RUN_TAG}   [OK] 主文發佈：{post_id}")
+    with open(MAIN_POST, "w") as f:
+        f.write(f"{post_id}|{TODAY}")
+except Exception as e:
+    print(f"{RUN_TAG}   [FAIL] 主文發佈：{e}")
+    sys.exit(1)
+
+# === Step 2: 首則留言 - 只放深度版連結 ===
+comment_text = f"📖 深度版完整報告：\n{DEEP_URL}"
+print(f"{RUN_TAG}  首則留言：{len(comment_text)} 字")
+
+try:
+    resp2 = api_post(f"{post_id}/comments", {
+        "message": comment_text,
+    }, TOKEN)
+    comment_id = resp2.get("id", "")
+    if not comment_id:
+        print(f"{RUN_TAG}     [FAIL] 首則留言發佈失敗（無 ID）：{resp2}")
+        sys.exit(1)
+    print(f"{RUN_TAG}     [OK] 首則留言：{comment_id}")
+except Exception as e:
+    print(f"{RUN_TAG}     [FAIL] 首則留言：{e}")
+    sys.exit(1)
+
+print(f"{RUN_TAG}[{datetime.now().strftime('%H:%M:%S')}] 完成！")
+print(f"{RUN_TAG}  Post ID: {post_id}")
+print(f"{RUN_TAG}  深度版連結：{DEEP_URL}")

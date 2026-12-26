@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cloudflare Workers Build 單次部署新增資產守門（2026-12-27）。
 背景：本站由 Workers Builds 從 GitHub 整個 repo 部署成靜態資產；2026-12-26 單一 commit 新增 ≥1.02MB 圖檔（1.02／1.19／1.20／1.55MB 四種組合）時建置約 21 秒內一律失敗（≤0.91MB 皆成功），
-失敗期間線上停在舊版，且下一次部署的差異只會更大（根因未確認，見 docs/STATUS.md）。本工具在推送前計算「base..head 新增＋修改檔案」的新版大小總和，超過預算就報錯。
+失敗期間線上停在舊版，且下一次部署的差異只會更大（根因未確認；2026-12-27 查證顯示單次新增量並非失敗條件，本上限僅為保守經驗值，見 docs/CLI-GUARD-AND-VERIFY.md §4）。本工具在推送前計算「base..head 新增＋修改檔案」的新版大小總和，超過預算就報錯。
 用法: check_asset_budget.py [--repo DIR] [--base REF=origin/main] [--head REF=HEAD] [--limit BYTES=900000] [--warn-only]
 輸出: 'OK …' 或 'OVER …'（含前 5 大貢獻檔）；超限 exit 1（--warn-only 恆 exit 0，供 hermes 每日建站推送只告警不擋）。環境變數 ALLOW_BIG_ASSETS=1 可明確放行（會印出警語）。
 只讀（git diff／cat-file），零副作用。"""

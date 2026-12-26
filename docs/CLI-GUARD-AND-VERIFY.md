@@ -21,7 +21,12 @@
 - 執行：`python3 -I ~/work/impact-radar-video/tests_cli_guard.py`（零副作用，可隨時跑）。
 
 ## 4. Cloudflare Workers Build 資產上限
-- 事實（2026-12-26 觀察）：單次部署新增資產 ≥ 約 1.02MB 會在約 21 秒失敗，線上維持舊版；≤ 0.91MB 成功。根因未確認。
+- **2026-12-27 重新查證（推翻先前「新增 ≥1.02MB 就失敗」的說法）**：用 GitHub check-runs 對 origin/main 近 45 個 commit 逐一比對（blob hash 對上一次成功部署的新增量）：
+  - 45 次中只有 2 次失敗：`110c61a5` 與其空 commit 重試 `d64221c8`（兩者 tree 完全相同，重試也失敗 → 與增量無關、由 tree 內容決定；另一方面也排除偶發）。
+  - 多次成功的部署新增量遠超 1MB（如 `c27ecee1` 約 5.9MB、`a0b57a2a` 約 2.6MB、多筆約 2MB），所以「單次新增 ≥1.02MB 必失敗」不成立。
+  - 失敗 tree：1028 檔、總計 32.39MB；成功 tree 最大 31.73MB（`e1fc4334`）。`a48ae9ec` 把 4 張 PNG（共約 1.65MB）改 JPG 後成功。可能性（未驗證）：整體 tree 總量門檻（介於 31.73–32.39MB）、或那 4 張 PNG 個別觸發。check-run 輸出沒有 build log，無法區分。
+  - 結論：根因**仍未確認**；0.9MB 增量上限只是保守的經驗值，不是已證實的平台限制。
+- 低成本續查方式：下次再失敗時，從 check-run 的 Build ID 連結（Cloudflare dashboard → Workers → impact-radar → Builds）讀 build log（需使用者登入，我方未碰憑證）。在那之前不刻意製造失敗。可選驗證：把總量逼近 32MB 前先刪舊 evidence 圖。
 - 守門：`video/tools/check_asset_budget.py`（唯讀）計算 `base..head` 新增/修改檔案的新版大小總和（略過 `.assetsignore`），上限 900000 bytes。超限印 `OVER …`＋前 5 大檔、exit 1；`--warn-only` 恆 exit 0；`ALLOW_BIG_ASSETS=1` 明確放行。
 - 本機 pre-push hook：`video/tools/install_hooks.sh` 安裝（`.git/hooks` 不入版控，新 clone 需重裝）。逐 ref 檢查，超限擋下 push。
 - hermes 的 `site_push.py` 於 `git push` 前只做 warn-only（經 Telegram 告警），不擋，避免站台更新停擺。
@@ -34,3 +39,10 @@
 - 檢查：新版式是否生效（renderer=redesign、style RA/RT，否則 FAIL「退回舊版式」）、1080x1920、時長 ≤89.9s、LUFS（新版式 -16±0.6、TP≤-1；舊 -24）、標題/台詞有無程式碼雜訊、趨勢 hook 以「新趨勢：」開頭、`phone_scan` 手機字級（副標≥22、標題≥30、數字≥48、次要≥16、頁尾≥13，以 390/畫布寬換算）、alerts.log 是否有版式退回紀錄、YT（marker→videos.list、公開、AI 揭露、Shorts 同標題重複）、FB/IG（四平台各 1 支、marker=1、首則留言存在，經 hermes `verify_fb_ig.py` 唯讀 Graph GET）、Threads 當日 VIDEO 數。
 - 對 2026-12-26 試跑：新版式相關 FAIL 屬預期（當天仍是舊版式）；12-26-e2 標題含亂碼為已發布舊影片。
 - 2026-12-27 預期：05:30 晨報 style=RA、14:00 趨勢 style=RT；查核報告 08:10／15:05 產出。真跑前尚未驗證新版式在排程環境的實際表現，以該報告為準。
+
+## 6. hermes 守門檔版控／同步（2026-12-27）
+- hermes 上已加守門的腳本鏡像到 `video/hermes/{vault-scripts,video_publish,hermes-scripts,fb-publishing}/`（共 17 支，約 400KB），去識別化規則同其他 `video/`（`minge_hermes` / 主機位址換成佔位符）。
+- 同步腳本 `video/tools/hermes_sync.sh`：`check` 唯讀比對（有差異 exit 1）；`pull` hermes→repo 單向覆寫；`--help` 零副作用、未知參數 exit 2。主機從本機 `pipeline.py` 取得，不寫入 repo。
+- 只收含 `cli_guard` 的 `.py`；排除 token／secret／.env／.bak／.json／.log／.db；去識別化後仍含 `ghp_/AIza/gho_/EAA…`、主機名樣式則拒收。
+- 方向：hermes 為執行端（真正生效的檔案），repo 是備份鏡像；改 hermes 檔後執行 `hermes_sync.sh pull` 再 commit。目前不做 repo→hermes 自動部署（避免誤覆蓋正式環境）。
+- `cli_guard.py` 本體在 `video/impact-radar-video/`，hermes 每個目錄各放一份相同拷貝（未納入鏡像比對）。
