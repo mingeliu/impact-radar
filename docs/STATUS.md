@@ -39,6 +39,10 @@
 - 結果：產線入口全數加 `cli_guard`（`--help`/未知參數零副作用）；Build 資產上限檢查＋pre-push hook；唯讀查核 `verify_run.py` 與兩個 timer（08:10／15:05）。細節與證據見 `docs/CLI-GUARD-AND-VERIFY.md`。
 - 未完成／待觀察：12-27 05:30（RA）與 14:00（RT）首次真跑，結果待 08:10／15:05 查核報告；Build 失敗根因仍未確認（見下節，增量上限說法已推翻）；email 收集與 YT Analytics 等使用者決策，未啟用。
 
+## 2026-12-27 repo→hermes 部署機制（task_52821f820868）
+- `video/tools/hermes_deploy.py`（check／apply／init／rollback）：備份、漂移不覆寫、先 check 後套用、驗證失敗還原；沙盒實測 T1–T4 通過並修了 2 個 bug；正式環境僅 check／init（17 SYNC），未部署任何檔案。
+- 自動化：只啟用每日 09:20 `check --notify` timer（`impact-radar-hermes-sync.timer`）；`apply` 刻意人工。細節見 `docs/CLI-GUARD-AND-VERIFY.md` §7。
+
 ## 2026-12-27 後續：hermes 守門檔版控、Build 根因續查（task_42bc3c60c365）
 - hermes 守門檔 17 支已鏡像進 `video/hermes/`，同步腳本 `video/tools/hermes_sync.sh`（check/pull），見 `docs/CLI-GUARD-AND-VERIFY.md` §6。
 - Build 失敗：**推翻「新增 ≥1.02MB 即失敗」**（45 個 commit 比對，多次成功部署新增 2–5.9MB；唯二失敗為同 tree 的 `110c61a5` 與空 commit 重試 `d64221c8`）。仍未確認根因，候選為 tree 總量（失敗 32.39MB／成功最大 31.73MB）或 4 張 PNG；需 Cloudflare build log（使用者登入）才能定論。0.9MB 增量上限僅保守措施。

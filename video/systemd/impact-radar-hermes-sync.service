@@ -1,0 +1,7 @@
+[Unit]
+Description=repo 鏡像與 hermes 實機漂移檢查（唯讀；有差異才 Telegram）。部署需人工 hermes_deploy.py apply
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/repos/impact-radar/video/tools/hermes_deploy.py check --notify
+SuccessExitStatus=0 1
+TimeoutStartSec=5min

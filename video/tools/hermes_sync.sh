@@ -24,5 +24,6 @@ for m in $MAP; do sub=${m%%:*}; rp=${m#*:}
     rm -f "$tmp"
   done
 done
+[ "$1" = pull ] && [ $diffs = 0 ] && python3 -I "$R/video/tools/hermes_deploy.py" init
 [ "$1" = check ] && { [ $diffs = 0 ] && echo "一致" || exit 1; }
 exit $diffs

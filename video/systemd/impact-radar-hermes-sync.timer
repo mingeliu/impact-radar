@@ -1,0 +1,7 @@
+[Unit]
+Description=hermes 鏡像漂移檢查 每日 09:20
+[Timer]
+OnCalendar=*-*-* 09:20:00
+Persistent=false
+[Install]
+WantedBy=timers.target

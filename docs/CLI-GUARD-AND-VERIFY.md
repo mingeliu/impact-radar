@@ -45,5 +45,23 @@
 - hermes 上已加守門的腳本鏡像到 `video/hermes/{vault-scripts,video_publish,hermes-scripts,fb-publishing}/`（共 17 支，約 400KB），去識別化規則同其他 `video/`（`minge_hermes` / 主機位址換成佔位符）。
 - 同步腳本 `video/tools/hermes_sync.sh`：`check` 唯讀比對（有差異 exit 1）；`pull` hermes→repo 單向覆寫；`--help` 零副作用、未知參數 exit 2。主機從本機 `pipeline.py` 取得，不寫入 repo。
 - 只收含 `cli_guard` 的 `.py`；排除 token／secret／.env／.bak／.json／.log／.db；去識別化後仍含 `ghp_/AIza/gho_/EAA…`、主機名樣式則拒收。
-- 方向：hermes 為執行端（真正生效的檔案），repo 是備份鏡像；改 hermes 檔後執行 `hermes_sync.sh pull` 再 commit。目前不做 repo→hermes 自動部署（避免誤覆蓋正式環境）。
+- 方向：hermes→repo 用 `hermes_sync.sh pull`（成功後自動 `hermes_deploy.py init` 寫基準）；repo→hermes 用 §7 的 `hermes_deploy.py`。
 - `cli_guard.py` 本體在 `video/impact-radar-video/`，hermes 每個目錄各放一份相同拷貝（未納入鏡像比對）。
+
+## 7. repo → hermes 部署機制 `video/tools/hermes_deploy.py`（2026-12-27）
+- 子命令：`check [--notify]`（唯讀）、`apply [--only 子目錄/檔名]`、`init`、`rollback [時間戳]`；`--help` 零副作用、未知參數 exit 2。
+- 狀態判定（以 sha256 比對；基準存在 hermes `~/.hermes/deploy_state/<子目錄>__<檔名>.sha`，記「上次同步時 hermes 檔案的 hash」）：
+  - `SYNC` 一致；`AHEAD` hermes 未動、repo 領先 → 可部署；`DRIFT` hermes 現況≠基準 → **一律不覆寫**，只報告；`NOBASE` 內容不同且無基準 → 不覆寫；`MISSING` hermes 無此檔 → 不新建。
+- `apply` 流程（逐檔）：先 check → 備份到 `~/.hermes/deploy_backup/<時間戳>/` → 上傳暫存檔 → 在 hermes 驗證暫存檔（`py_compile` 與 `python3 -I … --help` exit 0，靠入口守門）→ chmod 同原檔、mv 換上 → 回讀比對 → 更新基準。任一步失敗：還原備份、刪暫存檔、列出卡在哪步，其餘檔案繼續。
+- 還原：`rollback` 把最近一次（或指定時間戳）備份複製回去並清掉基準（之後需 `init`／`pull` 重建）。
+- repo 鏡像是去識別化版；部署時只還原 `HERMES_USER→帳號`（本鏡像無主機位址佔位符）。
+- 自動化：**只排程 check**（`impact-radar-hermes-sync.timer` 每日 09:20，有 SYNC 以外狀態才經 hermes Telegram 通知；樣板在 `video/systemd/`）。`apply` 刻意不排程——部署正式腳本需人工觸發。注意 check 看的是本機工作樹，工作樹有未 commit 的鏡像修改也會顯示 AHEAD。
+- 沙盒實測（`HSYNC_REMOTE_BASE=~/hsync_sandbox`，hermes 上的副本，結束後已刪；正式檔未動）：
+  - 全新 → 17 SYNC；`init` 寫 17 基準。
+  - T1 repo 加一行 → AHEAD → apply 部署成功、回讀一致、暫存檔無殘留、備份存在。
+  - T2 rollback → 檔案回原樣、基準清除（顯示 NOBASE）。
+  - T3 hermes 本地改一行＋repo 也改 → 判 DRIFT，apply「無可部署項目」，hermes 本地修改保留。
+  - T4 repo 版本含語法錯 → 驗證失敗、還原、hermes 檔案不變。
+  - T0 實測過程抓到並修正兩個 bug：`chmod --reference=~/…` 的 `~` 不展開（改空白分隔）、驗證結果以 exit code 字串判斷不可靠（改明確 VERIFY_OK/FAIL）。
+  - 正式環境：只做 `check`／`init`（寫基準檔到 hermes `~/.hermes/deploy_state/`），17 SYNC；未部署任何檔案。
+- 限制：未實測「`--help` 驗證通過但實際執行壞掉」的情況（驗證只能保證可編譯與守門入口可啟動）；hermes 上 `cli_guard.py` 副本不納入部署。
