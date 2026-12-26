@@ -8,7 +8,9 @@ NUM = re.compile(r'\d+(?:[.,]\d+)*')
 CN_NUM = re.compile(r'[零一二兩三四五六七八九十百千萬億]{2,}|[二兩三四五六七八九十百千萬億](?=[成倍家檔億萬元年月%％])')
 SIMPLIFIED = set('这们为发过应说对时产业链么实现济资电车专东两严举义习书买乱亏云亚亲价众优会传体关养写军农则刚别')
 CN_STYLE = re.compile(r'[〇○]|[零一二三四五六七八九十]點[零一二三四五六七八九]|百分之[零一二三四五六七八九十]')   # 中文寫法的數字會繞過查證比對，一律丟棄
-MAX_CHARS = 3600   # 約 10 分鐘，避免超過 720 秒上限
+MAX_CHARS = 3700   # 約 10.5 分鐘，避免超過 720 秒上限
+GEN_CHARS = 4800   # 產稿多備，供逐句查證刪除
+ABSOLUTE = ['沒有人', '沒有一家', '沒有任何', '沒有公司', '尚無', '無一', '唯一', '第一家', '首家', '最大', '最強', '最早', '最快', '必然', '一定會', '保證', '確定會', '龍頭', '領先']   # 事實清單沒寫就不准講
 MIN_CHARS = 3100   # 約 8.7 分鐘（實測 5.9 字/秒），低於此長片過不了 480 秒
 FOREIGN = ['英特爾', '三星', '輝達', 'AMD', 'AWS', '超微', '蘋果', '博通', '康寧', 'SKC', 'Absolics', 'Ibiden', '揖斐電', 'LPKF', 'SCHOTT', 'DNP', 'TOPPAN', 'JNTC', '京東方', 'Google', '谷歌', '微軟', 'Meta', '亞馬遜', '特斯拉', 'SpaceX', '美光', 'SK海力士', '海力士', '高通', '聯發科', '日月光', '安靠']
 ALWAYS = {'台積電'}   # 事實清單未提及時仍一併擋下，見 names()
@@ -43,7 +45,7 @@ def guard(sentences, facts, companies=()):
     allowed = set(n for f in facts for n in NUM.findall(norm(f['text'])))
     src = ''.join(f['text'] for f in facts)
     banned = [c for c in companies if c not in src]
-    return [s for s in sentences if all(n in allowed for n in NUM.findall(norm(s))) and all(m in src for m in CN_NUM.findall(s)) and not any(c in s for c in banned) and not SIMPLIFIED & set(s) and not CN_STYLE.search(s)]
+    return [s for s in sentences if all(n in allowed for n in NUM.findall(norm(s))) and all(m in src for m in CN_NUM.findall(s)) and not any(c in s for c in banned) and not SIMPLIFIED & set(s) and not CN_STYLE.search(s) and not any(w in s and w not in src for w in ABSOLUTE)]
 
 REMOTE = '''
 import os,sys,json,base64,time,urllib.request,ssl,contextlib
@@ -80,6 +82,19 @@ def llm(system, user):
     if r.returncode or not out: raise RuntimeError('LLM 呼叫失敗 ' + r.stderr[-200:])
     return out
 
+def judge(lines, facts, ask):
+    """第二道查證：另一次 LLM 呼叫逐句比對事實，回傳沒有依據的句子序號集合。呼叫失敗或回覆格式不符就丟例外（不上片）。"""
+    system = ('你是事實查核員。給你「事實」與編號句子。只挑出會讓觀眾得到錯誤事實的句子：'
+              '(1) 陳述了事實清單沒有的具體狀態、事件、比較、時程或排名（例如說某公司已經或尚未做到某件事）；(2) 與事實矛盾；(3) 把「可能、預計、推估」講成確定。'
+              '下列一律通過：忠實改寫或歸納事實、名詞解釋與常識比喻、提問與轉場、查證方法的建議、以「推論」開頭且不與事實矛盾的看法。'
+              '只輸出有問題的句子編號，用半形逗號分隔；沒有就輸出 NONE。不要任何說明。')
+    bad = set(); base = '事實：\n' + '\n'.join('- ' + f['text'] for f in facts) + '\n句子：\n'
+    for a in range(0, len(lines), 40):
+        out = ask(system, base + '\n'.join(f'{a + i + 1}. {x}' for i, x in enumerate(lines[a:a + 40]))).strip()
+        if not re.fullmatch(r'NONE|[\d\s,，、]+', out): raise RuntimeError(f'查核回覆格式不符: {out[:80]}')
+        bad |= {int(n) - 1 for n in re.findall(r'\d+', out)}
+    return bad
+
 SECTIONS = ['先講結論', '這個名詞是什麼', '為什麼現在重要', '供應鏈怎麼走', '已知事實與推論', '風險與反面看法', '後續觀察']
 EXTRA = ['觀眾常見疑問', '白話再整理一次', '怎麼自己查證']   # 字數不足時才追加
 
@@ -91,9 +106,9 @@ def build(item, fetch=fetch_text, ask=llm, companies=None):
               '用白話解釋事實的意思與彼此關係，可以打比方、提出觀眾會問的問題再回答，但不要重複已寫過的句子。'
               '只輸出旁白本文，不要標題、不要編號；每句 20 到 38 字、單獨一行；寫 24 到 30 句。數字一律用阿拉伯數字，照事實原樣寫。')
     base = f'題目：{item["title"]}\n事實：\n' + '\n'.join('- ' + f['text'] for f in facts)
-    parsed = []; kept = []; chars = 0; quota = MAX_CHARS // len(SECTIONS)
+    parsed = []; kept = []; chars = 0; quota = GEN_CHARS // len(SECTIONS)
     for head in SECTIONS + EXTRA:
-        if head in EXTRA and chars >= MIN_CHARS: break
+        if head in EXTRA and chars >= GEN_CHARS: break
         try: out = ask(system, base + f'\n本次只寫影片中「{head}」這一段。\n已寫過的句子（不要重複）：\n' + '\n'.join(x for _, ss in parsed for x in ss[:4]))
         except RuntimeError: continue
         ss = guard([re.sub(r'^[-*•\s]*(?:\d+[.、)]\s*)?', '', l).strip() for l in out.split('\n') if l.strip() and not l.strip().startswith('#')], facts, companies)
@@ -104,6 +119,15 @@ def build(item, fetch=fetch_text, ask=llm, companies=None):
         ss = sec
         print(f'段落 {head}: 保留 {len(ss)} 句', flush=True)
         if ss: parsed.append((head[:10], ss)); chars += sum(map(len, ss))
+    flat = [x for _, ss in parsed for x in ss]
+    drop = {flat[i] for i in judge(flat, facts, ask) if 0 <= i < len(flat)}
+    print(f'逐句查核：{len(flat)} 句刪 {len(drop)} 句', flush=True)
+    for x in sorted(drop, key=flat.index): print('  刪', x)
+    parsed = [(h, [x for x in ss if x not in drop]) for h, ss in parsed]
+    total = sum(len(x) for _, ss in parsed for x in ss)
+    while total > MAX_CHARS:   # 從句數最多的段落尾端裁到上限
+        big = max(parsed, key=lambda p: len(p[1])); total -= len(big[1].pop())
+    parsed = [(h, ss) for h, ss in parsed if ss]
     cards = [f.get('card') or ['查證事實', f['check'][0][:10]] for f in facts]
     per = max(1, -(-len(cards) // max(1, len(parsed))))
     chapters, lines = [], []
