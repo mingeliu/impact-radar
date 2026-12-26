@@ -25,6 +25,7 @@
   - 45 次中只有 2 次失敗：`110c61a5` 與其空 commit 重試 `d64221c8`（兩者 tree 完全相同，重試也失敗 → 與增量無關、由 tree 內容決定；另一方面也排除偶發）。
   - 多次成功的部署新增量遠超 1MB（如 `c27ecee1` 約 5.9MB、`a0b57a2a` 約 2.6MB、多筆約 2MB），所以「單次新增 ≥1.02MB 必失敗」不成立。
   - 失敗 tree：1028 檔、總計 32.39MB；成功 tree 最大 31.73MB（`e1fc4334`）。`a48ae9ec` 把 4 張 PNG（共約 1.65MB）改 JPG 後成功。可能性（未驗證）：整體 tree 總量門檻（介於 31.73–32.39MB）、或那 4 張 PNG 個別觸發。check-run 輸出沒有 build log，無法區分。
+  - 追加資料點：`b1e9821b`（tree 32.14MB、1045+21 檔）成功；若為總量門檻則落在 32.14–32.39MB 之間，區間很窄，尚不足以定論。
   - 結論：根因**仍未確認**；0.9MB 增量上限只是保守的經驗值，不是已證實的平台限制。
 - 低成本續查方式：下次再失敗時，從 check-run 的 Build ID 連結（Cloudflare dashboard → Workers → impact-radar → Builds）讀 build log（需使用者登入，我方未碰憑證）。在那之前不刻意製造失敗。可選驗證：把總量逼近 32MB 前先刪舊 evidence 圖。
 - 守門：`video/tools/check_asset_budget.py`（唯讀）計算 `base..head` 新增/修改檔案的新版大小總和（略過 `.assetsignore`），上限 900000 bytes。超限印 `OVER …`＋前 5 大檔、exit 1；`--warn-only` 恆 exit 0；`ALLOW_BIG_ASSETS=1` 明確放行。
