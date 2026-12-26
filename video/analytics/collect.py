@@ -6,6 +6,10 @@ import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-fbig'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, glob, csv, re, time, datetime, subprocess, urllib.request, urllib.parse, urllib.error
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import two_column as TC   # 2026-12-27 兩欄檢核（A 憑證欄位／B 分層計數）
+PROBE_OK = {'fb': False, 'ig': False}
+PROBE = {}   # key → hermes outcome_probe 結果（含 FB/IG 原生貼文 ID）
 A = os.path.dirname(os.path.abspath(__file__)); D = f'{A}/data'; os.makedirs(D, exist_ok=True)
 PROD = os.path.expanduser('~/work/impact-radar-video'); TR = os.path.expanduser('~/work/trend-video-sched')
 TODAY = datetime.datetime.now().strftime('%F')
@@ -96,7 +100,7 @@ def posts_table(K, snap, fbig):
             dly = ''
             if a and not trend and sched and date >= '2026-12-26':
                 h, m = map(int, sched.split(':')); dly = round((a - datetime.datetime(a.year, a.month, a.day, h, m, tzinfo=tz)).total_seconds() / 60, 1)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai, layout=layout))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai, layout=layout))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -149,6 +153,8 @@ def main():
         ch = json.load(urllib.request.urlopen(urllib.request.Request('https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true', headers={'Authorization': 'Bearer ' + Y.tok()}), timeout=30))['items'][0]['statistics']
         acc['yt'] = dict(subscribers=int(ch.get('subscriberCount', 0)), videos=int(ch.get('videoCount', 0)))
     except Exception as e: print('yt channel 取不到', type(e).__name__)
+    global PROBE, PROBE_OK
+    PROBE, PROBE_OK = ({}, {'fb': False, 'ig': False}) if '--no-fbig' in sys.argv else TC.fb_ig_probe()
     snap['account'] = acc; snap['posts_rows'] = posts_table(K, snap, fbig)
     json.dump(snap, open(f'{D}/{TODAY}.json', 'w'), ensure_ascii=False)
     if os.path.exists(f'{A}/metrics_long.csv'):   # 同日重跑＝覆寫該日列（2026-12-26 去重）
@@ -173,6 +179,10 @@ def main():
     if ck:
         with open(f'{A}/clicks_long.csv', 'w', newline='') as f:
             w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n']] for r in ck])
+    try:   # 兩欄檢核 B 欄：每日入庫 outcomes_daily.csv（唯讀量測；任何一項失敗只標未量測，不影響其他）
+        _ok = PROBE_OK; yn = TC.yt_comments(K, TODAY); tn = TC.threads_replies(TODAY)
+        row = TC.build_B(TODAY, K, _ok, PROBE, yn, tn); TC.write_B(row); print('B欄', {k: row[k] for k in ('comments_substantive', 'comments_scope', 'etf_real_downloads')})
+    except Exception as e: print('B欄失敗', type(e).__name__, str(e)[:120])
     have = set()
     if os.path.exists(f'{A}/experiments.jsonl'): have = {json.loads(l)['key'] for l in open(f'{A}/experiments.jsonl') if l.strip()}
     n = 0

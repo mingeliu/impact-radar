@@ -1,0 +1,26 @@
+# 兩欄檢核（2026-12-27，使用者核准）
+
+> 規格原檔 `llm-wiki notes/outcome-two-column-check.md` 在本機與 hermes 都找不到（已 find 全碟），本實作依任務摘要：A＝實際送出憑證；B＝分層計數；email 未裝標未量測不填 0；週報只看兩欄。若原規格有不同欄名／定義，以原規格為準，請對照後調整。
+
+## A 欄：實際送出憑證（`~/work/analytics/posts.csv`，每則一列，collect.py 每日 23:40 覆寫更新）
+- 既有：`platform`（yt/fb/ig/threads）、`type`、`actual_at`（實際送出時間，台北）、`permalink`（URL）。
+- 新增：`post_id`（貼文 ID：FB/IG 取 hermes staging marker 的原生 ID；YT 取 videoId；Threads 取 permalink 代碼；非數字的 marker 如 `SKIPPED-by-user-decision` 不採用）、`topic_code`（晨報 `M<MMDD>-E<事件序>`；新趨勢 `T<MMDD>-<題材>`，如 `T1226-QwenLM/qwen-code`）、`topic_ref`（題材原文，人看的）。
+- 驗證（12-26 快照，88 列）：0 列缺 post_id、0 列題材不明。
+
+## B 欄：分層計數（`~/work/analytics/outcomes_daily.csv`，每日一列，同日重跑覆寫）
+| 欄位 | 定義／來源 | 目前狀態 |
+|---|---|---|
+| comments_substantive | 當日新增、非本帳號、去空白 ≥8 字、非純連結的留言／回覆；來源 YT commentThreads、Threads replies、FB／IG 經 hermes `outcome_probe.py`（唯讀 Graph GET）；`comments_scope` 欄記錄實際涵蓋的平台與未量測平台 | 已量測（12-26＝0，涵蓋 fb,ig,threads,yt） |
+| dms_substantive | 實質私訊 | **未量測**（無官方可自動化的唯讀路徑；且紅線不自動互動他人） |
+| etf_real_downloads | 點擊計數 Worker 的 `xlsx` 事件且 `bot=0`（`clicks_long.csv`）；bot 旗標為 Worker 端的 UA 判斷，屬啟發式，非實名真人 | 已量測（12-26＝3） |
+| email_confirmed | email 確認數 | **未量測**（email 收集未安裝，見 docs/EMAIL-CAPTURE-SPEC.md；使用者決策前不啟用） |
+| purchases | 購買 | **未量測**（無購買管道，只走廣告變現） |
+- 規則：「未量測」是文字，不是 0；週合計只加總有量測的天並註明未量測天數；某平台查詢失敗只把該平台列入 `comments_scope` 的未量測清單，不影響其他欄。email 上線後只需在 `two_column.build_B` 換成實際來源，欄位不變。
+
+## 週報
+- `weekly_review.py [天數=14]` 預設輸出**只有兩欄**：A（每則送出一列，附缺 ID/時間的計數）與 B（每日表＋週合計）；舊的觀看數分組統計改為 `--legacy`。每週日 23:40 的 analytics service 沿用原指令，輸出到 `reports/weekly-<日期>.md`（會是新口徑）。
+
+## 程式與測試
+- `video/analytics/two_column.py`（量測與入庫）、`collect.py`（串接）、`weekly_review.py`、`test_two_column.py`（15 項純函式測試：實質留言判定、貼文 ID 抽取、未量測不得為 0、同日覆寫不重複）；hermes 端 `video/hermes/video_publish/outcome_probe.py`（唯讀，已納入 hermes_deploy 鏡像）。
+- 本機實測：`collect.py` 完整重跑一次成功（B 欄 `comments_substantive=0`、`etf_real_downloads=3`），`weekly_review.py 14` 輸出兩欄報表，未知參數 exit 2。只做 GET，不發布、不動排程，不影響 12-27 的 05:30／14:00 真跑與其查核（`verify_run.py` 未改）。
+- 限制：留言只計「當日新增」且僅掃近 7 天內的貼文；FB 以 `filter=stream` 取前 50 則；實質留言判定是字數／連結的簡單規則，非語意判斷。

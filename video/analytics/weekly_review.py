@@ -1,10 +1,32 @@
 #!/usr/bin/env python3
-"""週檢討（2026-12-26）：把最新快照與 experiments.jsonl 合併，依 鉤子型／標題型／風格／時段／引擎 分組統計各平台平均表現，並給出『連續樣本不足或表現墊底』的淘汰建議（只是建議，不自動改產線）。用法: weekly_review.py [DAYS=14]"""
+"""週報（2026-12-27 起口徑＝只看兩欄：A 實際送出憑證／B 分層結果計數；舊的觀看數分組統計改為 --legacy 才輸出）。用法: weekly_review.py [天數=14] [--legacy]
+（原）週檢討（2026-12-26）：把最新快照與 experiments.jsonl 合併，依 鉤子型／標題型／風格／時段／引擎 分組統計各平台平均表現，並給出『連續樣本不足或表現墊底』的淘汰建議（只是建議，不自動改產線）。用法: weekly_review.py [DAYS=14]"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
-if __name__ == '__main__': _g.guard(__doc__, pos=(0, 1), pos_re=[r'\d+'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
+if __name__ == '__main__': _g.guard(__doc__, flags={'--legacy'}, pos=(0, 1), pos_re=[r'\d+'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
+import os, sys, csv, datetime, collections
+A = os.path.dirname(os.path.abspath(__file__))
+def two_col():
+    days = int(next((a for a in sys.argv[1:] if a.isdigit()), 14)); cut = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
+    P = [r for r in csv.DictReader(open(f'{A}/posts.csv', encoding='utf-8')) if r['key'][:10] >= cut]
+    B = [r for r in csv.DictReader(open(f'{A}/outcomes_daily.csv', encoding='utf-8'))] if os.path.exists(f'{A}/outcomes_daily.csv') else []
+    B = [r for r in B if r['date'] >= cut]
+    print(f'# 週報（近 {days} 天，口徑：只看 A 實際送出／B 分層結果）\n\n## A 欄：實際送出憑證（平台／時間／貼文ID／題材代號）\n')
+    print('| 日期 | 題材代號 | 平台 | 類型 | 實際送出時間 | 貼文ID |\n|---|---|---|---|---|---|')
+    for r in sorted(P, key=lambda r: (r['key'], r['platform'], r['type'])):
+        print(f"| {r['key']} | {r['topic_code']} | {r['platform']} | {r['type']} | {r['actual_at'][:16].replace('T', ' ')} | {r['post_id'] or '（缺）'} |")
+    cnt = collections.Counter((r['key'][:10], r['platform']) for r in P)
+    miss = [r for r in P if not r['post_id'] or not r['actual_at']]
+    print(f"\n小計：{len(P)} 則送出；缺貼文ID或時間 {len(miss)} 則\n")
+    print('## B 欄：分層結果計數（每日；「未量測」≠0）\n')
+    print('| 日期 | 實質留言 | 實質私訊 | ETF 真人下載 | email 確認 | 購買 | 留言涵蓋 |\n|---|---|---|---|---|---|---|')
+    for r in B: print(f"| {r['date']} | {r['comments_substantive']} | {r['dms_substantive']} | {r['etf_real_downloads']} | {r['email_confirmed']} | {r['purchases']} | {r['comments_scope']} |")
+    tot = lambda c: (sum(int(r[c]) for r in B if r[c].isdigit()), sum(1 for r in B if not r[c].isdigit()))
+    print('\n週合計（只加總有量測的天；括號＝未量測天數）：' + '；'.join((f'{n} {tot(c)[0]}（未量測 {tot(c)[1]} 天）' if tot(c)[0] or len(B) > tot(c)[1] else f'{n} 未量測') for n, c in (('實質留言', 'comments_substantive'), ('實質私訊', 'dms_substantive'), ('ETF真人下載', 'etf_real_downloads'), ('email確認', 'email_confirmed'), ('購買', 'purchases'))))
+if '--legacy' not in sys.argv:
+    two_col(); sys.exit(0)
 import os, sys, json, glob, statistics as S, collections
-A = os.path.dirname(os.path.abspath(__file__)); days = int(sys.argv[1]) if len(sys.argv) > 1 else 14
+A = os.path.dirname(os.path.abspath(__file__)); days = int(next((a for a in sys.argv[1:] if a.isdigit()), 14))
 snaps = sorted(glob.glob(f'{A}/data/20*.json')); snap = json.load(open(snaps[-1])) if snaps else {'videos': {}}
 E = {}
 for l in open(f'{A}/experiments.jsonl'):
