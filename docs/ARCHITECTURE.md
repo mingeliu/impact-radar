@@ -104,7 +104,9 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 ### 3.9 每週長片（outlier 選題庫，2026-12-26 起）
 - **節奏**：`impact-radar-weekly-longform.timer` 週六 17:00 → `longform_weekly.py run`：取題→腳本→配音→渲染→上傳（private＋`publishAt` 週日 19:00 自動公開）→API 回讀。`impact-radar-weekly-longform-verify.timer` 週日 10:00（缺片告警）、19:20（確認公開、標 done）。與 05:30 晨報、14:00 新趨勢錯開。
 - **佇列**：`docs/longform_queue.json`（30 題，來源 `outlier-topics-30.md`）。狀態 pending→uploaded（已排程、回讀通過）→done（已公開）；模式三名單型 `lane=shorts` 不進長片。模式一／四交替，其次二、五；只取有模板或已附查證事實者。可產製 pending <4 即告警。runner 會自行 commit＋push 佇列檔。
-- **腳本**：試算型 `longform_calc.py`（數字全由程式算；配息三方核對 data.json／xlsx／csv＋證交所 TWT49U，股價 STOCK_DAY；不符即不上片）。解碼型 `longform_decode.py`（佇列 `facts=[{text,source_url,check[]}]` ≥6 條通過查證才呼叫 hermes LLM；未列於事實的數字整句丟棄）。
+- **腳本**（佇列 `generator`）：`calc_etf`＝`longform_calc.py`（月領 X 存幾張）；`combo`／`budget`／`versus`／`crossover`＝`longform_more.py`（月月配組合、一筆錢四種放法、二選一、股息超車年限）。數字全由程式算；配息三方核對 data.json／xlsx／csv＋證交所 TWT49U，股價 STOCK_DAY；不符即不上片。
+- **解碼型** `decode`＝`longform_decode.py`：佇列 `facts=[{text,source_url,check[],card[]}]` ≥6 條且來源頁面含全部 check 字串才產稿。LLM 用 hermes 上 `~/.env` 的端點（主模型→備援）分段呼叫；守門丟棄：事實以外的數字、中文寫法數字、事實外的上市櫃／常見外商公司名、簡體字、近似重複句。事實多來自媒體整理，片中與說明欄照此表述。
+- **失敗改題**：某題查證或產製失敗（重試後）→ 告警並改取下一題，避免缺片。
 - **渲染／聲音**：`longform_render.py`（16:9、A 版式色系、沿用 `longvideo.sub_html`／`render`）；BV2 男聲 A 韻律，失敗退 BlueMagpie（`pipeline.synth_fixed`）；-16 LUFS（`redesign.loud16`）；成片須 480–720 秒。
 - **防重複**：佇列同場次已 uploaded/done 即跳過；`out/long-weekly-<日期>/yt.json` marker；上傳前比對頻道近 50 支同標題。
 - **失敗**：產製／上傳／回讀各重試一次 → Telegram（經 hermes `fb_token_tool.tg`，同 cred_watch）＋`logs/alerts.log`；紀錄 `logs/longform.log`。手動重跑：`python3 -I ~/work/impact-radar-video/longform_weekly.py run`。

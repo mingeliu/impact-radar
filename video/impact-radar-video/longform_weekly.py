@@ -12,6 +12,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.path.
 REPO = os.path.expanduser('~/work/repos/impact-radar'); REAL_QUEUE = f'{REPO}/docs/longform_queue.json'
 QUEUE = os.environ.get('LONGFORM_QUEUE', REAL_QUEUE); STUB = os.environ.get('LONGFORM_STUB', '')
 TZ = dt.timezone(dt.timedelta(hours=8)); MIN_SEC, MAX_SEC, LOW_WATER = 480, 720, 4
+GENERATORS = ('calc_etf', 'combo', 'budget', 'versus', 'crossover')   # 數據型模板
 OUT = f'{H}/out' if not STUB else os.path.dirname(os.path.abspath(QUEUE)) + '/out'
 now = lambda: dt.datetime.now(TZ)
 
@@ -45,7 +46,7 @@ def save(q, why):
 def producible(it):
     if it['status'] != 'pending' or it.get('lane') != 'long': return False
     g = it.get('generator')
-    return g == 'calc_etf' or (g == 'decode' and len(it.get('facts') or []) >= 6)
+    return g in GENERATORS or (g == 'decode' and len(it.get('facts') or []) >= 6)
 
 def pick(q):
     """模式一試算型與模式四解碼型交替，其次模式二、五；只挑有模板／素材可自動產製者；同級依 rank。"""
@@ -76,8 +77,10 @@ def mem_wait(gb=6.5, tries=60):
 def make_script(item, wd):
     if item['generator'] == 'calc_etf':
         import longform_calc; s = longform_calc.build(item['params'], today=now().date())
-    else:
+    elif item['generator'] == 'decode':
         import longform_decode; s = longform_decode.build(item)
+    else:
+        import longform_more; s = longform_more.build(item['generator'], item['params'], today=now().date())
     json.dump(s, open(f'{wd}/script.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); return s
 
 def synth(s, wd):
@@ -203,6 +206,14 @@ def twice(name, fn):
             if i == 2: raise RuntimeError(f'{name} 重試後仍失敗: {type(e).__name__}: {str(e)[:250]}')
             time.sleep(1 if STUB else 120)
 
+def attempt(q, item, wd, date):
+    """取題並產製；回傳腳本。同一場次記 publish_date。"""
+    if os.path.exists(f'{wd}/item.json') and json.load(open(f'{wd}/item.json'))['rank'] != item['rank']: shutil.rmtree(wd)
+    os.makedirs(wd, exist_ok=True); json.dump(dict(rank=item['rank']), open(f'{wd}/item.json', 'w'))
+    log(f'{date} 取題 #{item["rank"]} 模式{item["mode"]} {item["title"]}')
+    item['publish_date'] = date; save(q, f'start #{item["rank"]} {date}')
+    return twice('產製', lambda: produce(item, wd))
+
 def run():
     q = load(); slot = next_slot(now()); date = f'{slot:%F}'
     hit = [i for i in q['items'] if i.get('publish_date') == date and i['status'] in ('uploaded', 'done')]
@@ -211,12 +222,14 @@ def run():
     item = started[0] if started else pick(q)
     if not item: alert(f'{date} 場次無可產製題目，本週長片缺席。'); return 1
     wd = f'{OUT}/long-weekly-{date}'
-    if os.path.exists(f'{wd}/item.json') and json.load(open(f'{wd}/item.json'))['rank'] != item['rank']: shutil.rmtree(wd)
-    os.makedirs(wd, exist_ok=True); json.dump(dict(rank=item['rank']), open(f'{wd}/item.json', 'w'))
-    log(f'{date} 取題 #{item["rank"]} 模式{item["mode"]} {item["title"]}')
-    item['publish_date'] = date; save(q, f'start #{item["rank"]} {date}')
     try:
-        s = twice('產製', lambda: produce(item, wd))
+        try: s = attempt(q, item, wd, date)
+        except Exception as e:   # 查證不過／產製失敗：不上這題，改取下一題，避免整週缺片
+            item.update(last_error=str(e)[:300], publish_date=None); save(q, f'skip #{item["rank"]}')
+            rest = dict(q, items=[i for i in q['items'] if i is not item]); nxt = pick(rest)
+            if not nxt: item['publish_date'] = date; raise
+            alert(f'{date} 場次 #{item["rank"]} 產製失敗，改用 #{nxt["rank"]}：{str(e)[:200]}')
+            item = nxt; s = attempt(q, item, wd, date)
         vid = twice('上傳', lambda: upload(s, wd, slot, date))
         item.update(video_id=vid, title=s['title'], publish_at=slot.isoformat()); save(q, f'uploaded-unverified #{item["rank"]}')
         state, info = twice('回讀驗證', lambda: readback(vid, s['title'], slot, wait=2400))

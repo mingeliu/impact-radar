@@ -20,10 +20,19 @@ with tempfile.TemporaryDirectory() as td:
         json.dump(d, open(q, 'w'), ensure_ascii=False)
         rc, out = stub(mode, q); print('佇列', dated(q))
         if mode == 'ok':
-            assert rc == 0 and dated(q) == [(2, 'uploaded', 'STUBVIDEOID')] and '取題 #2' in out and '[ALERT-STUB]' in out   # 低水位告警
+            assert rc == 0 and dated(q) == [(2, 'uploaded', 'STUBVIDEOID')] and '取題 #2' in out and '[ALERT-STUB]' not in out   # 題目充足不告警
             rc, out = stub(mode, q); assert rc == 0 and '防重複' in out and len(dated(q)) == 1
         else:
             assert rc == 1 and dated(q)[0][1] == 'pending' and '第 2 次失敗' in out and '[ALERT-STUB]' in out
+
+    os.mkdir(f'{td}/low'); q = f'{td}/low/q.json'; d = json.load(open(REAL))
+    for i in d['items']:
+        i.update(status='pending', publish_date=None, video_id=None)
+        if i['rank'] not in (2, 18): i.update(generator=None, facts=[])
+    json.dump(d, open(q, 'w'), ensure_ascii=False); rc, out = stub('ok', q); assert rc == 0 and '[ALERT-STUB]' in out and '<4' in out   # 低水位告警
+    os.mkdir(f'{td}/skip'); q = f'{td}/skip/q.json'; d = json.load(open(REAL))
+    for i in d['items']: i.update(status='pending', publish_date=None, video_id=None)
+    json.dump(d, open(q, 'w'), ensure_ascii=False); rc, out = stub('fail-produce', q); assert rc == 1 and '改用 #' in out   # 查證／產製失敗改取下一題
 
 facts = [{'text': f'某公司 2026 年量產 {i} 條產線。', 'source_url': 'u', 'check': [f'量產{i}條', '2026', str(i)]} for i in range(1, 8)]
 page = lambda u: ''.join(f'量產{i}條' for i in range(1, 7)) + '2026'

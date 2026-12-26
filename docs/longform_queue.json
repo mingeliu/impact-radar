@@ -13,7 +13,7 @@
    "mode": 4,
    "lane": "long",
    "status": "pending",
-   "title": "玻璃基板九家台廠，誰真的量產了？",
+   "title": "玻璃基板台廠進度：誰在量產、誰還在驗證？",
    "plan": "《玻璃基板九家台廠，誰真的量產了？》長片 8 分鐘：量產進度表＋受益/受害分級，Shorts 切「只有一家」鉤子版",
    "source_title": "AI 玻璃基板／TGV｜英特爾都送樣了，九家台廠只有一家量產？",
    "source_url": "https://youtu.be/_3AfSNihVvE",
@@ -21,7 +21,138 @@
    "generator": "decode",
    "video_id": null,
    "publish_date": null,
-   "facts": []
+   "facts": [
+    {
+     "text": "晶呈在 11 月法說表示已建置兩條產線，月產能合計約 1 萬片。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "晶呈在11月法說時說，已建置兩條產線，月產能合計約1萬片"
+     ],
+     "card": [
+      "晶呈 月產能",
+      "約 1 萬片"
+     ]
+    },
+    {
+     "text": "晶呈上半年 TGV 營收約占整體 2%，特殊氣體仍是主要營收。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "上半年TGV營收約占整體2%",
+      "特殊氣體仍是主要營收"
+     ],
+     "card": [
+      "晶呈 TGV 營收",
+      "約 2%"
+     ]
+    },
+    {
+     "text": "川寶公司說明 2027 年初才進入樣品驗證與製程優化。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "公司說明2027年初才進入樣品驗證與製程優化"
+     ],
+     "card": [
+      "川寶 樣品驗證",
+      "2027 年初"
+     ]
+    },
+    {
+     "text": "群創董事長在 8 月法說表示，TGV 還在和客戶驗證，量產時間預期在 2028 年前後。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "群創董事長8月法說說",
+      "量產時間預期落在2028年前後"
+     ],
+     "card": [
+      "群創 量產預期",
+      "2028 年前後"
+     ]
+    },
+    {
+     "text": "欣興 7 月法說表示，2030 年前商業化量產仍有難度，也不會全面取代有機載板。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "欣興7月法說則說，2030年前商業化量產仍有難度",
+      "不會全面取代有機載板"
+     ],
+     "card": [
+      "欣興 看法",
+      "2030 前仍難"
+     ]
+    },
+    {
+     "text": "鈦昇表示台系與日系板廠的相關驗證已進入末段，預計今年底開始下單。",
+     "source_url": "https://news.cnyes.com/news/id/6525409",
+     "check": [
+      "鈦昇現階段已切入台系、日系板廠客戶",
+      "預計今年底開始下單"
+     ],
+     "card": [
+      "鈦昇 驗證",
+      "已進末段"
+     ]
+    },
+    {
+     "text": "鈦昇表示較大量的需求可能落在 2027 年第二季以後。",
+     "source_url": "https://news.cnyes.com/news/id/6525409",
+     "check": [
+      "較大量需求可能落在2027年第二季以後"
+     ],
+     "card": [
+      "鈦昇 放量",
+      "2027 Q2 後"
+     ]
+    },
+    {
+     "text": "研調整理指出，留在成品裡的穿孔玻璃，台股一手揭露營收的只有晶呈。",
+     "source_url": "https://vocus.cc/article/6ad455befd89780001ff6656",
+     "check": [
+      "台股一手揭露營收的只有晶呈"
+     ],
+     "card": [
+      "揭露 TGV 營收",
+      "晶呈"
+     ]
+    },
+    {
+     "text": "欣興把玻璃核心基板寫進 2026 年研發計畫。",
+     "source_url": "https://vocus.cc/article/6ad455befd89780001ff6656",
+     "check": [
+      "把玻璃核心基板寫進2026年研發計畫"
+     ],
+     "card": [
+      "欣興 研發",
+      "2026 計畫"
+     ]
+    },
+    {
+     "text": "力成揭露的玻璃是面板級封裝做完就拆掉的暫時載板，和留在成品裡的玻璃基板不同。",
+     "source_url": "https://vocus.cc/article/6ad455befd89780001ff6656",
+     "check": [
+      "揭露的玻璃是面板級封裝做完就拆的暫時載板"
+     ],
+     "card": [
+      "力成 的玻璃",
+      "暫時載板"
+     ]
+    },
+    {
+     "text": "玻璃基板的難關在 TGV 的鑽孔、填銅和微裂紋。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "鑽孔、填銅和微裂紋三道關"
+     ],
+     "card": [
+      "三道關",
+      "鑽孔 填銅 裂紋"
+     ]
+    }
+   ],
+   "thumb": [
+    "玻璃基板",
+    "台廠到哪了？",
+    "量產 vs 驗證"
+   ]
   },
   {
    "rank": 2,
@@ -92,21 +223,28 @@
    "mode": 2,
    "lane": "long",
    "status": "pending",
-   "title": "退休月領 5 萬，0050 和 0056 誰先達標？",
+   "title": "月領 5 萬，0050 和 0056 誰需要的本金少？",
    "plan": "《退休月領 5 萬，0050 和 0056 誰先達標？》長片回測試算，避免「神級玩法」式誇大字眼",
    "source_title": "EP43 ETF 0050 vs 0056 驚人對比！退休月領 5 萬只要 600 萬本金？廣哥揭秘年輕人10%配息神級玩法",
    "source_url": "https://youtu.be/AX2fRtejHFo",
    "outlier": "119.1x",
-   "generator": null,
+   "generator": "versus",
    "video_id": null,
-   "publish_date": null
+   "publish_date": null,
+   "params": {
+    "etfs": [
+     "0050",
+     "0056"
+    ],
+    "monthly": 50000
+   }
   },
   {
    "rank": 6,
    "mode": 4,
    "lane": "long",
    "status": "pending",
-   "title": "5 分鐘看懂玻璃基板：為什麼 CoWoS 不夠用了",
+   "title": "一次看懂玻璃基板：為什麼 CoWoS 不夠用了",
    "plan": "《5 分鐘看懂玻璃基板：為什麼 CoWoS 不夠用了》長片解碼系列第一集，可系列化",
    "source_title": "CoWoS 催生爆量需求：AI 晶片改用玻璃基板，台廠供應鏈卡位戰｜Tech Away｜5分鐘看懂AI供應鏈",
    "source_url": "https://youtu.be/YAg-E-JQ4HQ",
@@ -114,7 +252,143 @@
    "generator": "decode",
    "video_id": null,
    "publish_date": null,
-   "facts": []
+   "facts": [
+    {
+     "text": "CoWoS 使用的矽中介層效能優異，但受困於成本高、尺寸受限、易翹曲三大瓶頸。",
+     "source_url": "https://news.cnyes.com/news/id/6506287",
+     "check": [
+      "矽中介層雖然效能優異",
+      "成本高、尺寸受限、易翹曲三大瓶頸"
+     ],
+     "card": [
+      "矽中介層瓶頸",
+      "成本 尺寸 翹曲"
+     ]
+    },
+    {
+     "text": "矽中介層的熱膨脹係數約 2.6 至 3ppm，下方有機封裝基板約 13 至 20ppm。",
+     "source_url": "https://news.cnyes.com/news/id/6506287",
+     "check": [
+      "約2.6至3ppm",
+      "約13至20ppm"
+     ],
+     "card": [
+      "熱膨脹 矽/有機",
+      "2.6-3 / 13-20"
+     ]
+    },
+    {
+     "text": "兩種材料受熱膨脹程度差異大，會使整體結構彎曲變形，晶片尺寸越大翹曲越嚴重。",
+     "source_url": "https://news.cnyes.com/news/id/6506287",
+     "check": [
+      "會使整體結構彎曲變形",
+      "晶片尺寸愈大，翹曲愈嚴重"
+     ],
+     "card": [
+      "翹曲",
+      "越大越嚴重"
+     ]
+    },
+    {
+     "text": "玻璃的熱膨脹係數約 3 至 9ppm，矽約 2.6ppm，兩者比較匹配。",
+     "source_url": "https://www.ctee.com.tw/news/20260527700112-439901",
+     "check": [
+      "玻璃的熱膨脹係數約3～9ppm",
+      "矽則約2.6ppm"
+     ],
+     "card": [
+      "熱膨脹 玻璃",
+      "約 3-9ppm"
+     ]
+    },
+    {
+     "text": "媒體報導台積電路線圖顯示，CoWoS 面積要從目前量產的約 5.5 倍光罩尺寸，往 2028 年的 14 倍發展。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "約5.5倍光罩尺寸",
+      "往2028年的14倍發展"
+     ],
+     "card": [
+      "CoWoS 面積",
+      "5.5 倍→14 倍"
+     ]
+    },
+    {
+     "text": "顯示器產業已有方形玻璃面板的量產經驗，設備若符合半導體規格，一片面板能做更多封裝單位。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "顯示器產業已有方形玻璃面板的量產經驗",
+      "一片面板能做更多封裝單位"
+     ],
+     "card": [
+      "面板經驗",
+      "可做更多單位"
+     ]
+    },
+    {
+     "text": "TGV 是在玻璃核心上做垂直通孔，再在孔壁形成金屬層，讓上下層線路相通。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "在玻璃核心上做垂直通孔，再在孔壁形成金屬層"
+     ],
+     "card": [
+      "TGV",
+      "玻璃通孔"
+     ]
+    },
+    {
+     "text": "填銅沒有填滿會留下空洞，銅和玻璃受熱膨脹不同，反覆升降溫會對玻璃施加應力。",
+     "source_url": "https://vocus.cc/article/6b10d8b0fd897800012b0c83",
+     "check": [
+      "銅沒有填滿會留下空洞",
+      "銅和玻璃受熱膨脹不同"
+     ],
+     "card": [
+      "填銅難題",
+      "空洞與應力"
+     ]
+    },
+    {
+     "text": "市調機構估英特爾的商用時間點在 2030 年前後。",
+     "source_url": "https://vocus.cc/article/6ae85311fd89780001bcbb44",
+     "check": [
+      "英特爾的商用時間點，市調機構估在2030年前後"
+     ],
+     "card": [
+      "英特爾商用",
+      "約 2030"
+     ]
+    },
+    {
+     "text": "目前最接近量產的是 SKC 旗下的 Absolics，量產目標從原本的 2024 年上半年延到 2026 年底。",
+     "source_url": "https://vocus.cc/article/6ae85311fd89780001bcbb44",
+     "check": [
+      "最接近量產的是SKC旗下的Absolics",
+      "量產目標從原本的2024年上半年延到2026年底"
+     ],
+     "card": [
+      "Absolics 目標",
+      "延到 2026 年底"
+     ]
+    },
+    {
+     "text": "三星電機的客戶驗證沒過，量產推到 2028 年以後。",
+     "source_url": "https://vocus.cc/article/6ae85311fd89780001bcbb44",
+     "check": [
+      "三星電機的客戶驗證沒過",
+      "量產推到2028年以後"
+     ],
+     "card": [
+      "三星電機",
+      "2028 以後"
+     ]
+    }
+   ],
+   "thumb": [
+    "CoWoS 不夠用？",
+    "玻璃基板",
+    "一次看懂"
+   ]
   },
   {
    "rank": 7,
@@ -149,14 +423,22 @@
    "mode": 1,
    "lane": "long",
    "status": "pending",
-   "title": "100 萬月月領息配置：三檔月配 ETF 怎麼搭",
+   "title": "100 萬月月領息配置：0056、00878、00919 四種放法",
    "plan": "《100 萬月月領息配置：三檔月配 ETF 怎麼搭》Shorts，附除息月份對照表",
    "source_title": "資金100萬，怎麼配置？月月領息又安全",
    "source_url": "https://youtu.be/4CdmFVTlewI",
    "outlier": "78.1x",
-   "generator": null,
+   "generator": "budget",
    "video_id": null,
-   "publish_date": null
+   "publish_date": null,
+   "params": {
+    "etfs": [
+     "0056",
+     "00878",
+     "00919"
+    ],
+    "amount": 1000000
+   }
   },
   {
    "rank": 10,
@@ -205,14 +487,21 @@
    "mode": 1,
    "lane": "long",
    "status": "pending",
-   "title": "存到第幾年，股息會超過你投入的本金？",
+   "title": "存到第幾年，股息會超過你每年存的錢？",
    "plan": "《存到第幾年，股息會超過你投入的本金？》長片以 0056/00919 歷史配息回測",
    "source_title": "0056、00919存到多少，股息贏過你自己存的錢？我算給你看！",
    "source_url": "https://youtu.be/Xj5pFXmxH4A",
    "outlier": "37.1x",
-   "generator": null,
+   "generator": "crossover",
    "video_id": null,
-   "publish_date": null
+   "publish_date": null,
+   "params": {
+    "etfs": [
+     "0056",
+     "00919"
+    ],
+    "save": 10000
+   }
   },
   {
    "rank": 14,
@@ -247,14 +536,22 @@
    "mode": 1,
    "lane": "long",
    "status": "pending",
-   "title": "月領 1 萬的月月配組合：本金、張數、除息月份全試算",
+   "title": "月領 1 萬的月月配組合：0056、00878、00919 要多少本金",
    "plan": "《月領 1 萬的月月配組合：本金、張數、除息月份全試算》長片，數字以公告配息為準",
    "source_title": "不到73萬就能月領1萬被動收入？！0056、00878、00919 黃金月月配組合大公開！最新張數與本金全試算~股市大跌反而是加碼好時機！",
    "source_url": "https://youtu.be/zoXfOo2roio",
    "outlier": "29.5x",
-   "generator": null,
+   "generator": "combo",
    "video_id": null,
-   "publish_date": null
+   "publish_date": null,
+   "params": {
+    "etfs": [
+     "0056",
+     "00878",
+     "00919"
+    ],
+    "monthly": 10000
+   }
   },
   {
    "rank": 17,
@@ -311,14 +608,21 @@
    "mode": 1,
    "lane": "long",
    "status": "pending",
-   "title": "每月領 1 萬，0050 和 00919 本金差幾倍？",
+   "title": "月領 1 萬，0050 和 00919 誰需要的本金少？",
    "plan": "《每月領 1 萬，0050 和 00919 本金差幾倍？》Shorts 對照數字大字卡",
    "source_title": "0050、00919每月領1萬本金大公開！不同ETF金額「差很大」！？#口袋證券 #etf #0050",
    "source_url": "https://youtu.be/_L2K-c0lbsM",
    "outlier": "17.8x",
-   "generator": null,
+   "generator": "versus",
    "video_id": null,
-   "publish_date": null
+   "publish_date": null,
+   "params": {
+    "etfs": [
+     "0050",
+     "00919"
+    ],
+    "monthly": 10000
+   }
   },
   {
    "rank": 21,
@@ -403,7 +707,7 @@
    "mode": 4,
    "lane": "long",
    "status": "pending",
-   "title": "面板級封裝是什麼？台廠三檔卡位到哪一步",
+   "title": "面板級封裝是什麼？CoPoS 卡位到哪一步",
    "plan": "《面板級封裝是什麼？台廠三檔卡位到哪一步》長片新名詞解碼系列",
    "source_title": "千億投資潮引爆！CoPoS、FOPLP面板沒有玻璃核心？台廠3檔救星搶爆單！穿孔填銅魔王關卡誰能救援？玻璃易碎又難鑽孔，這家雷射設備廠直接吃下台積電供應鏈？ |產經希引力EP.222| 劉姸希| CC",
    "source_url": "https://youtu.be/ukf6Fgmgze4",
@@ -411,7 +715,130 @@
    "generator": "decode",
    "video_id": null,
    "publish_date": null,
-   "facts": []
+   "facts": [
+    {
+     "text": "CoPoS 的核心動作是把當作封裝載板的圓形晶圓，換成一塊 310×310 公釐的方形面板。",
+     "source_url": "https://signals.tw/articles/tsmc-copos-panel-packaging/",
+     "check": [
+      "把當作封裝載板的圓形晶圓，換成一塊310×310公釐的方形面板"
+     ],
+     "card": [
+      "CoPoS 面板",
+      "310×310mm"
+     ]
+    },
+    {
+     "text": "AI 晶片越做越大，圓晶圓的邊角會剩下裝不滿的弧形空白。",
+     "source_url": "https://signals.tw/articles/tsmc-copos-panel-packaging/",
+     "check": [
+      "圓晶圓的邊角會剩下裝不滿的弧形空白"
+     ],
+     "card": [
+      "為何改方形",
+      "圓邊浪費"
+     ]
+    },
+    {
+     "text": "TrendForce 分析，2026 年是相關設備與材料商的驗證關鍵期，預計 2027 年試產、2028 下半年量產。",
+     "source_url": "https://news.cnyes.com/news/id/6503542",
+     "check": [
+      "2026年為相關設備與材料商的驗證關鍵期",
+      "預計2027年進入試產",
+      "2028下半年正式量產"
+     ],
+     "card": [
+      "TrendForce 時程",
+      "27 試產 28 量產"
+     ]
+    },
+    {
+     "text": "玻璃核心基板的合理量產時程，推估落在 2030 年後。",
+     "source_url": "https://news.cnyes.com/news/id/6503542",
+     "check": [
+      "合理量產時程推估落在2030年後"
+     ],
+     "card": [
+      "玻璃核心基板",
+      "2030 年後"
+     ]
+    },
+    {
+     "text": "目前已有面板廠在電源管理與射頻晶片的扇出型面板級封裝量產，封裝尺寸達 620×750mm。",
+     "source_url": "https://news.cnyes.com/news/id/6503542",
+     "check": [
+      "已有面板廠在PMIC與RF等成熟製程的FOPLP上實現量產",
+      "封裝尺寸達620×750mm"
+     ],
+     "card": [
+      "FOPLP 已量產",
+      "620×750mm"
+     ]
+    },
+    {
+     "text": "報導指出台積電 CoPoS 首批示範機台進入驗證，地點在嘉義的 AP7 廠區。",
+     "source_url": "https://signals.tw/articles/tsmc-copos-panel-packaging/",
+     "check": [
+      "首批示範機台進入驗證",
+      "地點在嘉義的AP7廠區"
+     ],
+     "card": [
+      "示範機台",
+      "嘉義 AP7"
+     ]
+    },
+    {
+     "text": "面板尺寸放大後，翹曲、對位精度、鍍層均勻度都更難控制。",
+     "source_url": "https://signals.tw/articles/tsmc-copos-panel-packaging/",
+     "check": [
+      "翹曲、對位精度、鍍層均勻度，每一項在面板尺寸放大後都更難控制"
+     ],
+     "card": [
+      "放大後難題",
+      "翹曲 對位 鍍層"
+     ]
+    },
+    {
+     "text": "驗證不等於量產，把驗證讀成量產會高估它今年能搬動的實際產能。",
+     "source_url": "https://signals.tw/articles/tsmc-copos-panel-packaging/",
+     "check": [
+      "把驗證讀成量產，會高估它今年能搬動多少實際產能"
+     ],
+     "card": [
+      "提醒",
+      "驗證≠量產"
+     ]
+    },
+    {
+     "text": "台積電短期聚焦 CoPoS 並鎖定 310×310mm 基板尺寸。",
+     "source_url": "https://news.cnyes.com/news/id/6503542",
+     "check": [
+      "短期聚焦CoPoS",
+      "鎖定310×310mm基板尺寸"
+     ],
+     "card": [
+      "台積電重心",
+      "CoPoS"
+     ]
+    },
+    {
+     "text": "TGV 製程需克服孔徑一致性不足、細微玻璃裂紋與大量生產時的對位精度等問題。",
+     "source_url": "https://news.cnyes.com/news/id/6503542",
+     "check": [
+      "孔徑一致性不足",
+      "細微玻璃裂紋",
+      "動態對位精度"
+     ],
+     "card": [
+      "TGV 問題",
+      "孔徑 裂紋 對位"
+     ]
+    }
+   ],
+   "thumb": [
+    "面板級封裝",
+    "CoPoS 是什麼？",
+    "一次看懂"
+   ]
   },
   {
    "rank": 27,
