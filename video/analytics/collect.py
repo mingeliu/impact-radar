@@ -77,7 +77,8 @@ def experiment(k, v, yt):
                 title_type=('impact+stocks' if meta.get('hook_type') == 'impact' else ('topic_cn' if k.endswith('-trend') else 'event+stocks')), title_len=len(title),
                 style=vm.get('style'), renderer=vm.get('renderer'), voice=used.get('engine') or ('bv2' if k >= '2026-12-25' else 'bluemagpie'), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'))
 def main():
-    K = keys(); snap = dict(date=TODAY, collected_at=time.strftime('%F %T'), videos={})
+    K = keys(); snap = dict(date=TODAY, collected_at=time.strftime('%FT%T+08:00'), checked_at=time.strftime('%FT%T+08:00'), videos={},
+                gaps=dict(yt_viewed_vs_swiped='未驗證:YT Analytics API 目前未啟用(403),啟用後才能確認是否有此指標;Studio 介面有', fb_ai_label='FB video_reels 無可讀的 AI 標籤欄位', yt_ai_label='containsSyntheticMedia 可寫不可讀'))
     ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K); yan = yt_analytics(K)
     for k, v in K.items():
         snap['videos'][k] = dict(yt=dict(ytm.get(k) or {}, **(yan.get(k) or {})) if ytm.get(k) else None, **{p: x for p, x in (fbig.get(k) or {}).items()}, threads=th.get(k))

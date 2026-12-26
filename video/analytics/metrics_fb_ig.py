@@ -38,7 +38,7 @@ def feed(pid):
     return o
 def ig(mid):
     r = g(mid, fields='like_count,comments_count,timestamp,is_ai_generated'); o = {}
-    if 'ERR' not in r: o = dict(likes=r.get('like_count'), comments=r.get('comments_count'), created=r.get('timestamp'), is_ai_generated=r.get('is_ai_generated'))
+    if 'ERR' not in r: o = dict(likes=r.get('like_count'), comments=r.get('comments_count'), created=r.get('timestamp'), is_ai_generated=(None if r.get('is_ai_generated') is None else int(bool(r.get('is_ai_generated')))))
     i = g(mid + '/insights', metric='views,reach,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time')
     if 'ERR' not in i: o.update({x['name']: x['values'][0]['value'] for x in i.get('data', [])})
     return o
@@ -50,5 +50,8 @@ for d in dirs:
     if v: rec['fb_reel'] = reel(v)
     if f: rec['fb_feed'] = feed(f)
     if i: rec['ig_reel'] = ig(i)
+    # 首則留言狀態（marker 存在＝已發；2026-12-26 起才有，更早的 key 標 0 但屬「流程未上線」非失敗）
+    for nm, plat in (('fb_reel_comment.txt', 'fb_reel'), ('fb_feed_comment.txt', 'fb_feed')):
+        if plat in rec: rec[plat]['first_comment'] = 1 if os.path.exists(d + nm) else 0
     if rec: out[key] = rec
 print(json.dumps(out, ensure_ascii=False))
