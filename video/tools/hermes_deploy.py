@@ -30,6 +30,42 @@ def items():
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
                 if f.endswith('.py'): yield sub, f
+
+# 靜態 smoke（不執行目標檔，無副作用）：頂層 import 的模組必須找得到；使用到但全檔從未綁定的名稱（簡化版 undefined-name）視為失敗（不查作用域，會漏報、不會因作用域誤報）
+SMOKE = r"""
+import ast, sys, os, importlib.util
+f = sys.argv[1]; allow = set(sys.argv[2].split(',')) - {'-'}; dirs = sys.argv[3:]
+sys.path[:0] = [os.path.expanduser(d) for d in dirs]
+t = ast.parse(open(f, encoding='utf-8').read())
+bad = []
+def wrapped(n, parents): return any(isinstance(p, ast.Try) for p in parents)
+def walk(n, parents):
+    for c in ast.iter_child_nodes(n):
+        if isinstance(c, (ast.Import, ast.ImportFrom)) and not wrapped(c, parents + [n]):
+            if isinstance(c, ast.ImportFrom) and c.level: continue
+            for m in ([a.name for a in c.names] if isinstance(c, ast.Import) else [c.module]):
+                if m and importlib.util.find_spec(m.split('.')[0]) is None: bad.append(m)
+        walk(c, parents + [n])
+walk(t, [])
+if bad: print('SMOKE_FAIL 找不到模組:', sorted(set(bad))); sys.exit(1)
+import builtins
+bound = set(dir(builtins)) | {'__file__', '__name__', '__doc__', '__builtins__', '__spec__', '__package__'}
+for n in ast.walk(t):
+    if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)): bound.add(n.id)
+    elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): bound.add(n.name)
+    elif isinstance(n, ast.arg): bound.add(n.arg)
+    elif isinstance(n, (ast.Import, ast.ImportFrom)):
+        for al in n.names: bound.add((al.asname or al.name).split('.')[0])
+    elif isinstance(n, ast.ExceptHandler) and n.name: bound.add(n.name)
+    elif isinstance(n, (ast.Global, ast.Nonlocal)): bound.update(n.names)
+    elif isinstance(n, ast.MatchAs) and n.name: bound.add(n.name)
+und = sorted({n.id for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in bound and n.id not in allow})
+if und: print('SMOKE_FAIL 未定義名稱:', und[:5]); sys.exit(1)
+print('SMOKE_OK')
+"""
+# 已知既有缺陷白名單（2026-12-27 smoke 發現，未修，因屬正式腳本；修掉後請移除）：
+#   global_impact_radar_unified.py 的 openclaw_shell_call 用到從未定義的 EXECUTOR_SCRIPT（new_trend_collector.py 才有定義）
+SMOKE_ALLOW = {'vault-scripts/global_impact_radar_unified.py': {'EXECUTOR_SCRIPT'}}
 SNAP = None
 def snapshot(refresh=False):
     """一次 ssh 取回所有檔案的 sha256 與基準（hermes 慢，逐檔 ssh 會超時）"""
@@ -86,8 +122,20 @@ def cmd_apply(only):
         if ok: step = '上傳暫存'; ok = ssh(f'cat > {rp}.new.{ts}', inp=want).returncode == 0
         if ok:  # 驗證暫存檔：可編譯、--help 零副作用（守門）exit 0
             step = '驗證'
-            v = ssh(f'cd {BASE}/{MAP[sub]} && python3 -m py_compile {rp}.new.{ts} && python3 -I {rp}.new.{ts} --help >/dev/null 2>&1 && echo VERIFY_OK || echo VERIFY_FAIL')
+            if f == 'cli_guard.py':  # 模組不是入口：載入暫存檔，確認 guard('--help') 以 SystemExit(0) 結束、未知旗標以 2 結束
+                t = ("import importlib.machinery as m,importlib.util as u,sys;l=m.SourceFileLoader('g',sys.argv[1]);sp=u.spec_from_loader('g',l);g=u.module_from_spec(sp);l.exec_module(g)\n"
+                     "r=[]\nfor a in ('--help','--zzz'):\n sys.argv=['x',a]\n try: g.guard('doc')\n except SystemExit as e: r.append(e.code)\n"
+                     "print('VERIFY_OK' if r==[0,2] else 'VERIFY_FAIL %s'%r)")
+                v = ssh(f'python3 -I - {rp}.new.{ts} 2>&1 | tail -1', inp=t.encode())
+            else:
+                v = ssh(f'cd {BASE}/{MAP[sub]} && python3 -m py_compile {rp}.new.{ts} && python3 -I {rp}.new.{ts} --help >/dev/null 2>&1 && echo VERIFY_OK || echo VERIFY_FAIL')
             ok = v.stdout.decode().strip().endswith('VERIFY_OK')
+            if ok:
+                dirs = ' '.join(f'{BASE}/{d}' for d in MAP.values())
+                al = ','.join(SMOKE_ALLOW.get(f'{sub}/{f}', ())) or '-'
+                sm = ssh(f'python3 - {rp}.new.{ts} {al} {dirs}', inp=SMOKE.encode())
+                ok = sm.stdout.decode().strip().endswith('SMOKE_OK')
+                if not ok: print('  靜態檢查:', sm.stdout.decode().strip()[-200:], sm.stderr.decode().strip()[-200:])
             if not ok: print('  驗證輸出:', v.stdout.decode().strip()[-200:], v.stderr.decode().strip()[-200:])
             ssh(f'rm -f {rp}.new.{ts}c; rm -rf {BASE}/{MAP[sub]}/__pycache__/{f}.new*')
         if ok: step = '換上'; ok = ssh(f'chmod --reference {rp} {rp}.new.{ts} && mv {rp}.new.{ts} {rp}').returncode == 0

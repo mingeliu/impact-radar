@@ -46,7 +46,7 @@
 - 同步腳本 `video/tools/hermes_sync.sh`：`check` 唯讀比對（有差異 exit 1）；`pull` hermes→repo 單向覆寫；`--help` 零副作用、未知參數 exit 2。主機從本機 `pipeline.py` 取得，不寫入 repo。
 - 只收含 `cli_guard` 的 `.py`；排除 token／secret／.env／.bak／.json／.log／.db；去識別化後仍含 `ghp_/AIza/gho_/EAA…`、主機名樣式則拒收。
 - 方向：hermes→repo 用 `hermes_sync.sh pull`（成功後自動 `hermes_deploy.py init` 寫基準）；repo→hermes 用 §7 的 `hermes_deploy.py`。
-- `cli_guard.py` 本體在 `video/impact-radar-video/`，hermes 每個目錄各放一份相同拷貝（未納入鏡像比對）。
+- `cli_guard.py` 本體在 `video/impact-radar-video/`，hermes 4 個目錄各一份相同拷貝（sha 相同）；2026-12-27 起也鏡像進 `video/hermes/<子目錄>/cli_guard.py` 並納入 §7 的 check／init／apply（共 21 檔）。
 
 ## 7. repo → hermes 部署機制 `video/tools/hermes_deploy.py`（2026-12-27）
 - 子命令：`check [--notify]`（唯讀）、`apply [--only 子目錄/檔名]`、`init`、`rollback [時間戳]`；`--help` 零副作用、未知參數 exit 2。
@@ -64,4 +64,20 @@
   - T4 repo 版本含語法錯 → 驗證失敗、還原、hermes 檔案不變。
   - T0 實測過程抓到並修正兩個 bug：`chmod --reference=~/…` 的 `~` 不展開（改空白分隔）、驗證結果以 exit code 字串判斷不可靠（改明確 VERIFY_OK/FAIL）。
   - 正式環境：只做 `check`／`init`（寫基準檔到 hermes `~/.hermes/deploy_state/`），17 SYNC；未部署任何檔案。
-- 限制：未實測「`--help` 驗證通過但實際執行壞掉」的情況（驗證只能保證可編譯與守門入口可啟動）；hermes 上 `cli_guard.py` 副本不納入部署。
+
+
+### 7.1 驗證強化與 T5（2026-12-27 後續）
+- 問題：守門入口讓 `--help` 先退出，所以「`--help` 通過但執行才壞」的檔案原本擋不住。
+- 新增靜態 smoke（遠端以 AST 分析暫存檔，**不執行目標檔、無副作用**）：(a) 頂層、未包在 try 內的 `import` 必須找得到模組（搜尋路徑含目標目錄與四個鏡像目錄）；(b) 簡化版 undefined-name：全檔從未綁定的名稱視為失敗（不分作用域，可能漏報、不會因作用域誤報；hermes 無 pyflakes，本機也無，未安裝）。
+- `cli_guard.py` 是模組不是入口，改用載入暫存檔後呼叫 `guard('--help')`／`guard('--zzz')`，必須分別以 SystemExit 0／2 結束才放行。
+- 沙盒實測：
+  - T5a 部署含 `import no_such_module_xyz`（`--help` 仍 OK）→ smoke 擋下、還原、hermes 檔案不變。
+  - T5b 含未定義函式呼叫 → 擋下、還原。
+  - T5c 含 `raise RuntimeError`（執行期才炸、靜態無法看出）→ **擋不住**，已部署；退路是 `rollback` 與人工 apply。這是明確限制：邏輯/執行期錯誤只能靠測試與人工，不是部署檢查能保證。
+  - T7a cli_guard 無害修改 → 部署成功；T7b guard 被改成不退出 → 驗證失敗、還原；T9 hermes 本地改 cli_guard 後 repo 也改 → DRIFT 不覆寫、本地修改保留。
+  - T8 `global_impact_radar_unified.py` 白名單檔仍可部署。
+  - 過程修掉一個 bug：暫存檔副檔名 `.new.<ts>` 讓 `spec_from_file_location` 回傳 None，改用 `SourceFileLoader`。
+- 誤報檢查：對 hermes 上 57 支 `.py` 跑 smoke，鏡像內 21 檔只有 1 個失敗（見下）；其餘失敗為不在鏡像內的腳本，缺 `dotenv/pandas/yfinance/PIL/markdown`（hermes 系統 python 無這些套件，推測它們用別的 venv 執行，未驗證）；這些檔不屬部署範圍，若將來納入須先處理依賴搜尋路徑。
+- **既有缺陷（本次 smoke 發現，未修，未動正式腳本）**：`global_impact_radar_unified.py` 的 `openclaw_shell_call` 使用從未定義的 `EXECUTOR_SCRIPT`（只有 `new_trend_collector.py` 有定義）；該函式一旦被呼叫會 NameError。是否為死碼未驗證。已在 `hermes_deploy.py` 的 `SMOKE_ALLOW` 加白名單（修掉後請移除），否則該檔永遠無法部署。
+- 正式環境：只做 `check`／`init`（21 檔 SYNC），未 apply。
+- 排程證據（`systemctl --user list-timers`）：`impact-radar-hermes-sync.timer` 下次 2026-12-27 09:20；手動 start 對應 service 結果 `Result=success`、`ExecMainStatus=0`。同列：verify-morning 08:10、verify-trend 15:05。

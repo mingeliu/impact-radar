@@ -14,9 +14,8 @@ MAP="vault-scripts:my_knowledge_vault/scripts video_publish:video_publish hermes
 SKIP='token|secret|\.env|\.bak|\.json$|\.log$|\.db'
 diffs=0
 for m in $MAP; do sub=${m%%:*}; rp=${m#*:}
-  for f in $(ssh -o BatchMode=yes "$H" "cd ~/$rp 2>/dev/null && grep -lE 'cli_guard' *.py 2>/dev/null"); do
+  for f in $(ssh -o BatchMode=yes "$H" "cd ~/$rp 2>/dev/null && { grep -lE 'cli_guard' *.py; ls cli_guard.py; } 2>/dev/null | sort -u"); do
     echo "$f" | grep -qE "$SKIP" && continue
-    [ "$f" = cli_guard.py ] && continue
     tmp=$(mktemp); ssh -o BatchMode=yes "$H" "cat ~/$rp/$f" | sed "$S" > "$tmp"
     if grep -qE 'ghp_|AIza|gho_|EAA[A-Za-z0-9]{10}|minge_hermes|100\.103' "$tmp"; then echo "拒絕：$sub/$f 去識別化後仍含敏感樣式" >&2; rm -f "$tmp"; diffs=1; continue; fi
     if [ "$1" = pull ]; then mkdir -p "$D/$sub"; cp "$tmp" "$D/$sub/$f"

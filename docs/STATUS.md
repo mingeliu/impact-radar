@@ -39,6 +39,11 @@
 - 結果：產線入口全數加 `cli_guard`（`--help`/未知參數零副作用）；Build 資產上限檢查＋pre-push hook；唯讀查核 `verify_run.py` 與兩個 timer（08:10／15:05）。細節與證據見 `docs/CLI-GUARD-AND-VERIFY.md`。
 - 未完成／待觀察：12-27 05:30（RA）與 14:00（RT）首次真跑，結果待 08:10／15:05 查核報告；Build 失敗根因仍未確認（見下節，增量上限說法已推翻）；email 收集與 YT Analytics 等使用者決策，未啟用。
 
+## 2026-12-27 部署驗證強化＋cli_guard 納管（task_1c5fab7c5ecd）
+- 新增靜態 smoke（import 可解析、未定義名稱），沙盒 T5a/T5b 擋得住、T5c（執行期才炸）擋不住，限制已寫入 `docs/CLI-GUARD-AND-VERIFY.md` §7.1。
+- `cli_guard.py` 4 份副本納入鏡像與 check/init/apply；正式環境 21 檔 SYNC，只 check/init。
+- 發現既有缺陷：`global_impact_radar_unified.py` 用到未定義的 `EXECUTOR_SCRIPT`（未修，待決定）。
+
 ## 2026-12-27 repo→hermes 部署機制（task_52821f820868）
 - `video/tools/hermes_deploy.py`（check／apply／init／rollback）：備份、漂移不覆寫、先 check 後套用、驗證失敗還原；沙盒實測 T1–T4 通過並修了 2 個 bug；正式環境僅 check／init（17 SYNC），未部署任何檔案。
 - 自動化：只啟用每日 09:20 `check --notify` timer（`impact-radar-hermes-sync.timer`）；`apply` 刻意人工。細節見 `docs/CLI-GUARD-AND-VERIFY.md` §7。
