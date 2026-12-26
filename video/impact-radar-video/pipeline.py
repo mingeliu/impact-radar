@@ -8,7 +8,7 @@ import argparse, fcntl, json, os, re, shutil, subprocess, sys, time, hashlib
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser('~')
-CFG = dict(host='HERMES_USER@HERMES_HOST',
+CFG = dict(host='HERMES_USER@100.103.200.73',
            vault='/home/HERMES_USER/my_knowledge_vault/global_impact_radar',
            bm_py=f'{HOME}/work/tts-env/bm/venv6/bin/python', bm_synth=f'{HOME}/work/tts-env/bm/repo/scripts/synth.py',
            mem_max='6500M', synth_timeout=3600, yt_oauth=f'{HOME}/.yt_oauth.json',
@@ -193,7 +193,7 @@ def make_video(wd, lines, hero, date, out, style='01'):
     順序：opuscar（若啟用）→ HyperFrames → 靜態版；任何一層失敗（例外、逾時、驗證不過）寫 alerts.log 並退下一層，確保當日有影片。回傳 'opuscar'、'hyperframes' 或 'static'。"""
     if style in ('RA', 'RB', 'RC'):   # 2026-12-26 版式改版（redesign.py）；失敗退回下列舊流程（01 opuscar → …）
         try:
-            import redesign; redesign.make(wd, lines, date, out, style[1]); return 'redesign'
+            sys.path.insert(0, HERE); import redesign; redesign.make(wd, lines, date, out, style[1]); return 'redesign'
         except Exception as e:
             alert(date, f'改版版式 {style} 失敗，退回 01: {type(e).__name__}: {str(e)[:300]}')
             if os.path.exists(out): os.remove(out)
