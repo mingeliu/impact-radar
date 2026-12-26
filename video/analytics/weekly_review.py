@@ -17,7 +17,8 @@ def two_col():
         print(f"| {r['key']} | {r['topic_code']} | {r['platform']} | {r['type']} | {r['actual_at'][:16].replace('T', ' ')} | {r['post_id'] or '（缺）'} |")
     cnt = collections.Counter((r['key'][:10], r['platform']) for r in P)
     miss = [r for r in P if not r['post_id'] or not r['actual_at']]
-    print(f"\n小計：{len(P)} 則送出；缺貼文ID或時間 {len(miss)} 則\n")
+    topics = {r['topic_code'] for r in P if r['topic_code']}
+    print(f"\n小計：{len(P)} 則送出；題材數 {len(topics)}（topic_code 去重）；缺貼文ID或時間 {len(miss)} 則\n")
     print('## B 欄：分層結果計數（每日；「未量測」≠0）\n')
     print('| 日期 | 實質留言 | 實質私訊 | ETF 真人下載 | email 確認 | 購買 | 留言涵蓋 |\n|---|---|---|---|---|---|---|')
     for r in B: print(f"| {r['date']} | {r['comments_substantive']} | {r['dms_substantive']} | {r['etf_real_downloads']} | {r['email_confirmed']} | {r['purchases']} | {r['comments_scope']} |")

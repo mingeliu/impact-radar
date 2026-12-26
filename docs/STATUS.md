@@ -39,9 +39,9 @@
 - 結果：產線入口全數加 `cli_guard`（`--help`/未知參數零副作用）；Build 資產上限檢查＋pre-push hook；唯讀查核 `verify_run.py` 與兩個 timer（08:10／15:05）。細節與證據見 `docs/CLI-GUARD-AND-VERIFY.md`。
 - 未完成／待觀察：12-27 05:30（RA）與 14:00（RT）首次真跑，結果待 08:10／15:05 查核報告；Build 失敗根因仍未確認（見下節，增量上限說法已推翻）；email 收集與 YT Analytics 等使用者決策，未啟用。
 
-## 2026-12-27 兩欄檢核上線（task_f76c22bcda50）
+## 2026-12-26 兩欄檢核上線（task_f76c22bcda50）
 - A 欄（posts.csv 新增 post_id／topic_code／topic_ref）與 B 欄（outcomes_daily.csv 每日入庫；私訊／email／購買標「未量測」），週報改只看兩欄。細節見 `docs/TWO-COLUMN-CHECK.md`。
-- 注意：llm-wiki 規格原檔本機找不到，依任務摘要實作，需對照原規格；明早 12-27 真跑與查核不受影響（只讀）。
+- 規格出處：llm-wiki notes/outcome-two-column-check.md（commit c358bf9）；開工時本機找不到，依任務摘要實作；明早 12-27 真跑與查核不受影響（只讀）。
 
 ## 2026-12-27 EXECUTOR_SCRIPT 缺陷處理（task_23dcee80b725）
 - 查證為死碼（LLM_PROVIDERS 無 "o2"）；於 repo 鏡像補定義，白名單移除，沙盒 T5 回歸通過。hermes 實機**未套用**（待人工 apply，不影響產線），詳見 `docs/CLI-GUARD-AND-VERIFY.md` §7.2。

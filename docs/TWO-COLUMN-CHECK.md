@@ -1,6 +1,6 @@
-# 兩欄檢核（2026-12-27，使用者核准）
+# 兩欄檢核（2026-12-26，使用者核准）
 
-> 規格原檔 `llm-wiki notes/outcome-two-column-check.md` 在本機與 hermes 都找不到（已 find 全碟），本實作依任務摘要：A＝實際送出憑證；B＝分層計數；email 未裝標未量測不填 0；週報只看兩欄。若原規格有不同欄名／定義，以原規格為準，請對照後調整。
+> 規格出處：llm-wiki `notes/outcome-two-column-check.md`（commit c358bf9）。本實作開工時該檔在本機與 hermes 都找不到，是依任務摘要實作；規格出處確認後，欄名與定義如與原檔有出入，以原檔為準並調整。
 
 ## A 欄：實際送出憑證（`~/work/analytics/posts.csv`，每則一列，collect.py 每日 23:40 覆寫更新）
 - 既有：`platform`（yt/fb/ig/threads）、`type`、`actual_at`（實際送出時間，台北）、`permalink`（URL）。
@@ -18,7 +18,7 @@
 - 規則：「未量測」是文字，不是 0；週合計只加總有量測的天並註明未量測天數；某平台查詢失敗只把該平台列入 `comments_scope` 的未量測清單，不影響其他欄。email 上線後只需在 `two_column.build_B` 換成實際來源，欄位不變。
 
 ## 週報
-- `weekly_review.py [天數=14]` 預設輸出**只有兩欄**：A（每則送出一列，附缺 ID/時間的計數）與 B（每日表＋週合計）；舊的觀看數分組統計改為 `--legacy`。每週日 23:40 的 analytics service 沿用原指令，輸出到 `reports/weekly-<日期>.md`（會是新口徑）。
+- `weekly_review.py [天數=14]` 預設輸出**只有兩欄**：A（每則送出一列，小計含送出則數、題材數〔topic_code 去重〕、缺 ID/時間的計數）與 B（每日表＋週合計）；舊的觀看數分組統計改為 `--legacy`。每週日 23:40 的 analytics service 沿用原指令，輸出到 `reports/weekly-<日期>.md`（會是新口徑）。
 
 ## 程式與測試
 - `video/analytics/two_column.py`（量測與入庫）、`collect.py`（串接）、`weekly_review.py`、`test_two_column.py`（15 項純函式測試：實質留言判定、貼文 ID 抽取、未量測不得為 0、同日覆寫不重複）；hermes 端 `video/hermes/video_publish/outcome_probe.py`（唯讀，已納入 hermes_deploy 鏡像）。

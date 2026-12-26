@@ -1,4 +1,4 @@
-"""兩欄檢核（2026-12-27，使用者核准；規格原檔 llm-wiki notes/outcome-two-column-check.md 本機取不到，依任務摘要實作，見 docs/TWO-COLUMN-CHECK.md）
+"""兩欄檢核（2026-12-26，使用者核准；規格出處 llm-wiki notes/outcome-two-column-check.md commit c358bf9，見 docs/TWO-COLUMN-CHECK.md）
 A 欄＝實際送出憑證：每則發布的 平台／時間／貼文ID或URL／題材代號（posts.csv，由 collect.py 每日寫）
 B 欄＝分層結果計數（outcomes_daily.csv，每日一列）：實質留言、實質私訊、ETF 真人下載、email 確認、購買。
   數值＝已量測（可為 0）；'未量測'＝目前沒有量測管道，絕不填 0。
