@@ -20,9 +20,9 @@ def first(path):
     try: return open(path).read().strip().split('|')[0]
     except Exception: return None
 def reel(vid):
-    o = {}; r = g(vid, fields='views,length,created_time,likes.summary(true).limit(0),comments.summary(true).limit(0)')
+    o = {}; r = g(vid, fields='views,length,created_time,permalink_url,likes.summary(true).limit(0),comments.summary(true).limit(0)')
     if 'ERR' in r: return r
-    o.update(views=r.get('views'), length=r.get('length'), created=r.get('created_time'), likes=r.get('likes', {}).get('summary', {}).get('total_count'), comments=r.get('comments', {}).get('summary', {}).get('total_count'))
+    o.update(views=r.get('views'), length=r.get('length'), created=r.get('created_time'), permalink=r.get('permalink_url'), likes=r.get('likes', {}).get('summary', {}).get('total_count'), comments=r.get('comments', {}).get('summary', {}).get('total_count'))
     v = g(vid + '/video_insights')
     for x in v.get('data', []):
         n = x['name']; val = x['values'][0]['value']
@@ -31,14 +31,14 @@ def reel(vid):
         if n == 'post_video_retention_graph' and isinstance(val, dict): o['ret'] = {s: val.get(s) for s in ('1', '3', '5', '10', '15', '30') if s in val}
     return o
 def feed(pid):
-    r = g(pid, fields='likes.summary(true).limit(0),comments.summary(true).limit(0),shares'); o = {}
-    if 'ERR' not in r: o = dict(likes=r.get('likes', {}).get('summary', {}).get('total_count'), comments=r.get('comments', {}).get('summary', {}).get('total_count'), shares=(r.get('shares') or {}).get('count', 0))
+    r = g(pid, fields='created_time,permalink_url,likes.summary(true).limit(0),comments.summary(true).limit(0),shares'); o = {}
+    if 'ERR' not in r: o = dict(created=r.get('created_time'), permalink=r.get('permalink_url'), likes=r.get('likes', {}).get('summary', {}).get('total_count'), comments=r.get('comments', {}).get('summary', {}).get('total_count'), shares=(r.get('shares') or {}).get('count', 0))
     i = g(pid + '/insights', metric='post_media_view')
     if 'ERR' not in i and i.get('data'): o['post_media_view'] = i['data'][0]['values'][0]['value']
     return o
 def ig(mid):
-    r = g(mid, fields='like_count,comments_count,timestamp,is_ai_generated'); o = {}
-    if 'ERR' not in r: o = dict(likes=r.get('like_count'), comments=r.get('comments_count'), created=r.get('timestamp'), is_ai_generated=(None if r.get('is_ai_generated') is None else int(bool(r.get('is_ai_generated')))))
+    r = g(mid, fields='like_count,comments_count,timestamp,permalink,media_product_type,is_ai_generated'); o = {}
+    if 'ERR' not in r: o = dict(likes=r.get('like_count'), comments=r.get('comments_count'), created=r.get('timestamp'), permalink=r.get('permalink'), media_type=r.get('media_product_type'), is_ai_generated=(None if r.get('is_ai_generated') is None else int(bool(r.get('is_ai_generated')))))
     i = g(mid + '/insights', metric='views,reach,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time')
     if 'ERR' not in i: o.update({x['name']: x['values'][0]['value'] for x in i.get('data', [])})
     return o
@@ -52,6 +52,13 @@ for d in dirs:
     if i: rec['ig_reel'] = ig(i)
     # 首則留言狀態（marker 存在＝已發；2026-12-26 起才有，更早的 key 標 0 但屬「流程未上線」非失敗）
     for nm, plat in (('fb_reel_comment.txt', 'fb_reel'), ('fb_feed_comment.txt', 'fb_feed')):
-        if plat in rec: rec[plat]['first_comment'] = 1 if os.path.exists(d + nm) else 0
+        if plat in rec:
+            rec[plat]['first_comment'] = 1 if os.path.exists(d + nm) else 0
+            cid = first(d + nm)
+            if cid: rec[plat]['first_comment_id'] = cid
     if rec: out[key] = rec
+acc = g(P, fields='fan_count,followers_count,instagram_business_account{followers_count,media_count}') if P else {}
+if 'ERR' not in acc:
+    ia = acc.get('instagram_business_account') or {}
+    out['_account'] = dict(fb=dict(fans=acc.get('fan_count'), followers=acc.get('followers_count')), ig=dict(followers=ia.get('followers_count'), media=ia.get('media_count')))
 print(json.dumps(out, ensure_ascii=False))

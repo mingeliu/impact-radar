@@ -47,7 +47,7 @@ def threads(K):
         T = open(os.path.expanduser('~/.threads_token')).read().strip()
         def g(p, **q):
             q['access_token'] = T; return json.load(urllib.request.urlopen('https://graph.threads.net/v1.0/' + p + '?' + urllib.parse.urlencode(q), timeout=30))
-        items = g('me/threads', fields='id,timestamp,text,media_type', limit=50).get('data', []); res = {}
+        items = g('me/threads', fields='id,timestamp,text,media_type,permalink', limit=50).get('data', []); res = {}
         for x in items:
             if x.get('media_type') != 'VIDEO': continue
             ins = {a['name']: a['values'][0]['value'] for a in g(x['id'] + '/insights', metric='views,likes,replies,reposts,quotes,shares').get('data', [])}
@@ -58,9 +58,54 @@ def threads(K):
                 except Exception: continue
                 d = abs((ts - at).total_seconds())
                 if d <= 2400 and (best is None or d < best[0]): best = (d, k)
-            if best: res[best[1]] = ins
+            if best: res[best[1]] = dict(ins, _ts=ts.isoformat(), _permalink=x.get('permalink'))
         return res
     except Exception as e: print('threads 例外', type(e).__name__, str(e)[:120]); return {}
+SLOT = {'': '07:10', 'e2': '07:25', 'e3': '07:40'}
+def _iso8(t):
+    try:
+        d = datetime.datetime.fromisoformat(t.replace('Z', '+00:00')) if 'T' in t and not t[-5:].lstrip('+-').isdigit() else datetime.datetime.strptime(t, '%Y-%m-%dT%H:%M:%S%z')
+        return d.astimezone(datetime.timezone(datetime.timedelta(hours=8)))
+    except Exception: return None
+def views_7d(key, cur):
+    """近 7 天 YT 觀看增量＝今日累計 − 最接近「7 天前」的快照累計；歷史不足 7 天回 None（缺口，非 0）。"""
+    try:
+        tgt = datetime.date.today() - datetime.timedelta(days=7); best = None
+        for f in glob.glob(f'{D}/20*.json'):
+            d = datetime.date.fromisoformat(os.path.basename(f)[:-5])
+            if d <= tgt and (best is None or d > best[0]): best = (d, f)
+        if not best: return None
+        old = (json.load(open(best[1])).get('videos', {}).get(key, {}).get('yt') or {}).get('views')
+        return None if old is None else cur - old
+    except Exception: return None
+def posts_table(K, snap, fbig):
+    """每 key×平台一列字串型欄位（permalink／類型／首則留言／AI 標籤／排程 vs 實際／batch）→ posts.csv（每次覆寫為最新狀態）。"""
+    rows = []; tz = datetime.timezone(datetime.timedelta(hours=8))
+    for k, v in K.items():
+        trend = k.endswith('-trend'); date = k[:10]; suf = '' if trend else k[11:]
+        sched = '14:00(起跑,約14:20發布)' if trend else SLOT.get(suf, '')
+        batch = f"{date}-{'PM-trend' if trend else 'AM'}"
+        p = snap['videos'].get(k, {})
+        def add(plat, typ, link, actual, ai, cid=None, cl=None):
+            a = _iso8(actual) if actual else None
+            dly = ''
+            if a and not trend and sched and date >= '2026-12-26':
+                h, m = map(int, sched.split(':')); dly = round((a - datetime.datetime(a.year, a.month, a.day, h, m, tzinfo=tz)).total_seconds() / 60, 1)
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai))
+        yt = p.get('yt') or {}
+        if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
+        r = p.get('fb_reel') or {}
+        if r: add('fb', 'reel', ('https://www.facebook.com' + r['permalink']) if (r.get('permalink') or '').startswith('/') else r.get('permalink'), r.get('created'), 'no_api', r.get('first_comment_id'), r.get('first_comment'))
+        f = p.get('fb_feed') or {}
+        if f: add('fb', 'feed_link_post', f.get('permalink'), f.get('created'), 'n/a', f.get('first_comment_id'), f.get('first_comment'))
+        i = p.get('ig_reel') or {}
+        if i: add('ig', i.get('media_type') or 'reel', i.get('permalink'), i.get('created'), {1: 'labeled', 0: 'NOT_labeled'}.get(i.get('is_ai_generated'), 'unknown'))
+        t = p.get('threads') or {}
+        if t: add('threads', 'video_post', t.get('_permalink'), t.get('_ts'), 'text_disclosure_only')
+    if rows:
+        with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
+            w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    return len(rows)
 def experiment(k, v, yt):
     base = v['base']; meta = {}
     try: meta = json.load(open(f"{base}/out/{k}/meta.json", encoding='utf-8'))
@@ -82,6 +127,17 @@ def main():
     ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K); yan = yt_analytics(K)
     for k, v in K.items():
         snap['videos'][k] = dict(yt=dict(ytm.get(k) or {}, **(yan.get(k) or {})) if ytm.get(k) else None, **{p: x for p, x in (fbig.get(k) or {}).items()}, threads=th.get(k))
+    for k, p in snap['videos'].items():
+        if p.get('yt'): p['yt']['views_7d'] = views_7d(k, p['yt'].get('views', 0))
+    acc = fbig.get('_account') or {}
+    try: acc['threads'] = dict(followers=json.load(urllib.request.urlopen('https://graph.threads.net/v1.0/me/threads_insights?' + urllib.parse.urlencode(dict(metric='followers_count', access_token=open(os.path.expanduser('~/.threads_token')).read().strip())), timeout=30))['data'][0]['total_value']['value'])
+    except Exception as e: print('threads followers 取不到', type(e).__name__)
+    try:
+        sys.path.insert(0, PROD); import yt_desc as Y
+        ch = json.load(urllib.request.urlopen(urllib.request.Request('https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true', headers={'Authorization': 'Bearer ' + Y.tok()}), timeout=30))['items'][0]['statistics']
+        acc['yt'] = dict(subscribers=int(ch.get('subscriberCount', 0)), videos=int(ch.get('videoCount', 0)))
+    except Exception as e: print('yt channel 取不到', type(e).__name__)
+    snap['account'] = acc; snap['posts_rows'] = posts_table(K, snap, fbig)
     json.dump(snap, open(f'{D}/{TODAY}.json', 'w'), ensure_ascii=False)
     new = not os.path.exists(f'{A}/metrics_long.csv')
     with open(f'{A}/metrics_long.csv', 'a', newline='') as f:
@@ -94,6 +150,11 @@ def main():
                     if isinstance(val, (int, float)) and not isinstance(val, bool): w.writerow([TODAY, k, plat, m, val])
                     elif isinstance(val, dict) and m == 'ret':
                         for s, x in val.items(): w.writerow([TODAY, k, plat, f'ret_{s}s', x])
+    with open(f'{A}/metrics_long.csv', 'a', newline='') as f:
+        w = csv.writer(f)
+        for plat, d in acc.items():
+            for m, val in (d or {}).items():
+                if isinstance(val, (int, float)): w.writerow([TODAY, '_account', plat, m, val])
     have = set()
     if os.path.exists(f'{A}/experiments.jsonl'): have = {json.loads(l)['key'] for l in open(f'{A}/experiments.jsonl') if l.strip()}
     n = 0

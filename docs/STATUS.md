@@ -373,3 +373,12 @@
 - **今早首批實證**：12-26 晨報兩支（`2026-12-26-e2`、`2026-12-26`）FB Reel／動態貼文 `first_comment=1`、IG `is_ai_generated=1`——P0 的 FB 首則留言與 IG AI 標籤首次實跑成功。
 - **缺口（拿不到）**：①YT viewed-vs-swiped：未驗證，YT Analytics API 未啟用（403），啟用後才能確認有無此指標；②FB AI 標籤：video_reels 無可讀欄位；③YT AI 標籤：`containsSyntheticMedia` 可寫不可讀。
 - 若要 08:30 取數：把 timer 改成每日 08:30＋23:40 兩次即可（未做，待決定；07:40 最後一支發布後 50 分鐘才有 IG 指標，08:30 偏早）。
+
+## metrics 擴欄＋央行題評估＋P0 實發驗證（2026-12-26 09:20，task_32abbe043f4b）
+- **擴欄（`collect.py`／`metrics_fb_ig.py`，已部署 hermes；備份 `*.bak-20261226-perm`）**：新增 `~/work/analytics/posts.csv`（每 key×平台一列、每次覆寫為最新）＝ batch_id（`日期-AM`／`日期-PM-trend`）、type（yt short／fb reel／fb feed_link_post／ig REELS／threads video_post）、permalink、scheduled（晨報 07:10/07:25/07:40 時段；趨勢 14:00 起跑）、actual_at、delay_min（**僅 12-26 起算**，更早日期發布時段不同故留空）、first_comment＋first_comment_id（FB reel／feed）、ai_label（IG labeled/NOT_labeled；YT set_unverifiable；FB no_api；Threads text_disclosure_only）。`data/日期.json` 新增 `account`（FB 粉絲 6、IG 追蹤 7／貼文 20、YT 訂閱 7、Threads 追蹤 0＝**未驗證**，Threads followers_count 對小帳號可能回 0）；`metrics_long.csv` 加 `_account` 列；YT 加 `views_7d`（今日累計−7 天前快照；歷史不足回空＝缺口，最早 12-26 起、約 01-02 才有值）。IG sends＝`shares`、saves＝`saved`（既有）。
+- **仍拿不到（缺口）**：YT viewed-vs-swiped（Analytics API 未啟用 403，未驗證有無此指標）、FB AI 標籤（無讀取欄位）、YT AI 標籤（`containsSyntheticMedia` 可寫不可讀）、點擊（待 Cloudflare Web Analytics）。
+- **P0 實發驗證（12-26 晨報 05:30 批）**：①FB 首則留言：兩支（`2026-12-26`、`-e2`）的 Reel 與動態貼文共 4 則留言皆已發出，Graph 回讀 `created_time` 與貼文同時（07:10:33／07:10:44 台北），內容含完整報告連結、YouTube 連結、ETF 名單磁鐵連結（`/etf-calendar/go/fb/`，UTM 正確）。②IG AI 標籤：兩支 `is_ai_generated` 回讀＝1。③Threads 文字揭露在發。**12-26 只有 2 支（07:40 第 3 則無影片）＝當日事件不足，非失敗**（publish@3 log 明寫）。趨勢 14:00 批的新流程要等今日 14:20 才能驗。
+- **央行「AI 鬧錢荒」題（自由現金流 −9869 億）評估＝今日 14:00 不改選**：
+  - 查證：屬實。來源＝央行 2026-12-17 理監事會後報告；12 家（鴻海、緯創、和碩、華碩、仁寶、技嘉、英業達、廣達＋聯發科、創意、世芯-KY、智原）前三季自由現金流合計 −9,869 億（去年同期 −1,607 億），營收 +51%、營業利益 +54.7%、營業現金流 −6,760 億；自由時報、Yahoo、商傳媒、VOCO 等多家數字一致。**用字須準**：不是「首度轉負」而是「缺口擴大逾 6 倍」；央行同時說短期核心供應鏈優勢仍穩、瓶頸解除後可回正常。
+  - 不改選理由：①14:00 趨勢題由 hermes 04:00 cron 已選定並分析（今日＝QwenLM/qwen-code，`01_raw` 04:02 已產，12:45 另有站台發佈 cron 用同一份），臨時換題會與站台文章不一致，且需 hermes O1/O2 另跑分析；②趨勢頻道是全球科技新趨勢，此題屬台股衝擊題，格式（受益／承壓個股）更適合晨報事件頻道；③題目已 9 天，時效價值遞減；④這題未曾做過（`out/` 內僅 12-19 有「央行升息」，另題）。
+  - 建議：若要做，列為**晨報事件候選**（`news_pool` 注入或次日人工指定），個股面＝12 家，受益／承壓需另做事實查證（資金成本、墊款備料）；我未動晨報 O1 選題 prompt，是否注入待決定。
