@@ -10,7 +10,7 @@ GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 NUMRX = HF.NUM
 
-def seg_text(text, maxrow=14):
+def seg_text(text, maxrow=11):   # 2026-12-27 手機可讀：14→11 字/行（字級可放大到 64px）
     """字幕分段：先依 ，。；：切子句，再把相鄰子句湊成最多 2 行、每行 <=14 字；過長子句用斷詞器拆。回傳 [[row1,row2?],...]"""
     clauses = [c for c in re.findall(r'[^，。；：]+[，。；：]?', text) if c.strip()]
     cnt = lambda x: len(re.sub(r'[，。；：、\s]', '', x))
@@ -38,9 +38,9 @@ def amp_env(pcm_bytes, step=0.08):
     m = max(env) or 1; return [round(min(1, e / (m * 0.6)), 2) for e in env]
 
 STYLE = {
- 'A': dict(bg='#0b1d3a', fg='#ffffff', acc='#ffd400', acc2='#ff3b30', card='#ffffff', cardfg='#0b1d3a', sub_bg='rgba(0,0,0,.78)', ben='#22c55e', harm='#ff3b30', font='NotoTC'),
- 'B': dict(bg='#04070d', fg='#d1fae5', acc='#34d399', acc2='#fbbf24', card='#0a1424', cardfg='#d1fae5', sub_bg='rgba(0,0,0,.85)', ben='#34d399', harm='#fb7185', font='NotoTC'),
- 'C': dict(bg='#fff3c4', fg='#1f2937', acc='#0ea5a4', acc2='#f97316', card='#ffffff', cardfg='#1f2937', sub_bg='rgba(17,24,39,.88)', ben='#16a34a', harm='#dc2626', font='NotoTC'),
+ 'A': dict(bg='#0b1d3a', fg='#ffffff', acc='#ffd400', acc2='#ff3b30', card='#ffffff', cardfg='#0b1d3a', sub_bg='rgba(0,0,0,.92)', ben='#22c55e', harm='#ff3b30', font='NotoTC'),
+ 'B': dict(bg='#04070d', fg='#d1fae5', acc='#34d399', acc2='#fbbf24', card='#0a1424', cardfg='#d1fae5', sub_bg='rgba(0,0,0,.92)', ben='#34d399', harm='#fb7185', font='NotoTC'),
+ 'C': dict(bg='#fff3c4', fg='#1f2937', acc='#0ea5a4', acc2='#f97316', card='#ffffff', cardfg='#1f2937', sub_bg='rgba(17,24,39,.94)', ben='#16a34a', harm='#dc2626', font='NotoTC'),
 }
 MASCOT = '''<svg viewBox="0 0 400 420" width="400" height="420"><g id="mas">
 <line x1="200" y1="40" x2="200" y2="90" stroke="#0f766e" stroke-width="10" stroke-linecap="round"/>
@@ -78,20 +78,21 @@ def build(variant, wd, date, outdir, lines=None):
     nseg = 0; beats = []   # (start, dur, role, line_idx, seg_text)
     for k, l in enumerate(lines):
         if k == roles['disc'] or True:
-            segs = seg_text(l); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP
+            segs = seg_text(l); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP; off = 0
             for s in segs:
                 share = len(''.join(s)) / tot * avail; txt = ''.join(s)
                 subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
                 T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')
-                beats.append((t0, share, k, txt, nseg)); t0 += share; nseg += 1
+                beats.append((t0, share, k, txt, nseg, off)); t0 += share; nseg += 1; off += len(txt)
     # ---- 舞台：每個 beat 一個視覺（每 3–5 秒變化；超過 4.5 秒的 beat 再拆內部動畫）----
     nb = len(beats)
-    def beat_html(i, t0, dur, k, txt):
+    def beat_html(i, t0, dur, k, txt, off):
         role = 'hook' if k == roles['hook'] else 'ben' if k == roles['ben'] else 'harm' if k == roles['harm'] else 'disc' if k == roles['disc'] else 'hz' if k in roles['hz'] else 'sum'
         bid = f'b{i}'
         if role == 'hook':
             a, b = (lines[k].split('，') + [''])[:2]
-            inner = f'''<div class="hk1">{esc(a)}{"，" if b else ""}</div><div class="hk2">{esc(b)}</div>
+            hfs = max(72, min(96, int(880 / (1.04 * (max(len(a) + 1, len(b)) or 1)))))   # 手機 390px 下主標 ≥30px（畫布 ≥84px 為目標）
+            inner = f'''<style>.hk1,.hk2{{font-size:{hfs}px !important}}</style><div class="hk1">{esc(a)}{"，" if b else ""}</div><div class="hk2">{esc(b)}</div>
 <div class="nums"><div class="n ben"><b>{len(ben)}</b><span>檔受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>檔承壓 ▼</span></div></div>'''
         elif role in ('ben', 'harm'):
             names = HF.names_of(lines[k]); cls = role
@@ -101,23 +102,30 @@ def build(variant, wd, date, outdir, lines=None):
         elif role == 'hz':
             tag = '短期' if k == roles['hz'][0] else ('中期' if len(roles['hz']) > 2 and k == roles['hz'][1] else '長期')
             body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k]); when = {'短期': '1 週內', '中期': '1–3 個月', '長期': '3 個月以上'}[tag]
-            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div><div class="kwbig">{esc(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", txt)) or "")}</div><div class="kwsub">{esc(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", txt))}</div>'
+            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div><div class="kwbig">{esc(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}</div>'
         elif role == 'disc':
             inner = '<div class="kwbig">僅供資訊參考<br>不構成投資建議</div>'
         else:
-            inner = f'<div class="kwbig">{esc(kwof(txt))}</div><div class="kwsub">{esc(txt)}</div>'
+            inner = f'<div class="kwbig">{esc(kwof(txt, k, off))}</div>'
         return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{dur:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
-    def kwof(txt):
-        sp = HF.pick_kw(txt, limit=2)
-        if sp: a, b = sp[0]; return txt[a:b]
-        c = [x for x in re.split(r'[，。；：]', txt) if x]; c0 = c[0] if c else txt; out = ''
-        for t in O.tokens(c0):
-            if len(out + t) > 8: break
+    def kwof(txt, k=None, off=0):
+        """關鍵詞（≤6 字）：先以整句 pick_kw（數字單位／英文代號／固定詞組），取落在本段範圍內者；沒有就取該句第一個；再沒有取最短完整子句（不在詞中間截斷）。"""
+        line = lines[k] if k is not None else txt
+        sp = HF.pick_kw(line, limit=3) if line else []
+        sp = [(a, b) for a, b in sp if b - a <= 6]
+        inseg = [x for x in sp if off <= x[0] < off + len(txt)]
+        pick = (inseg or sp or [None])[0]
+        if pick: return line[pick[0]:pick[1]]
+        cl = [x for x in re.split(r'[，。；：]', line) if 2 <= len(x) <= 8]
+        if cl: return min(cl, key=len)
+        out = ''
+        for t in O.tokens(txt):
+            if len(out + t) > 6: break
             out += t
-        return out or c0[:8]
+        return out or txt[:6]
     roles_of = {}
-    for i, (t0, dur, k, txt, ns) in enumerate(beats):
-        h, role = beat_html(i, t0, dur, k, txt); stage += h; roles_of[i] = role
+    for i, (t0, dur, k, txt, ns, off) in enumerate(beats):
+        h, role = beat_html(i, t0, dur, k, txt, off); stage += h; roles_of[i] = role
         T(f'tl.fromTo("#b{i}i",{{opacity:0,{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')
         T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
         if dur > 3.6 and roles_of[i] not in ('hook',): T(f'tl.to("#b{i}i",{{scale:1.06,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')   # 長 beat 內部再動一次，避免靜止 >4s
@@ -137,13 +145,13 @@ def build(variant, wd, date, outdir, lines=None):
 #top{background:#ffd400;color:#0b1d3a;padding:0 12px}#top .d{color:#0b1d3a !important;opacity:1 !important}
 .hk1,.hk2{white-space:nowrap;font-size:76px;font-weight:700;line-height:1.25;color:#fff;text-shadow:0 5px 0 #000}
 .hk2{color:#ffd400}
-.nums{display:flex;gap:28px;margin-top:40px}.n{flex:1;border-radius:24px;padding:18px 26px;display:flex;align-items:baseline;gap:14px}.n b{font-size:190px;line-height:1}.n span{font-size:54px;font-weight:700}
+.nums{display:flex;gap:28px;margin-top:40px}.n{flex:1;border-radius:24px;padding:18px 26px;display:flex;align-items:baseline;gap:14px}.n b{font-size:190px;line-height:1}.n span{font-size:64px;font-weight:700}
 .n.ben{background:#22c55e;color:#052e16}.n.harm{background:#ff3b30;color:#fff}
 .kwbig{font-size:132px;font-weight:700;color:#0b1d3a;background:#ffd400;padding:20px 36px;border-radius:12px;display:inline-block;line-height:1.2;box-shadow:12px 12px 0 #000}
-.kwsub{font-size:48px;color:#e2e8f0;margin-top:34px;line-height:1.45}
+.kwsub{font-size:56px;color:#f1f5f9;margin-top:34px;line-height:1.45}
 #strip{background:#ffd400;color:#0b1d3a}#strip b{background:#0b1d3a;color:#ffd400}
 .stk{background:#fff;color:#0b1d3a;border-left:22px solid;display:flex;align-items:center;gap:26px;padding:22px 30px;margin-bottom:22px;border-radius:10px}.stk.ben{border-color:#22c55e}.stk.harm{border-color:#ff3b30}
-.when b{font-size:96px;color:#ffd400}.when span{font-size:52px;margin-left:24px;color:#e2e8f0}.when{margin-bottom:26px}
+.when b{font-size:104px;color:#ffd400}.when span{font-size:60px;margin-left:24px;color:#e2e8f0}.when{margin-bottom:26px}
 ''',
  'B': '''
 .hk1,.hk2{white-space:nowrap;font-size:76px;font-weight:700;line-height:1.3;color:#d1fae5}.hk2{color:#fbbf24}
@@ -176,21 +184,21 @@ body:after{content:"";position:absolute;inset:0;background:repeating-linear-grad
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden;font-family:"NotoTC","Noto Sans CJK TC",sans-serif;color:{S['fg']}}}
 #root{{position:relative;width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden}}
-#top{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0']}px;width:{SAFE['x1'] - SAFE['x0']}px;height:70px;display:flex;align-items:center;justify-content:space-between;font-size:38px;font-weight:700;color:{S['acc']}}}
+#top{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0']}px;width:{SAFE['x1'] - SAFE['x0']}px;height:70px;display:flex;align-items:center;justify-content:space-between;font-size:46px;font-weight:700;color:{S['acc']}}}
 #top .d{{color:{S['fg']};opacity:.85;font-weight:400}}
 #bar{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 72}px;height:8px;background:{S['acc']};width:0;border-radius:4px}}
-#strip{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 100}px;width:{SAFE['x1'] - SAFE['x0']}px;padding:16px 24px;border-radius:14px;font-size:44px;font-weight:700;line-height:1.3;display:flex;gap:18px;align-items:center;opacity:0}}
-#strip b{{flex:none;padding:6px 18px;border-radius:10px;font-size:38px}}
+#strip{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 100}px;width:{SAFE['x1'] - SAFE['x0']}px;padding:16px 24px;border-radius:14px;font-size:52px;font-weight:700;line-height:1.3;display:flex;gap:18px;align-items:center;opacity:0}}
+#strip b{{flex:none;padding:6px 18px;border-radius:10px;font-size:44px}}
 .beat{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 320}px;width:{SAFE['x1'] - SAFE['x0']}px;height:610px;display:flex;align-items:center}}
 .beat .bi:not(.hook){{padding-left:{stage_left}px}}
 .beat .bi{{width:100%;opacity:0}}
 .beat .bi.hook{{align-self:flex-start;margin-top:-170px;position:relative}}
 .lt{{font-size:76px;font-weight:700;margin-bottom:16px}}.lt.ben{{color:{S['ben']}}}.lt.harm{{color:{S['harm']}}}
-.stk{{white-space:nowrap}}.stk .mk{{font-size:60px;font-weight:700}}.stk.ben .mk{{color:{S['ben']}}}.stk.harm .mk{{color:{S['harm']}}}.stk .nm{{font-size:72px;font-weight:700}}.stk .cd{{font-size:44px;opacity:.7}}
+.stk{{white-space:nowrap}}.stk .mk{{font-size:60px;font-weight:700}}.stk.ben .mk{{color:{S['ben']}}}.stk.harm .mk{{color:{S['harm']}}}.stk .nm{{font-size:72px;font-weight:700}}.stk .cd{{font-size:52px;opacity:.85}}
 .stk{{opacity:0}}
-.sub{{position:absolute;left:{SAFE['x0']}px;top:1210px;width:{SAFE['x1'] - SAFE['x0']}px;height:230px;display:flex;align-items:center;justify-content:center}}
-.sub p{{white-space:nowrap;background:{S['sub_bg']};color:#fff;font-size:52px;font-weight:700;line-height:1.38;padding:14px 20px;border-radius:18px;text-align:center;opacity:1}}
-#foot{{position:absolute;left:{SAFE['x0']}px;top:1450px;width:{SAFE['x1'] - SAFE['x0']}px;text-align:center;font-size:32px;color:{S['fg']};opacity:.8}}
+.sub{{position:absolute;left:{SAFE['x0']}px;top:1150px;width:{SAFE['x1'] - SAFE['x0']}px;height:250px;display:flex;align-items:center;justify-content:center}}
+.sub p{{white-space:nowrap;background:{S['sub_bg']};color:#fff;font-size:64px;font-weight:700;line-height:1.36;padding:12px 20px;border-radius:18px;text-align:center;opacity:1}}
+#foot{{position:absolute;left:{SAFE['x0']}px;top:1420px;width:{SAFE['x1'] - SAFE['x0']}px;text-align:center;font-size:40px;color:{S['fg']};opacity:1}}
 {css_variant}
 '''
     mas = f'<div id="mascot">{MASCOT}</div>' if variant == 'C' else ''
@@ -201,7 +209,7 @@ html,body{{width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden;font-f
 <div id="root" data-composition-id="root" data-width="{W}" data-height="{HT}" data-start="0" data-duration="{TOTAL:.3f}" data-fps="30">
 <div id="top"><span>全球衝擊雷達</span><span class="d">{date}</span></div><div id="bar"></div>
 {strip}{mas}{stage}{subs}
-<div id="foot">AI 彙整・旁白為 AI 合成語音・僅供參考，非投資建議</div>
+<div id="foot">AI 彙整與合成語音・僅供參考非投資建議</div>
 <audio id="nar" src="assets/all.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="0" data-volume="1"></audio>
 </div>
 <script src="assets/gsap.min.js"></script>

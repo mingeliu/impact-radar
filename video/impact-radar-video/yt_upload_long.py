@@ -7,7 +7,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.path.
 import yt_desc, platform_copy, voice_engine
 GAP = 0.35
 def main():
-    wd = os.path.abspath(sys.argv[1]); dry = '--dry-run' in sys.argv; mk = f'{wd}/yt_long.json'
+    wd = os.path.abspath(sys.argv[1]); dry = '--dry-run' in sys.argv; mk = f'{wd}/' + os.environ.get('LONG_MARK', 'yt_long.json')
     if os.path.exists(mk) and not dry: print('已上傳(marker)', open(mk).read()); return 0
     cfg = json.load(open(f'{wd}/long.json', encoding='utf-8')); lines = [l for l in open(f'{wd}/lines.txt', encoding='utf-8').read().split('\n') if l.strip()]
     durs = []

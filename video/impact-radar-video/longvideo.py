@@ -6,12 +6,12 @@ import os, sys, json, wave, html, shutil, subprocess, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 GAP = 0.35
 import opusvideo as O   # 重用 Shorts 的斷詞／落單字重排（jieba＋財經詞表＋balance）
-def sub_html(t, width=1060, height=640):
+def sub_html(t, width=1240, height=700):
     """以子句（逗號／頓號／分號後）為斷行單位：子句放得下就不拆，避免「交／期」「依／賴」；過長子句才交給 opusvideo.wrap（含落單字重排）。"""
     import re
     cl = [c for c in re.findall(r'[^，、；：]+[，、；：]?', re.sub(r'\s+', ' ', t).strip()) if c]
-    for fs in range(64, 45, -2):
-        if fs > 48 and max(O.tw(c, fs) for c in cl) > width: continue   # 優先縮字級讓每個子句都放得下一行
+    for fs in range(96, 69, -2):   # 2026-12-27 手機：字幕 60–88px（390px 寬直式約 12–18px、橫式全螢幕更大）
+        if fs > 70 and max(O.tw(c, fs) for c in cl) > width: continue   # 優先縮字級讓每個子句都放得下一行
         ls, cur = [], ''
         for c in cl:
             if O.tw(c, fs) > width:
@@ -61,18 +61,18 @@ def build(wd, date, outdir):
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1920px;height:1080px;background:#0b1220;overflow:hidden;font-family:"NotoTC","Noto Sans CJK TC",sans-serif;color:#f1f5f9}
 #root{position:relative;width:1920px;height:1080px;background:linear-gradient(135deg,#0b1220 0%,#111c33 100%);overflow:hidden}
-#hdr{position:absolute;left:0;top:0;width:1920px;height:110px;display:flex;align-items:center;justify-content:space-between;padding:0 80px;border-bottom:3px solid #fbbf24}
-#hdr .b{font-size:52px;font-weight:700;color:#fbbf24}#hdr .d{font-size:34px;color:#94a3b8}
-#bar{position:absolute;left:0;top:110px;height:6px;background:#fbbf24;width:0}
-.sub{position:absolute;left:80px;top:200px;width:1000px;height:640px;display:flex;align-items:center}
+#hdr{position:absolute;left:0;top:0;width:1920px;height:120px;display:flex;align-items:center;justify-content:space-between;padding:0 80px;border-bottom:3px solid #fbbf24}
+#hdr .b{font-size:60px;font-weight:700;color:#fbbf24}#hdr .d{font-size:44px;color:#cbd5e1}
+#bar{position:absolute;left:0;top:120px;height:6px;background:#fbbf24;width:0}
+.sub{position:absolute;left:60px;top:180px;width:1240px;height:700px;display:flex;align-items:center}
 .sub p{font-size:68px;line-height:1.55;font-weight:700;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
-#side{position:absolute;left:1200px;top:170px;width:640px;height:760px}
-.oi{display:flex;align-items:center;gap:22px;height:92px;font-size:40px;color:#94a3b8;border-bottom:1px solid #1e293b}.oi b{font-size:34px;color:#475569;width:52px}
-.pnl{position:absolute;left:1200px;top:170px;width:640px;height:790px;opacity:0}
-.pt{font-size:50px;font-weight:700;margin-bottom:26px}.pt.ben{color:#4ade80}.pt.harm{color:#f87171}
-.stk{border-radius:22px;padding:26px 32px;margin-bottom:24px;opacity:0}.stk.ben{background:#052e16;border:4px solid #16a34a}.stk.harm{background:#450a0a;border:4px solid #dc2626}
-.nm{font-size:56px;font-weight:700}.nm small{font-size:34px;color:#94a3b8;margin-left:18px;font-weight:400}.rs{font-size:32px;color:#cbd5e1;margin-top:10px;line-height:1.4}
-#foot{position:absolute;left:0;right:0;top:996px;text-align:center;font-size:30px;color:#94a3b8}
+#side{position:absolute;left:1360px;top:170px;width:520px;height:780px}
+.oi{display:flex;align-items:center;gap:22px;height:84px;font-size:46px;color:#cbd5e1;border-bottom:1px solid #1e293b}.oi b{font-size:40px;color:#94a3b8;width:62px}
+.pnl{position:absolute;left:1360px;top:170px;width:520px;height:790px;opacity:0}
+.pt{font-size:56px;font-weight:700;margin-bottom:20px}.pt.ben{color:#4ade80}.pt.harm{color:#f87171}
+.stk{border-radius:22px;padding:18px 28px;margin-bottom:18px;opacity:0}.stk.ben{background:#052e16;border:4px solid #16a34a}.stk.harm{background:#450a0a;border:4px solid #dc2626}
+.nm{font-size:60px;font-weight:700}.nm small{font-size:38px;color:#cbd5e1;margin-left:16px;font-weight:400}.rs{font-size:38px;color:#e2e8f0;margin-top:6px;line-height:1.3}
+#foot{position:absolute;left:0;right:0;top:985px;text-align:center;font-size:44px;color:#e2e8f0}
 '''
     doc = f'''<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>long {date}</title><style>{CSS}</style></head>
@@ -80,7 +80,7 @@ html,body{width:1920px;height:1080px;background:#0b1220;overflow:hidden;font-fam
 <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="{TOTAL:.3f}" data-fps="30">
 <div id="hdr"><span class="b">全球衝擊雷達・深度拆解</span><span class="d">{date}</span></div><div id="bar"></div>
 {subs}<div id="side">{outl}</div>{panels}
-<div id="foot">AI 彙整分析・旁白為 AI 合成語音・僅供資訊參考，非投資建議</div>
+<div id="foot">AI 彙整與合成語音・僅供參考非投資建議</div>
 <audio id="nar" src="assets/all.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="0" data-volume="1"></audio>
 </div>
 <script src="assets/gsap.min.js"></script>

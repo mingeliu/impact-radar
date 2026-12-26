@@ -50,10 +50,10 @@ def xlsx(D, path):
     w4.column_dimensions['A'].width = 120; wb.save(path)
 def page(D):
     def tbl(sid):
-        x = D[sid]; rows = ''.join(f"<tr><td>{r['ex']}</td><td>{r['pay']}</td><td class='n'>{r['cash']:g}</td></tr>" for r in reversed(x['rows'][-6:]))
+        x = D[sid]; _all = [f"<tr><td>{r['ex']}</td><td>{r['pay']}</td><td class='n'>{r['cash']:g}</td></tr>" for r in reversed(x['rows'][-6:])]; rows = ''.join(_all[:4]); more = (f"<details><summary>展開更早 {len(_all) - 4} 筆</summary><table>{''.join(_all[4:])}</table></details>" if len(_all) > 4 else '')
         up = ''.join(f"<li>已公告：{r['ex']} 除息，{r['pay']} 發放，每單位 {r['cash']:g} 元</li>" for r in x['upcoming']) or ''
         nxt = f"<p class='muted'>下一次除息尚未公告；依歷史除息月份（{'、'.join(str(m)+'月' for m in x['ex_months'])}）推估，<b>非公告</b>。</p>"
-        return f"<section class='card'><h3>{sid} {x['name']} <small>{x['freq']}</small></h3><ul>{up}</ul>{nxt}<table><tr><th>除息日</th><th>發放日</th><th>每單位現金配息(元)</th></tr>{rows}</table><p class='muted'>近12個月 {x['ttm_n']} 次，合計每單位 <b>{x['ttm_sum']:g}</b> 元</p></section>"
+        return f"<section class='card'><h3>{sid} {x['name']} <small>{x['freq']}</small></h3><ul>{up}</ul>{nxt}<table><tr><th>除息日</th><th>發放日</th><th>每單位現金配息(元)</th></tr>{rows}</table>{more}<p class='muted'>近12個月 {x['ttm_n']} 次，合計每單位 <b>{x['ttm_sum']:g}</b> 元</p></section>"
     cal = ''.join(tbl(s) for s in D)
     inputs = ''.join(f"<label>{s} {D[s]['name']}<input type='number' min='0' step='1' value='1000' data-id='{s}' data-sum='{D[s]['ttm_sum']}'></label>" for s in D)
     pm = json.dumps({s: D[s]['pay_months'] for s in D})
@@ -61,7 +61,7 @@ def page(D):
 <title>台股高股息 ETF 除息行事曆＋配息試算表（免費下載）｜全球衝擊雷達</title>
 <meta name="description" content="0056、00878、00919、0050、00918 的除息日、發放日、每單位配息歷史，附可下載 Excel 配息試算表與月現金流試算。歷史資料整理，非投資建議。">
 <link rel="canonical" href="{SITE}/etf-calendar/">
-<style>body{{font:16px/1.6 -apple-system,'Noto Sans TC',sans-serif;max-width:860px;margin:0 auto;padding:16px;background:#0f1218;color:#e8eaee}}a{{color:#ffd23f}}h1{{font-size:1.5rem}}.card{{background:#171c26;border:1px solid #2a3140;border-radius:10px;padding:12px 16px;margin:12px 0}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #2a3140;padding:4px 8px;text-align:left}}.n{{text-align:right}}.muted{{color:#9aa3b2;font-size:.9rem}}.btn{{display:inline-block;background:#ffd23f;color:#111;padding:10px 18px;border-radius:8px;font-weight:700;text-decoration:none;margin:4px 8px 4px 0}}label{{display:block;margin:6px 0}}input{{margin-left:8px;width:110px}}small{{color:#9aa3b2;font-weight:400}}.warn{{border-left:4px solid #ffd23f;padding-left:10px}}</style></head><body>
+<style>body{{font:16px/1.6 -apple-system,'Noto Sans TC',sans-serif;max-width:860px;margin:0 auto;padding:16px;background:#0f1218;color:#e8eaee}}a{{color:#ffd23f}}h1{{font-size:1.5rem}}.card{{background:#171c26;border:1px solid #2a3140;border-radius:10px;padding:12px 16px;margin:12px 0}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #2a3140;padding:4px 8px;text-align:left}}.n{{text-align:right}}.muted{{color:#9aa3b2;font-size:.9rem}}.btn{{display:inline-block;background:#ffd23f;color:#111;padding:10px 18px;border-radius:8px;font-weight:700;text-decoration:none;margin:4px 8px 4px 0}}label{{display:block;margin:6px 0}}input{{margin-left:8px;width:110px}}small{{color:#9aa3b2;font-weight:400}}.warn{{border-left:4px solid #ffd23f;padding-left:10px}}td,th{{white-space:nowrap}}th{{white-space:normal}}label{{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-size:16px}}input[type=number]{{font-size:16px;height:44px;width:8.5em;padding:0 10px;border-radius:8px;border:1px solid #2a3140;background:#0f1218;color:#e8eaee;text-align:right}}nav a{{display:inline-block;padding:12px 6px}}summary{{cursor:pointer;padding:10px 0;color:#ffd23f}}@media(max-width:480px){{body{{padding:12px}}h1{{font-size:1.6rem}}td,th{{padding:8px 6px}}}}</style></head><body>
 <nav><a href="/">全球衝擊雷達</a> · <a href="/trend/">新趨勢</a> · <a href="/about">關於</a></nav>
 <h1>台股高股息 ETF 除息行事曆＋配息試算表</h1>
 <p>整理 0056、00878、00919、0050、00918 的歷史除息日、發放日與每單位現金配息，附可下載的 Excel 試算表（輸入持有單位數，自動算近 12 個月配息與月現金流）。<b>免費下載，無需註冊。</b></p>

@@ -13,6 +13,7 @@
 - ✅ 2026-12-26 Threads 追蹤數 0：API `followers_count.total_value=0`，同一呼叫的 views 有值（12-24：121、12-25：147），非權限錯誤＝帳號目前確實 0 追蹤者（未能與 app 畫面交叉比對）。
 - ✅ 2026-12-26 改版成效追蹤地基：`posts.csv` 新增 `layout` 欄（renderer:style），可比較 redesign vs 舊風格；實際成效比較需累積樣本與 YT Analytics。
 - ✅ 2026-12-26 長片處理完成驗證：processingStatus=succeeded、PT3M16S、公開頁渲染（標題／頻道／說明／AI 標籤正常；播放器受資料中心 IP 的「確認不是機器人」牆擋，同環境對既有 Short 亦同）；自訂縮圖 API 403（頻道未電話驗證）→ 手動項，縮圖已備。
+- ✅ 2026-12-27 手機可讀性：量測＋放大字級（詳見 `docs/PHONE-READABILITY-20261227.md`）；長片改版 v2 重新上傳（https://youtu.be/Pjjc5xWVjG4），v1（qwJPQqYu404）設為私人；ETF 頁手機版修正。
 
 ## 待辦（依優先序）
 1. 新趨勢（14:00）專用版式（旁白為四維度結構，`redesign.py` 不適用；建議 A 大字卡＋C 吉祥物）。

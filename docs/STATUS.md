@@ -407,3 +407,9 @@
 - **長片驗證**：https://youtu.be/qwJPQqYu404 processingStatus=succeeded、PT3M16S；公開頁渲染正常（標題、頻道「智慧應用情報站」、說明、標題下方「AI」揭露標籤）；播放器被資料中心 IP 的「確認不是機器人」擋住（同環境對既有 Short 亦同，非本片問題）。自動縮圖是影片中段內容幀；自訂縮圖 `thumbnails.set` 回 403（頻道未電話驗證）→ 手動項已更新 `docs/MANUAL-STEPS.md`，縮圖已備 `docs/longform-thumb-20261226.png`。
 - **旁白清碼**：`narration.scrub_noise()`（備份 `narration.py.bak-20261226-code`）；regex 含「A:6」與「6 與 d3」型。12-26-e2 重建：旁白 9 行、標題、說明皆無殘碼，首句改為「更嚴格的審查…」不留無前文的「分級」；全部歷史事件（18 個）重建殘留 0。**已發布的 12-26-e2 影片未回修**（旁白已念出代碼）。
 - **每日優化續清**：見 `docs/DAILY-OPTIMIZE.md`（xlsx 公式實算、Threads 回覆佇列 timer、Threads 追蹤數 0 的證據、posts.csv layout 欄、長片驗證）。
+
+## 手機可讀性修正（2026-12-27，task_96be308ce5de）— 詳見 `docs/PHONE-READABILITY-20261227.md`
+- **量測**（`phone_check.py`，headless Chrome 實量字級×手機寬/畫布寬；無實機）：晨報 A 版在 390px 寬有 6 項不足（字幕 18.8px、主標 27.4px、代碼／結論條 15.9px、頂部 13.7px、頁尾 11.6px），已放大（字幕 64px→23.1px、主標≥84px→30.3px、頁尾 40px→14.4px…）、字幕每行 ≤11 字、底板不透明 .92，修後 0 項不足；安全區外溢 0。順手修關鍵詞卡（整句關鍵詞 ≤6 字，不再截斷片段）、移除與字幕重疊的小字。已整合產線（`redesign.py` 為晨報 05:30 所用）；實渲染 `make_video(...,'RA')` 成功、-16.0 LUFS。
+- **長片**：字幕 68–96px、側欄縮窄、頁尾 44px；橫式全螢幕（844px）全部達標，直式內嵌字幕 13.8px（差 0.2px，物理限制，建議橫放）。**重新渲染並上傳 v2：https://youtu.be/Pjjc5xWVjG4（public，API 回讀 public／uploaded／zh-TW）；v1 `qwJPQqYu404` 設為 private（可逆，未刪除）。** 縮圖放大字級；自訂縮圖仍待頻道電話驗證。
+- **ETF 落地頁**：手機版修正日期折行、輸入框 25→46px 高、導覽 24→50px 高、歷史表預設 4 筆其餘收合（頁高 4473→3936px）；無橫向溢出。
+- **未完成**：無實機驗證（只有計算字級＋縮圖目視）；門檻是我自訂；舊 30 風格（新趨勢仍在用）未做手機量測；v2 上傳後的處理完成與公開頁渲染待驗；原長片 v1 的 0 觀看紀錄隨 private 保留。
