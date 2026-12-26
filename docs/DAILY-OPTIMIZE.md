@@ -7,14 +7,21 @@
 - ✅ 2026-12-26 `metrics_long.csv` 同日重複列：`collect.py` 同日重跑改覆寫；歷史已去重（3104→672 列）。
 - ✅ 2026-12-26 `vendor/jieba` 未入 git：見 `video/impact-radar-video/VENDOR.md` 的重建指令。
 
+- ✅ 2026-12-26 旁白內文清碼：`narration.scrub_noise()` 整句剔除含亂碼代碼的摘要句（說明欄同步），`CODE_NOISE` 同時涵蓋「A:6」與「6 與 d3」型；對 out/ 全部 18 個歷史事件重建，原稿含亂碼 1 則，清後殘留 0；12-26-e2 實測旁白／標題／說明皆無「A:6／D:3」。
+- ✅ 2026-12-26 xlsx 公式實算：`verify_xlsx.py`（formulas 庫）實算「試算」E5:E9＝4936／3340／4130／1600／5180、合計 19186（與獨立手算一致）；「月現金流試算」78 條公式無錯誤，12 個月合計加總＝19186。
+- ✅ 2026-12-26 Threads 回覆佇列排程：`impact-radar-threads-queue.timer` 每日 08:15 只 fetch＋擬稿（絕不送出），待處理數寫 `social-publish/reply_queue/PENDING.txt`；通知目前只有該檔與 journal（未接外部通知）。
+- ✅ 2026-12-26 Threads 追蹤數 0：API `followers_count.total_value=0`，同一呼叫的 views 有值（12-24：121、12-25：147），非權限錯誤＝帳號目前確實 0 追蹤者（未能與 app 畫面交叉比對）。
+- ✅ 2026-12-26 改版成效追蹤地基：`posts.csv` 新增 `layout` 欄（renderer:style），可比較 redesign vs 舊風格；實際成效比較需累積樣本與 YT Analytics。
+- ✅ 2026-12-26 長片處理完成驗證：processingStatus=succeeded、PT3M16S、公開頁渲染（標題／頻道／說明／AI 標籤正常；播放器受資料中心 IP 的「確認不是機器人」牆擋，同環境對既有 Short 亦同）；自訂縮圖 API 403（頻道未電話驗證）→ 手動項，縮圖已備。
+
 ## 待辦（依優先序）
 1. 新趨勢（14:00）專用版式（旁白為四維度結構，`redesign.py` 不適用；建議 A 大字卡＋C 吉祥物）。
-2. 選題階段過濾上游亂碼代碼事件（如「A:6與D:3」）；目前只守標題，旁白內文仍會念。
+2. 選題階段過濾上游亂碼事件：標題與旁白已清碼，但事件本身若整篇都是亂碼（`code_noise_kept`）仍會產出，需在選題階段直接丟棄。
 3. 晨報事件選題是否注入熱門／重大題材（如央行 AI 鬧錢荒）：需決策，未改 O1 prompt。
 4. 改版後成效追蹤：A 版 vs 舊風格的 avg view %／views_7d（需 YT Analytics API；先用 Data API 觀看數）。
-5. Threads 回覆草稿佇列：排進 timer（fetch/draft）＋有新待核准時通知；對照 wiki 的人工核准規格。
-6. ETF 頁：email 名單收集（需選服務；Worker＋DO 可自建，要先定隱私政策）；xlsx 公式實算驗證（本機無 LibreOffice）。
+5. Threads 回覆草稿佇列：接外部通知（目前僅 PENDING.txt）；對照 wiki 的人工核准規格。
+6. ETF 頁：email 名單收集（需選服務；Worker＋DO 可自建，要先定隱私政策）。
 7. 長片：第 2 支起的腳本自動化（由 deep 報告生成）、縮圖、週更節奏；觀察首支數據再決定。
 8. 新趨勢輪替的 30 款風格僅抽驗 6 款、無手機實機驗證。
-9. Threads 追蹤數回 0 的驗證；YT viewed-vs-swiped（需 Analytics API）。
+9. YT viewed-vs-swiped（需 Analytics API）。
 10. 需使用者動手：YT Analytics API 啟用與重授權；IG／Threads／YT 簡介連結、FB 置頂；FB Page token 是否輪替。

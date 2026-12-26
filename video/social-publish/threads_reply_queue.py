@@ -2,7 +2,7 @@
 """Threads 半自動回覆草稿佇列（2026-12-26）。紅線：官方 API、**只有人工核准過的草稿才會送出**、不主動找他人互動（只回覆自己貼文下的留言）、每日上限、AI 揭露。
 流程：fetch（抓自己近 N 天貼文下他人留言→pending）→ draft（規則草稿，不確定就不擬稿，標 needs_human）→ 人工 list／approve／edit／reject → send（只送 approved，需 THREADS_REPLY_CONFIRM=yes-send）。
 佇列檔 reply_queue/queue.jsonl（一列一則，狀態 pending|approved|rejected|sent|failed）；token 讀 ~/.threads_token，不印出。
-用法: threads_reply_queue.py fetch [天數=7] | draft | list [狀態] | approve ID | edit ID "新文字" | reject ID | send [--dry]"""
+用法: threads_reply_queue.py fetch [天數=7] | draft | daily | list [狀態] | approve ID | edit ID "新文字" | reject ID | send [--dry]"""
 import os, sys, json, time, urllib.request, urllib.parse, urllib.error
 H = os.path.dirname(os.path.abspath(__file__)); Q = f'{H}/reply_queue'; QF = f'{Q}/queue.jsonl'; os.makedirs(Q, exist_ok=True)
 DAILY_MAX = 10; SUFFIX = '（AI 協助草稿・人工核准）'
@@ -74,6 +74,9 @@ def main():
         elif c == 'reject': r['status'] = 'rejected'
         else: r['draft'] = a[2]; r['note'] = 'edited_by_human'
         save(rows); print('ok', r['status'])
+    elif c == 'daily':   # timer 用：抓留言＋擬稿（絕不送出），並把待人工處理數寫到 reply_queue/PENDING.txt
+        fetch(7); draft(); rows = load(); n = sum(1 for r in rows if r['status'] == 'pending'); ok = sum(1 for r in rows if r['status'] == 'pending' and r['draft'])
+        open(f'{Q}/PENDING.txt', 'w').write(f"{time.strftime('%F %T')} 待處理 {n} 則（已有草稿 {ok}）；人工審核：threads_reply_queue.py list pending / approve ID / send\n"); print(open(f'{Q}/PENDING.txt').read().strip())
     elif c == 'send': send('--dry' in a)
     else: print(__doc__)
 if __name__ == '__main__': main()

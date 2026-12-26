@@ -86,12 +86,14 @@ def posts_table(K, snap, fbig):
         sched = '14:00(起跑,約14:20發布)' if trend else SLOT.get(suf, '')
         batch = f"{date}-{'PM-trend' if trend else 'AM'}"
         p = snap['videos'].get(k, {})
+        try: _vm = json.load(open(f"{v['base']}/state/{k}.video.json")); layout = f"{_vm.get('renderer', '')}:{_vm.get('style', '')}"
+        except Exception: layout = ''
         def add(plat, typ, link, actual, ai, cid=None, cl=None):
             a = _iso8(actual) if actual else None
             dly = ''
             if a and not trend and sched and date >= '2026-12-26':
                 h, m = map(int, sched.split(':')); dly = round((a - datetime.datetime(a.year, a.month, a.day, h, m, tzinfo=tz)).total_seconds() / 60, 1)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai, layout=layout))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}

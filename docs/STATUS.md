@@ -402,3 +402,8 @@
 - **⑤ 首支長片已上傳公開**：https://youtu.be/qwJPQqYu404 （標題「谷歌 AI 供應鏈平台上線：廣達、緯創承壓？精誠、安碁受惠？深度拆解」，16:9、3:15）。API 回讀：privacyStatus=public、uploadStatus=uploaded、defaultAudioLanguage=zh-TW；說明含章節時間碼、完整報告連結（UTM）、ETF 導流連結（`/etf-calendar/go/yt/`）、AI 揭露、免責；`containsSyntheticMedia=true`（可寫不可讀）。oEmbed 200；上傳當下仍在處理（duration P0D），**處理完成後的公開頁渲染／縮圖未驗證**。腳本 `yt_upload_long.py`、marker `out/long-2026-12-26-adk/yt_long.json`。
 - **其他**：0050 分割備註已查證並改正（元大投信公告 1 拆 4 受益權單位分割，2025-06-18 恢復交易）；ETF 頁每日更新 timer（`impact-radar-etf.timer` 06:20）；`metrics_long.csv` 同日覆寫＋歷史去重；`docs/MANUAL-STEPS.md`（IG／Threads／YT 簡介連結、FB 置頂等 API 做不到的手動步驟）；`docs/DAILY-OPTIMIZE.md`（P1/P2 未完成項待辦，逐日清）。
 - **video-quality-fix 完成狀態**：①末行落單字＝完成（110 段歷史文字×3 版面 77→0；改版字幕孤字 0）；②英文詞截斷（Anthropi）＝完成（整詞比對）；③6 檔卡片理由貼底／字太小＝完成（≥5 檔隱藏理由；合成 6+6 檔 6 款實渲染驗證）；④標題跨行斷詞＝完成（jieba＋財經詞表；真實 3 檔實渲染；改版字幕以子句斷行）；⑤封面＝完成（完整結論句、自適應字級）；⑥標題截斷＝完成（hook 一律結論句）；⑦清碼＝**標題完成、旁白內文未**（上游亂碼代碼仍會被念）；⑧版式／響度＝晨報改 A 版型、-16 LUFS（見上節）。**仍未完成**：新趨勢仍走 30 款輪替，僅抽驗 6 款、無手機實機；`vendor/jieba` 不入 git（重建見 `VENDOR.md`）；事件列在舊風格仍只顯示關鍵字。
+
+## 後續施工（2026-12-26，task_fe2558bee59a）
+- **長片驗證**：https://youtu.be/qwJPQqYu404 processingStatus=succeeded、PT3M16S；公開頁渲染正常（標題、頻道「智慧應用情報站」、說明、標題下方「AI」揭露標籤）；播放器被資料中心 IP 的「確認不是機器人」擋住（同環境對既有 Short 亦同，非本片問題）。自動縮圖是影片中段內容幀；自訂縮圖 `thumbnails.set` 回 403（頻道未電話驗證）→ 手動項已更新 `docs/MANUAL-STEPS.md`，縮圖已備 `docs/longform-thumb-20261226.png`。
+- **旁白清碼**：`narration.scrub_noise()`（備份 `narration.py.bak-20261226-code`）；regex 含「A:6」與「6 與 d3」型。12-26-e2 重建：旁白 9 行、標題、說明皆無殘碼，首句改為「更嚴格的審查…」不留無前文的「分級」；全部歷史事件（18 個）重建殘留 0。**已發布的 12-26-e2 影片未回修**（旁白已念出代碼）。
+- **每日優化續清**：見 `docs/DAILY-OPTIMIZE.md`（xlsx 公式實算、Threads 回覆佇列 timer、Threads 追蹤數 0 的證據、posts.csv layout 欄、長片驗證）。

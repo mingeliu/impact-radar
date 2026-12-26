@@ -116,8 +116,21 @@ def parse(text):
     sents = good[:1] + path if path else good[:2]   # 有傳導路徑就取代第二句摘要（長度不變）
     return dict(title=title, hook=hook, summary=summ, summary_sents=sents, benefit=ben, harm=harm, horizons=hz)
 
+def scrub_noise(p):
+    """旁白／說明內文清碼（2026-12-26）：含上游亂碼代碼（如「A:6與D:3」）的摘要句整句剔除；全部句子都含亂碼時保留原樣並標 p['code_noise_kept']。標題另由 meta() 處理。"""
+    sents = p['summary_sents']; keep = [x for x in sents if not has_code_noise(x)]
+    p['code_noise_dropped'] = len(sents) - len(keep)
+    if keep and len(keep) < len(sents):
+        if keep[0].startswith('分級審查'): keep[0] = '更嚴格的審查' + keep[0][4:]   # 剔除含代碼句後，首句不留無前文的「分級」
+        p['summary_sents'] = keep; p['summary'] = ''.join(x if x.endswith(('。', '！', '？')) else x + '。' for x in keep)
+    elif not keep: p['code_noise_kept'] = True
+    # 摘要尾端若殘留含亂碼的個股理由等，說明欄再保險剔除
+    if has_code_noise(p.get('summary', '')) and keep:
+        p['summary'] = ''.join(x for x in re.findall(r'[^。！？]+[。！？]?', p['summary']) if not has_code_noise(x))
+    return p
+
 def build(text):
-    p = parse(text)
+    p = scrub_noise(parse(text))
     if not p['hook'] or not p['summary_sents'] or not p['benefit'] or not p['harm'] or len(p['horizons']) < 3:
         raise ValueError(f"事件欄位不完整: hook={bool(p['hook'])} sum={len(p['summary_sents'])} ben={len(p['benefit'])} harm={len(p['harm'])} hz={len(p['horizons'])}")
     lines = [p['hook'].rstrip('。') + '？' if not p['hook'].endswith(('？', '。')) else p['hook']] + p['summary_sents'] \
@@ -140,7 +153,7 @@ def impact_hook(p, maxc=20):
         if t and len(t) <= maxc: return t
     return None
 
-CODE_NOISE = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]\s?[:：]\s?\d{1,2}(?![A-Za-z0-9])')   # 2026-12-26：上游亂碼式代碼（如「A:6與D:3分級」）觀眾看不懂
+CODE_NOISE = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]\s?[:：]\s?\d{1,2}(?![A-Za-z0-9])|(?<![A-Za-z0-9])\d{1,2}\s?[與及和、]\s?[A-Za-z]\d{1,2}(?![A-Za-z0-9])')   # 2026-12-26：上游亂碼式代碼（如「A:6與D:3分級」）觀眾看不懂
 def has_code_noise(t): return bool(CODE_NOISE.search(t or ''))
 
 def meta(p, date, lines):
