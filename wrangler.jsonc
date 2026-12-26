@@ -1,0 +1,10 @@
+{
+  // 點擊計數 Worker（2026-12-26 上線；說明見 docs/STATUS.md）。hermes build_static_site 保留清單含本檔
+  "name": "impact-radar",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/etf-calendar/go/*", "/etf-calendar/etf-dividend-*", "/_stats"] },
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "Counter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
+  "vars": { "STATS_HASH": "4887026be1d3a9590e2f9b5e6c3a3bd8754fcedf866e3a4f3cce3da0e3942d94" }
+}
