@@ -106,6 +106,13 @@ def posts_table(K, snap, fbig):
         with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
             w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     return len(rows)
+def clicks():
+    """點擊計數 Worker（video/click-counter）：GET /_stats?t=token → 每日×事件×通路×bot；Worker 未上線（404／403）回 {}＝缺口。"""
+    try:
+        t = open(f'{A}/.click_token').read().strip()
+        r = json.load(urllib.request.urlopen('https://impact-radar.mingeliu.workers.dev/_stats?' + urllib.parse.urlencode(dict(t=t)), timeout=30))
+        return r.get('rows', [])
+    except Exception as e: print('點擊計數 Worker 未就緒', type(e).__name__); return []
 def experiment(k, v, yt):
     base = v['base']; meta = {}
     try: meta = json.load(open(f"{base}/out/{k}/meta.json", encoding='utf-8'))
@@ -155,6 +162,10 @@ def main():
         for plat, d in acc.items():
             for m, val in (d or {}).items():
                 if isinstance(val, (int, float)): w.writerow([TODAY, '_account', plat, m, val])
+    ck = clicks()
+    if ck:
+        with open(f'{A}/clicks_long.csv', 'w', newline='') as f:
+            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n']] for r in ck])
     have = set()
     if os.path.exists(f'{A}/experiments.jsonl'): have = {json.loads(l)['key'] for l in open(f'{A}/experiments.jsonl') if l.strip()}
     n = 0
