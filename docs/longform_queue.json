@@ -28,13 +28,13 @@
    "mode": 1,
    "lane": "long",
    "status": "pending",
-   "title": "月領 4 萬要存幾張 00878？",
+   "title": "月領 4萬要存幾張 00878？配息縮水本金要多近一倍",
    "plan": "《月領 4 萬要存幾張 00878？》用自家 ETF 試算表數據做三情境試算長片，導流除息行事曆",
    "source_title": "存到幾張ETF，才敢不上班？月花4萬、6萬、8萬，一次算清楚",
    "source_url": "https://youtu.be/riX8Ig1AFO0",
    "outlier": "197.8x",
    "generator": "calc_etf",
-   "video_id": null,
+   "video_id": "rb15c6Fbh_U",
    "publish_date": "2026-12-27",
    "params": {
     "etf": "00878",
@@ -45,7 +45,8 @@
     ]
    },
    "priority": 1,
-   "note": "首支（2026-12-27 19:00）"
+   "note": "首支（2026-12-27 19:00）",
+   "publish_at": "2026-12-27T19:00:00+08:00"
   },
   {
    "rank": 3,
