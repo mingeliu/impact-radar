@@ -4,6 +4,9 @@ check(wav_path) -> dict(flag, f0_out, max_spec, long_pause, reasons)
  - max_spec：1.5 s 窗（步 0.75 s，排除首窗）長期頻譜對整句的 RMS 距離(dB)；>=10 視為音色漂移
  - long_pause：句內 >=0.9 s 的靜音（標點正常停頓約 0.3–0.55 s）
 閾值依 2026-12-23 前 4 句實測：rate 1.0/1.02 全不觸發、rate 1.05 四句 F0 觸發。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(1, 99))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import numpy as np, soundfile as sf
 from scipy.signal import resample_poly, stft
 F0_OUT_MAX = 6; SPEC_MAX = 10.0; PAUSE_MAX = 0.9

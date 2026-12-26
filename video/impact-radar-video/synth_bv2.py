@@ -3,6 +3,9 @@
 介面同 synth_fixed.py：synth_bv2.py LINES.txt OUTDIR START [VOICE]（VOICE 忽略，音色固定為參考音檔）→ OUTDIR/NNNN.wav（16 kHz 單聲道，-24 LUFS、peak<=-3 dBFS）。
 用 ~/work/tts-env/bertvits2pp/venv 的 python、cwd=repo 執行（HF_HUB_OFFLINE=1）。每句：合成(max_chars=48、length_scale=0.67)→去直流＋15/40ms 淡入出→重取樣 16k→正規化。
 QC（BV2_QC=1）：tts_qc.check 旗標則換 torch seed 重合成（每句最多 3 次、全 run 上限 BV2_QC_RETRY_TOTAL），皆異常取最佳；任何例外 → 非 0 結束（由呼叫端退回 BlueMagpie）。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(3, 3))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 ROOT = os.path.expanduser('~/work/tts-env/bertvits2pp')

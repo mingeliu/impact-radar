@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 產線真跑唯讀查核（%i；只讀、不發布、不補發；有 FAIL 時 Telegram 通知擁有者）
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/verify_run.py %i --notify
+TimeoutStartSec=10min
+SuccessExitStatus=0 1

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """回改 YouTube 說明欄的 AI 揭露句為實際引擎並回讀（2026-12-25）。用法: yt_fix_disclosure.py bv2|bluemagpie VIDEO_ID...
 需 OAuth 含 youtube.force-ssl（yt_auth_url.py --manage → yt_auth_exchange.py）。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(2, 99))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, subprocess, tempfile, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import voice_engine as V, yt_desc as Y
 eng, ids = sys.argv[1], sys.argv[2:]; t = Y.tok()

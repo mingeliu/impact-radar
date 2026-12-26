@@ -4,6 +4,9 @@
 憑證: ~/.yt_oauth.json = {"client_id","client_secret","refresh_token"}（本體不入庫；不存在則跳過並記錄，rc=0）
 標題含 #Shorts、說明含網站連結+AI 揭露+免責、status.containsSyntheticMedia=true（YouTube 合成內容揭露欄位）。
 privacy 取 config.json yt_privacy（預設 private，確認後改 public）。防重複: state/DATE.yt.json。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--dry-run'}, pos=(1, 1), pos_re=[_g.DATE])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, json, urllib.request, urllib.parse, urllib.error
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__)); OAUTH = os.path.expanduser('~/.yt_oauth.json')

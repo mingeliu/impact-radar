@@ -5,6 +5,9 @@
 - 所有 marker/staging 以 KEY=DATE-trend 為鍵，與每日影音（03:40，key=DATE）完全分離：state/KEY.video.json、KEY.yt.json、hermes staging/KEY/{fb_reel_posted,fb_feed_posted}.txt。
 - 失敗只寫 logs/alerts.log（並附記每日產線 alerts.log），不影響其他產線；已發的步驟靠 marker 不重發。
 用法：trend_video_daily.py [DATE] [--force] [--no-publish] [--stop-after fetch|lines|tts]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--force', '--no-publish'}, value_flags={'--stop-after'}, pos=(0, 1), pos_re=[r'\d{4}-\d{2}-\d{2}'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, json, re, subprocess, time, shutil, glob, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 HOME = os.path.expanduser('~'); PROD = f'{HOME}/work/impact-radar-video'; HF = f'{HOME}/work/impact-radar-video-hyperframes'; HC = f'{HOME}/hf-home'

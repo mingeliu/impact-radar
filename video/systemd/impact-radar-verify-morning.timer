@@ -1,0 +1,8 @@
+[Unit]
+Description=產線唯讀查核 morning 每日 08:10
+[Timer]
+OnCalendar=*-*-* 08:10:00
+Unit=impact-radar-verify@morning.service
+Persistent=false
+[Install]
+WantedBy=timers.target

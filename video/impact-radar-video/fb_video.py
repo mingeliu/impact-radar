@@ -2,6 +2,9 @@
 """本機轉發器：把影片+meta 送到 hermes staging，並在 hermes 端執行 fb_video_publish.py（Page token 永遠只在 hermes）。
 預設 dry-run。真發需同時: config.json fb_mode=publish、env FB_VIDEO_CONFIRM=yes-publish、參數 --publish（使用者核准前不啟用）。
 用法: fb_video.py DATE [--publish]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--publish'}, pos=(1, 1), pos_re=[_g.DATE])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, json, re, glob, subprocess
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__)); H = 'HERMES_USER@HERMES_HOST'; RD = 'video_publish'

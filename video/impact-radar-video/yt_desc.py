@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """YouTube 說明欄讀／改（2026-12-25 揭露修正用）。用法: yt_desc.py get VIDEO_ID... | set VIDEO_ID NEWDESC_FILE。不印任何 token。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(2, 99), first_in={'get', 'set'})   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, json, os, urllib.request, urllib.parse, urllib.error
 o = json.load(open(os.path.expanduser('~/.yt_oauth.json')))
 def tok():

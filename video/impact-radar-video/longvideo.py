@@ -2,6 +2,9 @@
 """YT 長片（16:9 1920x1080）試點渲染器（2026-12-26）。與 Shorts 產線完全分開，不被 pipeline／timer 呼叫。
 輸入 WD/{lines.txt, wav/NNNN.wav(16k mono), long.json(chapters[{title,n}], benefit/harm[(名稱,代碼,理由)])} → WD/long/index.html → hyperframes 渲染 → WD/video_long.mp4。
 用法: longvideo.py WD DATE [--no-render]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(2, 2))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, wave, html, shutil, subprocess, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 GAP = 0.35

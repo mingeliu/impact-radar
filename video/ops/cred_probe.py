@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """hermes 端憑證活性探測（~/.hermes/scripts/cred_probe.py）。失效者印 [FAIL] 並回傳 1；不輸出任何憑證值。由 claude-a1 cred_watch.py 每日經 ssh 呼叫。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location("cli_guard", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "cli_guard.py")); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == "__main__": _g.guard(__doc__, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, re, sys, subprocess, urllib.request, urllib.error
 def load(p):
     e = {}

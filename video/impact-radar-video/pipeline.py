@@ -8,7 +8,7 @@ import argparse, fcntl, json, os, re, shutil, subprocess, sys, time, hashlib
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser('~')
-CFG = dict(host='HERMES_USER@100.103.200.73',
+CFG = dict(host='HERMES_USER@HERMES_HOST',
            vault='/home/HERMES_USER/my_knowledge_vault/global_impact_radar',
            bm_py=f'{HOME}/work/tts-env/bm/venv6/bin/python', bm_synth=f'{HOME}/work/tts-env/bm/repo/scripts/synth.py',
            mem_max='6500M', synth_timeout=3600, yt_oauth=f'{HOME}/.yt_oauth.json',

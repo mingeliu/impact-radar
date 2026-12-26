@@ -1,0 +1,12 @@
+#!/bin/bash
+# git pre-push：推送前檢查 Workers Build 單次新增資產預算（video/tools/check_asset_budget.py）。超限擋下；ALLOW_BIG_ASSETS=1 可放行。安裝：video/tools/install_hooks.sh
+ROOT=$(git rev-parse --show-toplevel); CHK="$ROOT/video/tools/check_asset_budget.py"; [ -f "$CHK" ] || exit 0
+Z=0000000000000000000000000000000000000000
+while read lref lsha rref rsha; do
+  [ "$lsha" = "$Z" ] && continue                       # 刪分支
+  base="$rsha"; [ "$rsha" = "$Z" ] && base=$(git merge-base origin/main "$lsha" 2>/dev/null || echo origin/main)
+  out=$(python3 "$CHK" --repo "$ROOT" --base "$base" --head "$lsha" 2>&1); rc=$?
+  echo "[asset-budget] $out" >&2
+  [ $rc -ne 0 ] && { echo "[asset-budget] 推送被擋（$lref）。放行：ALLOW_BIG_ASSETS=1 git push …" >&2; exit 1; }
+done
+exit 0

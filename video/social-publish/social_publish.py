@@ -8,6 +8,9 @@
 公開網址：把影片推到 mingeliu/impact-radar 的孤兒分支 media（每次單一 commit、強制覆蓋；發完清空），
   取 https://raw.githubusercontent.com/mingeliu/impact-radar/media/KEY.mp4。
 各平台獨立、marker 防重複（state/KEY.threads.json、KEY.ig.json）；任何失敗只寫 alerts.log，回傳碼 0/1 由呼叫端當 alert。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--publish', '--probe-container'}, value_flags={'--input'}, pos=(2, 2))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, json, time, base64, subprocess, urllib.request, urllib.parse, urllib.error
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__)); H = 'HERMES_USER@HERMES_HOST'; RD = 'video_publish'

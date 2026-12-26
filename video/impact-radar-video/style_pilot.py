@@ -2,6 +2,9 @@
 """風格試點（不發布、不寫 state/marker、不寫正式 log）。
 用法: style_pilot.py SRC_DIR DATE OUT_ROOT SID... [--build-only]
 SRC_DIR 需有 04_final.txt、lines.txt、wav/；輸出 OUT_ROOT/SID/{video.mp4,s<SID>/index.html}、OUT_ROOT/metrics.json"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--build-only'}, pos=(0, 99))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import glob, json, os, shutil, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import pipeline as P, loudness, style_themes, opusvideo

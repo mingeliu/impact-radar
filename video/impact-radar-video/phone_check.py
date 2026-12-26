@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """手機可讀性量測（2026-12-27）：以 headless Chrome 量 composition 內各文字元素的實際字級，換算成手機寬度（預設 390 css px）上的字級，對照門檻。
 用法: phone_check.py index.html 畫布寬(1080|1920) [手機寬=390]   門檻：字幕>=22px、主標>=30px、數字>=48px、次要文字>=16px、頁尾聲明>=13px（皆為手機 css px）"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(2, 3))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, re, json, html, subprocess
 sys.path.insert(0, '/home/ccagent/work/impact-radar-video'); import pipeline as P
 f, W = sys.argv[1], int(sys.argv[2]); PH = int(sys.argv[3]) if len(sys.argv) > 3 else 390; H = int(1920 if W == 1080 else 1080)

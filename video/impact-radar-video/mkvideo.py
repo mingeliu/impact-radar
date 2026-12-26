@@ -1,6 +1,9 @@
 #!/usr/bin/env python3 -I
 """合成 1080x1920 直式影片：hero 圖 + 逐句字幕 + BlueMagpie 旁白。
 用法: mkvideo_bm.py LINES_TXT WAV_DIR HERO_PNG OUT_MP4 WORKDIR"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(5, 5))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, wave, time, subprocess, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import imageio_ffmpeg

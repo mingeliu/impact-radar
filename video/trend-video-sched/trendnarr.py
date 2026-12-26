@@ -1,6 +1,9 @@
 #!/usr/bin/env python3 -I
 """新趨勢影音 旁白組稿（規則式，不呼叫 LLM）：鉤子 + 四維度×(標題句+內文句) + 結尾。
 輸入 trend_page.parse_trend() 的 dict；輸出 lines（一行一句，已 sanitize）與 roles。每句 <= MAXC 字，於子句邊界截斷，保證以句號收尾。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(1, 1))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import re, sys, os
 sys.path.insert(0, os.path.expanduser('~/work/impact-radar-video'))
 MAXC = 56          # 每句上限（FB Reels 需 ≤90 秒，整支約 400 字內）

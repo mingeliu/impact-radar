@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """退路故意失敗實測（不發布、不寫 state、不寫正式 log）。用法: style_fallback_test.py SRC_DIR DATE OUTDIR [SID] [SID]
 情境 A：風格版面產生丟例外 → 應退回 01 opuscar 實際出片。情境 B：風格＋opuscar＋HyperFrames 全壞 → 靜態版。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(3, 4))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import pipeline as P, style_themes, opusvideo, hfvideo

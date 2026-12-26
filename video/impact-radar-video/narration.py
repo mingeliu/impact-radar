@@ -2,6 +2,9 @@
 """由 04_final.txt 第一則事件組旁白（一行一句）與影片 meta。
 用法: narration.py 04_final.txt DATE OUT_DIR   → OUT_DIR/lines.txt、OUT_DIR/meta.json
 旁白=鉤子+摘要第1句+核心影響傳導路徑（無則摘要第2句）+受益股名+受害股名+影響時序3句+免責；只唸股名不唸代碼/股價。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(3, 3))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, re, json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = 'https://impact-radar.mingeliu.workers.dev'

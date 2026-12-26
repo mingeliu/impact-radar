@@ -35,6 +35,10 @@
 4. **2026-12-22 驗新時程**：06:00 產製（`state/DATE.video.json`、`DATE-e2`、`DATE-e3`）、06:30 主文（`fb_main_0630.log`、`fb_posted_main.txt`）、07:10／07:25／07:40 各則四平台影音（`logs/pipeline.log`）；03:00 log 應見 `[DEFER]`。08:00／11:00 文字貼文已停用（crontab 註解）。
 5. 重發 Threads token，並刪除 `~/.fb_page_token_new`、`~/.fb_app_secret`（見未解 1；刪除前確認備份已含所需憑證）。
 
+## 2026-12-27 入口守門／Build 資產上限／真跑查核（task_7e944551e774）
+- 結果：產線入口全數加 `cli_guard`（`--help`/未知參數零副作用）；Build 資產上限檢查＋pre-push hook；唯讀查核 `verify_run.py` 與兩個 timer（08:10／15:05）。細節與證據見 `docs/CLI-GUARD-AND-VERIFY.md`。
+- 未完成／待觀察：12-27 05:30（RA）與 14:00（RT）首次真跑，結果待 08:10／15:05 查核報告；Build 失敗根因仍未確認，上限 0.9MB 為經驗值；hermes 守門檔不在 repo（僅備份 .bak-20261227-guard）；email 收集與 YT Analytics 等使用者決策，未啟用。
+
 ## 2026-12-21 自然度改版（中英文／順暢度／語音／響度）
 - 已做（待 12-22 起新稿驗證）：英文詞中文化（詞表）、新趨勢中文標題、旁白完整句檢查、成片響度統一 -24 LUFS（舊成品實測 -21.2）；測試檔三支皆過。
 - **待使用者決定**：BlueMagpie 自然度 A/B 試聽檔（6 組：基準、語速＋停頓、音節時長變化 spread、風格描述、降低 guidance、綜合）在本機 `~/work/impact-radar-video/ab_test/20261221/index.html`；選定後才改 `synth_fixed.py`（產線聲音尚未更動）。

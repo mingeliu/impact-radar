@@ -1,0 +1,8 @@
+[Unit]
+Description=產線唯讀查核 trend 每日 15:05
+[Timer]
+OnCalendar=*-*-* 15:05:00
+Unit=impact-radar-verify@trend.service
+Persistent=false
+[Install]
+WantedBy=timers.target

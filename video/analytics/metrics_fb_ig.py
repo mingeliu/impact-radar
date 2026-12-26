@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """【部署在 hermes：~/video_publish/metrics_fb_ig.py】唯讀：依 staging/*/ 的 marker 取 FB Reels／FB 影音貼文／IG Reels 指標，JSON 印到 stdout（以 key 為索引）。
 不印 token、不寫入任何貼文。用法: metrics_fb_ig.py [最近 N 個 key，預設 40]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(0, 1), pos_re=[r'\d+'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, glob, urllib.request, urllib.parse, urllib.error, hmac, hashlib
 ENV = {}
 for l in open(os.path.expanduser('~/.env')):

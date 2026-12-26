@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """通用手機可讀性掃描：列出 composition 內所有「有文字」元素的字級（畫布 px→手機 px），依字級由小到大。用法: phone_scan.py index.html [畫布寬=1080] [手機寬=390] [門檻=16]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(1, 4))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, re, json, html, subprocess, os
 sys.path.insert(0, '/home/ccagent/work/impact-radar-video'); import pipeline as P
 f = os.path.abspath(sys.argv[1]); W = int(sys.argv[2]) if len(sys.argv) > 2 else 1080; PH = int(sys.argv[3]) if len(sys.argv) > 3 else 390; TH = float(sys.argv[4]) if len(sys.argv) > 4 else 16

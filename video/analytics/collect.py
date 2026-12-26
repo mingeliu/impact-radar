@@ -2,6 +2,9 @@
 """每日數據迴圈（2026-12-26）：唯讀抓 YT／FB／IG／Threads 逐支指標 → data/YYYY-MM-DD.json 快照 ＋ metrics_long.csv（長表）＋ experiments.jsonl（每 key 一筆實驗紀錄，只寫一次）。
 來源：YT＝videos.list（state/*.yt.json）；FB／IG＝ssh hermes 執行 ~/video_publish/metrics_fb_ig.py（token 只在 hermes）；Threads＝本機 token。官方 API、不互動他人、不印 token。
 用法: collect.py [--no-fbig]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--no-fbig'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, glob, csv, re, time, datetime, subprocess, urllib.request, urllib.parse, urllib.error
 A = os.path.dirname(os.path.abspath(__file__)); D = f'{A}/data'; os.makedirs(D, exist_ok=True)
 PROD = os.path.expanduser('~/work/impact-radar-video'); TR = os.path.expanduser('~/work/trend-video-sched')

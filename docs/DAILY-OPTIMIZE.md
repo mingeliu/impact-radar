@@ -32,3 +32,5 @@
 8. 新趨勢輪替的 30 款風格僅抽驗 6 款、無手機實機驗證。
 9. YT viewed-vs-swiped（需 Analytics API）。
 10. 需使用者動手：YT Analytics API 啟用與重授權；IG／Threads／YT 簡介連結、FB 置頂；FB Page token 是否輪替。
+
+- 2026-12-27：新增每日唯讀查核（08:10 晨報／15:05 趨勢），見 `docs/CLI-GUARD-AND-VERIFY.md`；檢查報告在 `~/work/analytics/reports/verify-*.md`。

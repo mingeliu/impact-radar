@@ -1,6 +1,9 @@
 #!/usr/bin/env python3 -I
 """產生 YouTube 授權 URL（scope=youtube.upload，offline access，PKCE）。verifier/state 存 state/yt_auth.json(600)。
 用法: yt_auth_url.py [--stats]   （--stats＝upload＋youtube.readonly，供 yt_stats.py 讀觀看數；2026-12-22 新增）→ 印 URL；使用者同意(選品牌頻道)後瀏覽器會導到 http://localhost/?code=...（頁面打不開屬正常），複製整個網址給 yt_auth_exchange.py"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--stats', '--manage', '--analytics'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import json, os, sys, secrets, hashlib, base64, urllib.parse
 SCOPES = ['https://www.googleapis.com/auth/youtube.upload'] + (['https://www.googleapis.com/auth/youtube.readonly'] if ('--stats' in sys.argv or '--manage' in sys.argv) else []) + (['https://www.googleapis.com/auth/youtube.force-ssl'] if '--manage' in sys.argv else []) + (['https://www.googleapis.com/auth/yt-analytics.readonly'] if '--analytics' in sys.argv else [])   # --analytics 再加 yt-analytics.readonly（需先在 GCP 專案啟用 YouTube Analytics API）；建議與 --manage 併用以保留既有權限   # --manage＝upload＋readonly＋force-ssl（可改既有影片說明；2026-12-25 揭露回改用）
 HERE = os.path.dirname(os.path.abspath(__file__))

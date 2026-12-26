@@ -1,6 +1,9 @@
 #!/usr/bin/env python3 -I
 """用授權碼換 refresh token，存 ~/.yt_oauth.json(600)（格式給 yt_upload.py）。不印任何 secret/token。
 用法: yt_auth_exchange.py '<導向後的完整網址或單純 code>'"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(1, 1))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import json, os, sys, urllib.request, urllib.parse, urllib.error
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.expanduser('~/.yt_oauth.json')
 c = json.load(open(os.path.expanduser('~/.yt_client.json')))['installed']; s = json.load(open(f'{HERE}/state/yt_auth.json'))

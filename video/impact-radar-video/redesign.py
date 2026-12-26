@@ -3,6 +3,9 @@
 規格（任務文字）：前 3 秒大字結論（主標>=72px、數字>=96px）；字幕<=14 字/行、>=48px、對比>=4.5；內容在安全區內；響度 -16 LUFS；每 3–5 秒一次視覺變化。
 安全區假設（wiki 規格我讀不到，用 Shorts/Reels 通用值）：x 60–940、y 250–1500（上 250 留平台標題列、下 420 留說明/按鈕、右 140 留互動按鈕）。
 用法: redesign.py WD DATE A|B|C  → WD/rd_X/index.html ＋渲染 WD/video_rdX.mp4（未響度處理；用 loud16() 另做）"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(3, 3), pos_re=[None, r'\d{4}-\d{2}-\d{2}', r'[ABC]'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, re, json, wave, html, shutil, subprocess, time, math
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import hfvideo as HF, opusvideo as O

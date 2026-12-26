@@ -2,6 +2,9 @@
 """固定音色配音 worker（2026-12-20 使用者核准 A 版；用 BlueMagpie venv6 python 跑，由 pipeline.synth_fixed 呼叫）。
 第 0 句自建 anchor voice 並存成 OUTDIR 上層的 voice.npy，其後各句沿用同一 voice、rate=1.0、seed=0；每句輸出前做響度正規化(-24 LUFS、peak<=-3 dBFS)。
 用法: synth_fixed.py LINES.txt OUTDIR START [VOICE.npy]  輸出 OUTDIR/NNNN.wav（NNNN 為本次起算的相對序號）。任一句例外 → 非 0 結束（已完成的句保留）。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(3, 4))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os
 B = os.path.expanduser('~/work/tts-env/bm/repo')
 for p in ('renderer-v2', 'renderer-v4', 'renderer-v5'): sys.path.insert(0, f'{B}/{p}')

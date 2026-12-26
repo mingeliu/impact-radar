@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """產生版面壓力測試素材（長標題、6+6 檔、長理由；靜音 wav）。用法: style_variant.py OUTDIR"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(1, 99))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import narration
 out = sys.argv[1]; os.makedirs(f'{out}/wav', exist_ok=True)

@@ -1,5 +1,8 @@
 """站台推送（2026-12-22 取代 push -f）：先 pull --rebase，再一般 push；任何一步失敗都停下並告警，絕不強推。
 回傳 (ok, 訊息)。呼叫端：global_impact_radar_unified.build_static_site_and_deploy／deep_analyzer／new_trend_publisher。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location("cli_guard", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "cli_guard.py")); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == "__main__": _g.guard(__doc__, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, subprocess, urllib.parse, urllib.request
 
 
@@ -39,6 +42,10 @@ def safe_push(repo_dir, branch, tag='site'):
                 _run(['git', 'rebase', '--abort'], repo_dir)
                 msg = f'[{tag}] pull --rebase 失敗（衝突涉及 docs/video 或無法自動解），已停止推送、未強推。本機已 commit 待人工處理：{(r.stderr or r.stdout)[-200:]}'
                 _alert('⚠️ 全球衝擊雷達站台推送中止：' + msg); return False, msg
+        try:   # 2026-12-27 Workers Build 單次新增資產預算：只告警不擋（擋了站台會停更；超限時 CF 建置會失敗、線上停舊版）
+            _rr = _run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'check_asset_budget.py'), '--repo', repo_dir, '--base', f'origin/{branch}', '--warn-only'], repo_dir, timeout=60)
+            if _rr.stdout.startswith('OVER'): _alert(f'⚠️ [{tag}] 本次推送新增資產超過 Workers Build 預算（可能建置失敗、線上停舊版）：' + _rr.stdout.strip()[:300])
+        except Exception: pass
         p = _run(['git', 'push', 'origin', branch], repo_dir)
         if p.returncode != 0:
             msg = f'[{tag}] push 被拒（非 fast-forward 或認證）：{(p.stderr or p.stdout)[-200:]}；未強推'

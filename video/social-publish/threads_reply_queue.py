@@ -3,6 +3,9 @@
 流程：fetch（抓自己近 N 天貼文下他人留言→pending）→ draft（規則草稿，不確定就不擬稿，標 needs_human）→ 人工 list／approve／edit／reject → send（只送 approved，需 THREADS_REPLY_CONFIRM=yes-send）。
 佇列檔 reply_queue/queue.jsonl（一列一則，狀態 pending|approved|rejected|sent|failed）；token 讀 ~/.threads_token，不印出。
 用法: threads_reply_queue.py fetch [天數=7] | draft | daily | list [狀態] | approve ID | edit ID "新文字" | reject ID | send [--dry]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--dry'}, pos=(1, 3))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, time, urllib.request, urllib.parse, urllib.error
 H = os.path.dirname(os.path.abspath(__file__)); Q = f'{H}/reply_queue'; QF = f'{Q}/queue.jsonl'; os.makedirs(Q, exist_ok=True)
 DAILY_MAX = 10; SUFFIX = '（AI 協助草稿・人工核准）'

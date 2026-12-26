@@ -3,6 +3,9 @@
 用法: ig_reel_publish.py KEY check                                 → 唯讀：token/IG 帳號/所需權限檢查，不建任何東西
       IG_CONFIRM=yes-publish ig_reel_publish.py KEY publish URL    → 建 container→等處理→media_publish；讀 staging/KEY/ig_meta.json
 marker: staging/KEY/ig_reel_posted.txt（已發）、ig_container.txt（已建未發：重跑沿用同一 container，不重建→不重複）。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(2, 4), first_in=None)   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, time, ssl, urllib.request, urllib.error, urllib.parse
 CTX = ssl.create_default_context(); ENV = {}
 for l in open(os.path.expanduser('~/.env')):

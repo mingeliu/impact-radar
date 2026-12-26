@@ -1,6 +1,9 @@
 """成品響度統一（2026-12-21 使用者定案 -24 LUFS integrated）。
 實測舊成品 integrated 約 -21.2 LUFS（逐句正規化到 -24，但句間停頓使整體偏高），故在成片後量測整體響度並以線性增益校正（不壓縮、畫面不重編碼）。
 用法：normalize(mp4) → (前, 後) LUFS；失敗拋例外，由呼叫端 alert 並保留原檔。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(1, 99))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import glob, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGET = -24.0; TOL = 0.5; PEAK_MAX = -1.5

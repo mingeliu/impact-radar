@@ -1,6 +1,9 @@
 #!/usr/bin/env python3 -I
 """讀取已發布 YouTube Shorts 的觀看／按讚／留言數（需 youtube.readonly；未授權時明說並結束，不當成錯誤）。
 用法: yt_stats.py [video_id ...]   無參數＝讀 state/*.yt.json 全部。不印任何 token。2026-12-22 新增，授權後才能實測。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(0, 99))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import json, os, sys, glob, urllib.request, urllib.parse, urllib.error
 HERE = os.path.dirname(os.path.abspath(__file__)); o = json.load(open(os.path.expanduser('~/.yt_oauth.json')))
 def tok():

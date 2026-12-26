@@ -2,6 +2,9 @@
 """YT 長片上傳（16:9，非 Shorts；2026-12-26）。用法: yt_upload_long.py WD [--dry-run]
 讀 WD/{long.json,lines.txt,wav/,video_long.mp4}；說明含章節時間碼、完整報告連結(UTM)、ETF 導流連結、AI 揭露、非投資建議；containsSyntheticMedia=true、語言 zh-TW。
 防重複：WD/yt_long.json。token 走 yt_desc.tok()（不印）。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--dry-run'}, pos=(1, 1))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, json, wave, urllib.request, urllib.parse, urllib.error
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.path.insert(0, os.path.expanduser('~/work/social-publish'))
 import yt_desc, platform_copy, voice_engine

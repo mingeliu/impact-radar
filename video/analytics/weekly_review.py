@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """週檢討（2026-12-26）：把最新快照與 experiments.jsonl 合併，依 鉤子型／標題型／風格／時段／引擎 分組統計各平台平均表現，並給出『連續樣本不足或表現墊底』的淘汰建議（只是建議，不自動改產線）。用法: weekly_review.py [DAYS=14]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(0, 1), pos_re=[r'\d+'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, glob, statistics as S, collections
 A = os.path.dirname(os.path.abspath(__file__)); days = int(sys.argv[1]) if len(sys.argv) > 1 else 14
 snaps = sorted(glob.glob(f'{A}/data/20*.json')); snap = json.load(open(snaps[-1])) if snaps else {'videos': {}}

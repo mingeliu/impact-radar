@@ -4,6 +4,9 @@
       FB_VIDEO_CONFIRM=yes-publish fb_video_publish.py DATE --publish   → 真發（需使用者核准後才可執行）
 讀取: ~/video_publish/staging/DATE/{video.mp4,meta.json}。marker: staging/DATE/fb_reel_posted.txt 防重複。
 流程(Graph API v20 Reels): POST {page}/video_reels upload_phase=start → POST upload_url 二進位 → POST video_reels upload_phase=finish video_state=PUBLISHED。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, flags={'--publish'}, pos=(1, 1), pos_re=[_g.DATE])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, re, ssl, urllib.request, urllib.error, urllib.parse
 CTX = ssl.create_default_context()
 ENV = {}

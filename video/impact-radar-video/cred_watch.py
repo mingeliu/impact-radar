@@ -5,6 +5,9 @@
 - HF token、gh token：活性檢查
 - hermes：呼叫 ~/.hermes/scripts/cred_probe.py（GitHub PAT、Gemini、NVIDIA、FinMind）；FB／IG 由 hermes 端 fb_token_tool.py check（cron 02:30）負責
 告警：經 ssh 用 hermes 的 Telegram 送出（同一則訊息一天一次），並寫 logs/cred_watch.log。"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import json, os, re, subprocess, sys, time, datetime, urllib.request, urllib.parse, urllib.error
 HERE = os.path.dirname(os.path.abspath(__file__)); H = os.path.expanduser
 def host():
