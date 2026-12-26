@@ -1,1 +1,9 @@
-{"fb_mode": "publish", "yt_privacy": "public", "opus_enabled": true, "social_mode": "publish"}
+{
+ "fb_mode": "publish",
+ "yt_privacy": "public",
+ "opus_enabled": true,
+ "social_mode": "publish",
+ "style_rotation": true,
+ "layout_mode": "redesign",
+ "layout_morning": "RA"
+}

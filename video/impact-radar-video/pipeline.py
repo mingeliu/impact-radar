@@ -182,6 +182,7 @@ def make_hf(wd, lines, date, out, style='hf'):
 def pick_style(date):
     """當日風格 id；註冊表任何問題一律回 01，不擋產線。"""
     try:
+        if CFG.get('layout_mode') == 'redesign': return CFG.get('layout_morning', 'RA')   # 2026-12-26：固定欄目版式（取代 30 風格輪替；關閉＝config 移除 layout_mode）
         sys.path.insert(0, HERE); import style_registry
         return style_registry.pick(date, CFG)
     except Exception as e:
@@ -190,6 +191,13 @@ def pick_style(date):
 def make_video(wd, lines, hero, date, out, style='01'):
     """style 不是 01 時先渲染該風格（回傳 'theme'），失敗退回下列順序。
     順序：opuscar（若啟用）→ HyperFrames → 靜態版；任何一層失敗（例外、逾時、驗證不過）寫 alerts.log 並退下一層，確保當日有影片。回傳 'opuscar'、'hyperframes' 或 'static'。"""
+    if style in ('RA', 'RB', 'RC'):   # 2026-12-26 版式改版（redesign.py）；失敗退回下列舊流程（01 opuscar → …）
+        try:
+            import redesign; redesign.make(wd, lines, date, out, style[1]); return 'redesign'
+        except Exception as e:
+            alert(date, f'改版版式 {style} 失敗，退回 01: {type(e).__name__}: {str(e)[:300]}')
+            if os.path.exists(out): os.remove(out)
+        style = '01'
     if style != '01':
         try: make_hf(wd, lines, date, out, f's{style}'); return 'theme'
         except Exception as e:
@@ -256,9 +264,9 @@ def produce(date, n, text, hero, force):
         out = f'{wd}/video.mp4'
         picked = pick_style(date)
         renderer = make_video(wd, lines, f'{wd}/hero.png', date, out, picked)
-        used = picked if renderer == 'theme' else ('01' if renderer == 'opuscar' else None)   # HyperFrames／靜態版不屬任何風格
+        used = picked if renderer in ('theme', 'redesign') else ('01' if renderer == 'opuscar' else None)   # HyperFrames／靜態版不屬任何風格
         try:  # 響度統一 -24 LUFS（2026-12-21）；失敗 alert、保留原檔
-            import loudness; b4, af = loudness.normalize(out); log(f'[{key}] 響度 {b4:.1f} → {af:.1f} LUFS')
+            import loudness; b4, af = loudness.normalize(out, -16.0 if renderer == 'redesign' else loudness.TARGET); log(f'[{key}] 響度 {b4:.1f} → {af:.1f} LUFS')
         except Exception as e: alert(key, f'響度統一失敗，保留原檔: {e}')
         sha = hashlib.sha256(open(out, 'rb').read()).hexdigest()
         info = dict(date=key, video=out, bytes=os.path.getsize(out), sha256=sha, event=p['title'], renderer=renderer, style=used, style_selected=picked, made_at=f'{datetime.now():%F %T}', secs=round(time.time()-t0))

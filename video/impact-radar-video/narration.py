@@ -140,8 +140,12 @@ def impact_hook(p, maxc=20):
         if t and len(t) <= maxc: return t
     return None
 
+CODE_NOISE = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]\s?[:：]\s?\d{1,2}(?![A-Za-z0-9])')   # 2026-12-26：上游亂碼式代碼（如「A:6與D:3分級」）觀眾看不懂
+def has_code_noise(t): return bool(CODE_NOISE.search(t or ''))
+
 def meta(p, date, lines):
     hook = p['hook'].rstrip('。')
+    if has_code_noise(hook) and lines and not has_code_noise(lines[0]): hook = lines[0].rstrip('。')   # 標題含亂碼代碼 → 改用結論句（受惠／承壓）
     title = f"{hook} #Shorts"
     if len(title) > 100: title = f"{hook[:100-len(' #Shorts')-1]}… #Shorts"
     link = f'{SITE}/{date}'

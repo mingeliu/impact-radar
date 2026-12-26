@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""版式改版試點（2026-12-26）：A 新聞大字卡／B 終端機數據牆／C 吉祥物播報。同一素材（lines＋wav＋04_final），只換視覺。**試點，不發布、不被產線呼叫。**
+規格（任務文字）：前 3 秒大字結論（主標>=72px、數字>=96px）；字幕<=14 字/行、>=48px、對比>=4.5；內容在安全區內；響度 -16 LUFS；每 3–5 秒一次視覺變化。
+安全區假設（wiki 規格我讀不到，用 Shorts/Reels 通用值）：x 60–940、y 250–1500（上 250 留平台標題列、下 420 留說明/按鈕、右 140 留互動按鈕）。
+用法: redesign.py WD DATE A|B|C  → WD/rd_X/index.html ＋渲染 WD/video_rdX.mp4（未響度處理；用 loud16() 另做）"""
+import os, sys, re, json, wave, html, shutil, subprocess, time, math
+H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
+import hfvideo as HF, opusvideo as O
+GAP = 0.3; W, HT = 1080, 1920
+SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
+NUMRX = HF.NUM
+
+def seg_text(text, maxrow=14):
+    """字幕分段：先依 ，。；：切子句，再把相鄰子句湊成最多 2 行、每行 <=14 字；過長子句用斷詞器拆。回傳 [[row1,row2?],...]"""
+    clauses = [c for c in re.findall(r'[^，。；：]+[，。；：]?', text) if c.strip()]
+    cnt = lambda x: len(re.sub(r'[，。；：、\s]', '', x))
+    rows = []
+    for c in clauses:
+        n = cnt(c)
+        if n <= maxrow: rows.append(c); continue
+        pieces = math.ceil(n / maxrow); lim = math.ceil(n / pieces); cur = ''
+        for t in O.tokens(c):
+            if cur and cnt(cur + t) > lim and t not in '，。；：、': rows.append(cur); cur = t
+            else: cur += t
+        if cur: rows.append(cur)
+    out = []
+    for r in rows:
+        if out and cnt(r) <= 2 and cnt(out[-1] + r) <= maxrow: out[-1] += r
+        else: out.append(r)
+    segs = [out[i:i + 2] for i in range(0, len(out), 2)]
+    return segs
+
+def amp_env(pcm_bytes, step=0.08):
+    import array
+    a = array.array('h'); a.frombytes(pcm_bytes); n = int(16000 * step); env = []
+    for i in range(0, len(a) - n, n):
+        seg = a[i:i + n]; env.append(math.sqrt(sum(x * x for x in seg) / n) / 32768)
+    m = max(env) or 1; return [round(min(1, e / (m * 0.6)), 2) for e in env]
+
+STYLE = {
+ 'A': dict(bg='#0b1d3a', fg='#ffffff', acc='#ffd400', acc2='#ff3b30', card='#ffffff', cardfg='#0b1d3a', sub_bg='rgba(0,0,0,.78)', ben='#22c55e', harm='#ff3b30', font='NotoTC'),
+ 'B': dict(bg='#04070d', fg='#d1fae5', acc='#34d399', acc2='#fbbf24', card='#0a1424', cardfg='#d1fae5', sub_bg='rgba(0,0,0,.85)', ben='#34d399', harm='#fb7185', font='NotoTC'),
+ 'C': dict(bg='#fff3c4', fg='#1f2937', acc='#0ea5a4', acc2='#f97316', card='#ffffff', cardfg='#1f2937', sub_bg='rgba(17,24,39,.88)', ben='#16a34a', harm='#dc2626', font='NotoTC'),
+}
+MASCOT = '''<svg viewBox="0 0 400 420" width="400" height="420"><g id="mas">
+<line x1="200" y1="40" x2="200" y2="90" stroke="#0f766e" stroke-width="10" stroke-linecap="round"/>
+<g id="dish"><path d="M150 40 Q200 -10 250 40 Z" fill="#f97316"/><circle cx="200" cy="44" r="10" fill="#fde68a"/></g>
+<rect x="60" y="90" rx="70" ry="70" width="280" height="250" fill="#14b8a6" stroke="#0f766e" stroke-width="10"/>
+<rect x="95" y="125" rx="44" ry="44" width="210" height="150" fill="#ecfeff"/>
+<g id="eyes"><ellipse id="eyeL" cx="155" cy="190" rx="22" ry="28" fill="#0f172a"/><ellipse id="eyeR" cx="245" cy="190" rx="22" ry="28" fill="#0f172a"/>
+<circle cx="163" cy="180" r="7" fill="#fff"/><circle cx="253" cy="180" r="7" fill="#fff"/></g>
+<ellipse id="mouth" cx="200" cy="250" rx="34" ry="22" fill="#be123c" style="transform-box:fill-box;transform-origin:50% 30%"/>
+<circle cx="115" cy="240" r="14" fill="#fda4af" opacity=".8"/><circle cx="285" cy="240" r="14" fill="#fda4af" opacity=".8"/>
+<rect x="150" y="335" width="100" height="40" rx="14" fill="#0f766e"/></g></svg>'''
+
+def esc(s): return html.escape(s)
+def lum(h):
+    h = h.lstrip('#'); r, g, b = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+def contrast(a, b):
+    la, lb = lum(a), lum(b); la, lb = max(la, lb), min(la, lb); return (la + 0.05) / (lb + 0.05)
+
+def build(variant, wd, date, outdir, lines=None):
+    S = STYLE[variant]; lines = lines or json.load(open(f'{wd}/meta.json', encoding='utf-8'))['lines']; final_text = open(f'{wd}/04_final.txt', encoding='utf-8').read()
+    roles = HF.split_roles(lines); codes = HF.stock_codes(final_text)
+    os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
+    pcm, durs = b'', []
+    for k in range(len(lines)):
+        w = wave.open(f'{wd}/wav/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
+        d = w.readframes(w.getnframes()); pcm += d + b'\0\0' * int(16000 * GAP); durs.append(len(d) / 2 / 16000 + GAP)
+    with wave.open(f'{outdir}/assets/all.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
+    for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
+    starts = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
+    tl = []; T = tl.append; stage = ''; subs = ''
+    ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
+    # ---- 字幕（所有版共用）----
+    nseg = 0; beats = []   # (start, dur, role, line_idx, seg_text)
+    for k, l in enumerate(lines):
+        if k == roles['disc'] or True:
+            segs = seg_text(l); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP
+            for s in segs:
+                share = len(''.join(s)) / tot * avail; txt = ''.join(s)
+                subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
+                T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')
+                beats.append((t0, share, k, txt, nseg)); t0 += share; nseg += 1
+    # ---- 舞台：每個 beat 一個視覺（每 3–5 秒變化；超過 4.5 秒的 beat 再拆內部動畫）----
+    nb = len(beats)
+    def beat_html(i, t0, dur, k, txt):
+        role = 'hook' if k == roles['hook'] else 'ben' if k == roles['ben'] else 'harm' if k == roles['harm'] else 'disc' if k == roles['disc'] else 'hz' if k in roles['hz'] else 'sum'
+        bid = f'b{i}'
+        if role == 'hook':
+            a, b = (lines[k].split('，') + [''])[:2]
+            inner = f'''<div class="hk1">{esc(a)}{"，" if b else ""}</div><div class="hk2">{esc(b)}</div>
+<div class="nums"><div class="n ben"><b>{len(ben)}</b><span>檔受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>檔承壓 ▼</span></div></div>'''
+        elif role in ('ben', 'harm'):
+            names = HF.names_of(lines[k]); cls = role
+            cards = ''.join(f'<div class="stk {cls}" id="{bid}c{j}"><span class="mk">{"▲" if role == "ben" else "▼"}</span><span class="nm">{esc(n)}</span><span class="cd">{esc(codes.get(n, ""))}</span></div>' for j, n in enumerate(names))
+            inner = f'<div class="lt {cls}">{"受益股" if role == "ben" else "受害股"}</div><div class="stks">{cards}</div>'
+            for j in range(len(names)): T(f'tl.fromTo("#{bid}c{j}",{{opacity:0,x:{-60 if variant != "C" else 0},scale:{1 if variant != "C" else 0.7}}},{{opacity:1,x:0,scale:1,duration:0.32,ease:"back.out(1.6)"}},{t0 + 0.15 + j * min(1.0, dur / (len(names) + 1)):.2f});')
+        elif role == 'hz':
+            tag = '短期' if k == roles['hz'][0] else ('中期' if len(roles['hz']) > 2 and k == roles['hz'][1] else '長期')
+            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k]); when = {'短期': '1 週內', '中期': '1–3 個月', '長期': '3 個月以上'}[tag]
+            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div><div class="kwbig">{esc(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", txt)) or "")}</div><div class="kwsub">{esc(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", txt))}</div>'
+        elif role == 'disc':
+            inner = '<div class="kwbig">僅供資訊參考<br>不構成投資建議</div>'
+        else:
+            inner = f'<div class="kwbig">{esc(kwof(txt))}</div><div class="kwsub">{esc(txt)}</div>'
+        return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{dur:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
+    def kwof(txt):
+        sp = HF.pick_kw(txt, limit=2)
+        if sp: a, b = sp[0]; return txt[a:b]
+        c = [x for x in re.split(r'[，。；：]', txt) if x]; c0 = c[0] if c else txt; out = ''
+        for t in O.tokens(c0):
+            if len(out + t) > 8: break
+            out += t
+        return out or c0[:8]
+    roles_of = {}
+    for i, (t0, dur, k, txt, ns) in enumerate(beats):
+        h, role = beat_html(i, t0, dur, k, txt); stage += h; roles_of[i] = role
+        T(f'tl.fromTo("#b{i}i",{{opacity:0,{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')
+        T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
+        if dur > 3.6 and roles_of[i] not in ('hook',): T(f'tl.to("#b{i}i",{{scale:1.06,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')   # 長 beat 內部再動一次，避免靜止 >4s
+    # 結論條（hook 之後常駐）
+    hk = lines[roles['hook']]; hkend = starts[0] + durs[0]
+    strip = f'<div id="strip" class="clip" data-start="{hkend:.3f}" data-duration="{TOTAL - hkend:.3f}" data-track-index="3"><b>結論</b><span>{esc(hk)}</span></div>'
+    T(f'tl.fromTo("#strip",{{opacity:0,y:-20}},{{opacity:1,y:0,duration:0.35}},{hkend:.2f});')
+    # 章節進度
+    prog = ''
+    T(f'tl.fromTo("#bar",{{width:"0%"}},{{width:"100%",duration:{TOTAL:.2f},ease:"none"}},0);')
+    # 吉祥物口型：由旁白振幅
+    extra_js = ''
+    if variant == 'C':
+        env = amp_env(pcm); extra_js = f'const AMP={json.dumps(env)};for(let i=0;i<AMP.length;i++){{tl.set("#mouth",{{scaleY:0.25+AMP[i]*1.1,scaleX:0.9+AMP[i]*0.3}},i*0.08);}}for(let t=2;t<{TOTAL:.0f};t+=3.4){{tl.to("#eyeL,#eyeR",{{scaleY:0.1,duration:0.08,yoyo:true,repeat:1,transformOrigin:"50% 50%"}},t);}}tl.to("#dish",{{rotation:14,transformOrigin:"50% 100%",duration:0.9,yoyo:true,repeat:{int(TOTAL // 0.9)},ease:"sine.inOut"}},0);'
+    css_variant = {
+ 'A': '''
+#top{background:#ffd400;color:#0b1d3a;padding:0 12px}#top .d{color:#0b1d3a !important;opacity:1 !important}
+.hk1,.hk2{white-space:nowrap;font-size:76px;font-weight:700;line-height:1.25;color:#fff;text-shadow:0 5px 0 #000}
+.hk2{color:#ffd400}
+.nums{display:flex;gap:28px;margin-top:40px}.n{flex:1;border-radius:24px;padding:18px 26px;display:flex;align-items:baseline;gap:14px}.n b{font-size:190px;line-height:1}.n span{font-size:54px;font-weight:700}
+.n.ben{background:#22c55e;color:#052e16}.n.harm{background:#ff3b30;color:#fff}
+.kwbig{font-size:132px;font-weight:700;color:#0b1d3a;background:#ffd400;padding:20px 36px;border-radius:12px;display:inline-block;line-height:1.2;box-shadow:12px 12px 0 #000}
+.kwsub{font-size:48px;color:#e2e8f0;margin-top:34px;line-height:1.45}
+#strip{background:#ffd400;color:#0b1d3a}#strip b{background:#0b1d3a;color:#ffd400}
+.stk{background:#fff;color:#0b1d3a;border-left:22px solid;display:flex;align-items:center;gap:26px;padding:22px 30px;margin-bottom:22px;border-radius:10px}.stk.ben{border-color:#22c55e}.stk.harm{border-color:#ff3b30}
+.when b{font-size:96px;color:#ffd400}.when span{font-size:52px;margin-left:24px;color:#e2e8f0}.when{margin-bottom:26px}
+''',
+ 'B': '''
+.hk1,.hk2{white-space:nowrap;font-size:76px;font-weight:700;line-height:1.3;color:#d1fae5}.hk2{color:#fbbf24}
+.hk1:before,.hk2:before{content:"> ";color:#34d399}
+.nums{display:flex;gap:24px;margin-top:36px}.n{flex:1;border:4px solid;border-radius:6px;padding:14px 24px;display:flex;align-items:baseline;gap:14px;background:#0a1424}.n b{font-size:200px;line-height:1;font-weight:700}.n span{font-size:50px;font-weight:700}
+.n.ben{color:#34d399;border-color:#34d399}.n.harm{color:#fb7185;border-color:#fb7185}
+.kwbig{font-size:120px;font-weight:700;color:#34d399;border:4px solid #34d399;padding:18px 30px;border-radius:6px;display:inline-block;line-height:1.2;background:#0a1424}.kwbig:before{content:"$ ";color:#fbbf24}
+.kwsub{font-size:48px;color:#9ca3af;margin-top:30px;line-height:1.45}.kwsub:before{content:"// ";color:#fbbf24}
+#strip{background:#0a1424;color:#d1fae5;border:3px solid #34d399}#strip b{background:#34d399;color:#04070d}
+.stk{background:#0a1424;color:#d1fae5;border:4px solid;display:flex;align-items:center;gap:26px;padding:22px 30px;margin-bottom:22px;border-radius:6px}.stk.ben{border-color:#34d399}.stk.harm{border-color:#fb7185}
+.when b{font-size:96px;color:#fbbf24}.when span{font-size:52px;margin-left:24px;color:#9ca3af}.when{margin-bottom:26px}
+body:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(52,211,153,.045) 0 2px,transparent 2px 6px);pointer-events:none}
+''',
+ 'C': '''
+.hk1,.hk2{white-space:nowrap;font-size:76px;font-weight:700;line-height:1.28;color:#1f2937}.hk2{color:#f97316}
+.nums{display:flex;gap:24px;margin-top:30px}.n{flex:1;border-radius:36px;padding:14px 26px;display:flex;align-items:baseline;gap:12px;border:6px solid #1f2937}.n b{font-size:180px;line-height:1}.n span{font-size:50px;font-weight:700}
+.n.ben{background:#bbf7d0;color:#14532d}.n.harm{background:#fecaca;color:#7f1d1d}
+.kwbig{font-size:88px;font-weight:700;color:#1f2937;line-height:1.2}
+.kwsub{font-size:48px;color:#374151;margin-top:28px;line-height:1.45}
+#strip{background:#fff;color:#1f2937;border:4px solid #1f2937}#strip b{background:#0ea5a4;color:#fff}
+.stk{background:#fff;color:#1f2937;border:5px solid #1f2937;display:flex;align-items:center;gap:26px;padding:22px 30px;margin-bottom:22px;border-radius:30px}.stk.ben{background:#dcfce7}.stk.harm{background:#fee2e2}
+.when b{font-size:96px;color:#0ea5a4}.when span{font-size:52px;margin-left:24px;color:#374151}.when{margin-bottom:26px}
+#mas{position:absolute;left:50px;top:1020px;width:300px;height:315px}
+.bi.ben .nm,.bi.harm .nm{font-size:56px}.bi.ben .cd,.bi.harm .cd{font-size:34px}.bi.ben .lt,.bi.harm .lt{font-size:72px}.bi.ben .stk,.bi.harm .stk{padding:14px 20px;gap:16px}
+.bi.hook .nums{position:absolute;left:380px;top:400px;width:480px;flex-direction:column;gap:14px;margin:0}.bi.hook .n{padding:4px 22px}.bi.hook .n b{font-size:120px}.bi.hook .n span{font-size:44px}
+'''}[variant]
+    stage_left = 400 if variant == 'C' else 0   # C：左側留給吉祥物
+    CSS = f'''
+@font-face{{font-family:"NotoTC";src:url("assets/NotoSansCJKtc-Regular.otf");}}
+*{{box-sizing:border-box;margin:0;padding:0}}
+html,body{{width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden;font-family:"NotoTC","Noto Sans CJK TC",sans-serif;color:{S['fg']}}}
+#root{{position:relative;width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden}}
+#top{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0']}px;width:{SAFE['x1'] - SAFE['x0']}px;height:70px;display:flex;align-items:center;justify-content:space-between;font-size:38px;font-weight:700;color:{S['acc']}}}
+#top .d{{color:{S['fg']};opacity:.85;font-weight:400}}
+#bar{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 72}px;height:8px;background:{S['acc']};width:0;border-radius:4px}}
+#strip{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 100}px;width:{SAFE['x1'] - SAFE['x0']}px;padding:16px 24px;border-radius:14px;font-size:44px;font-weight:700;line-height:1.3;display:flex;gap:18px;align-items:center;opacity:0}}
+#strip b{{flex:none;padding:6px 18px;border-radius:10px;font-size:38px}}
+.beat{{position:absolute;left:{SAFE['x0']}px;top:{SAFE['y0'] + 320}px;width:{SAFE['x1'] - SAFE['x0']}px;height:610px;display:flex;align-items:center}}
+.beat .bi:not(.hook){{padding-left:{stage_left}px}}
+.beat .bi{{width:100%;opacity:0}}
+.beat .bi.hook{{align-self:flex-start;margin-top:-170px;position:relative}}
+.lt{{font-size:76px;font-weight:700;margin-bottom:16px}}.lt.ben{{color:{S['ben']}}}.lt.harm{{color:{S['harm']}}}
+.stk{{white-space:nowrap}}.stk .mk{{font-size:60px;font-weight:700}}.stk.ben .mk{{color:{S['ben']}}}.stk.harm .mk{{color:{S['harm']}}}.stk .nm{{font-size:72px;font-weight:700}}.stk .cd{{font-size:44px;opacity:.7}}
+.stk{{opacity:0}}
+.sub{{position:absolute;left:{SAFE['x0']}px;top:1210px;width:{SAFE['x1'] - SAFE['x0']}px;height:230px;display:flex;align-items:center;justify-content:center}}
+.sub p{{white-space:nowrap;background:{S['sub_bg']};color:#fff;font-size:52px;font-weight:700;line-height:1.38;padding:14px 20px;border-radius:18px;text-align:center;opacity:1}}
+#foot{{position:absolute;left:{SAFE['x0']}px;top:1450px;width:{SAFE['x1'] - SAFE['x0']}px;text-align:center;font-size:32px;color:{S['fg']};opacity:.8}}
+{css_variant}
+'''
+    mas = f'<div id="mascot">{MASCOT}</div>' if variant == 'C' else ''
+    if variant == 'C': CSS += '#mascot{position:absolute;left:%dpx;top:830px;width:340px;height:360px}#mascot svg{width:340px;height:360px}' % (SAFE['x0'] - 20)
+    doc = f'''<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>rd{variant} {date}</title><style>{CSS}</style></head>
+<body>
+<div id="root" data-composition-id="root" data-width="{W}" data-height="{HT}" data-start="0" data-duration="{TOTAL:.3f}" data-fps="30">
+<div id="top"><span>全球衝擊雷達</span><span class="d">{date}</span></div><div id="bar"></div>
+{strip}{mas}{stage}{subs}
+<div id="foot">AI 彙整・旁白為 AI 合成語音・僅供參考，非投資建議</div>
+<audio id="nar" src="assets/all.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="0" data-volume="1"></audio>
+</div>
+<script src="assets/gsap.min.js"></script>
+<script>
+const tl = gsap.timeline({{paused:true}});
+{chr(10).join(tl)}
+{extra_js}
+window.__timelines = window.__timelines || {{}};
+window.__timelines["root"] = tl;
+</script></body></html>'''
+    open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc)
+    return TOTAL, dict(beats=[(round(b[0], 2), round(b[1], 2)) for b in beats], contrast=dict(sub=contrast('#ffffff', '#000000'), fg_bg=contrast(S['fg'], S['bg'])))
+
+def render(wd, date, variant, hd):
+    import pipeline as P; C = P.CFG; tmp = f'{wd}/video_rd{variant}.mp4'
+    env = dict(os.environ, HYPERFRAMES_CACHE_DIR=f"{C['hf_cache']}/cache", XDG_CACHE_HOME=f"{C['hf_cache']}/xdg", HYPERFRAMES_BROWSER_PATH=C['hf_chromium'], PATH=f"{C['hf_dir']}/node/bin:{C['hf_ffbin']}:/usr/bin:/bin")
+    cli = os.path.realpath(f"{C['hf_dir']}/node_modules/.bin/hyperframes"); unit = f'hfrender-rd{variant}-{date}-{os.getpid()}'
+    cmd = ['systemd-run', '--user', '--scope', '--quiet', '-u', unit, '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '-p', 'RuntimeMaxSec=1800', f"{C['hf_dir']}/node/bin/node", cli, 'render', hd, '-o', tmp, '-q', 'looks', '--quiet']
+    with open(f'{wd}/rd{variant}_render.log', 'w') as lf: r = subprocess.run(cmd, stdout=lf, stderr=lf, timeout=1900, env=env, cwd=hd)
+    subprocess.run(['systemctl', '--user', 'kill', '--signal=SIGKILL', f'{unit}.scope'], capture_output=True)
+    if r.returncode: raise RuntimeError('渲染失敗 ' + open(f'{wd}/rd{variant}_render.log', errors='replace').read()[-300:])
+    return tmp
+
+def loud16(src, dst):
+    """響度 -16 LUFS（loudnorm 兩段式，TP -1.5）；畫面不重編碼。"""
+    import loudness; ff = loudness.ffmpeg()
+    r = subprocess.run([ff, '-nostats', '-i', src, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True)
+    j = json.loads(r.stderr[r.stderr.rindex('{'):r.stderr.rindex('}') + 1])
+    af = f"loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true"
+    subprocess.run([ff, '-y', '-v', 'error', '-i', src, '-map', '0', '-c:v', 'copy', '-af', af, '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', dst], check=True)
+    return loudness.measure(dst)
+
+def make(wd, lines, date, out, variant='A'):
+    """產線入口（pipeline.make_video 在 style='RA'/'RB'/'RC' 時呼叫）：build → render → -16 LUFS → 成品驗證（1080x1920、音視訊長度）→ 原子換入 out。失敗丟例外，由呼叫端退回舊版型。"""
+    import pipeline as P
+    hd = f'{wd}/rd_{variant}'; shutil.rmtree(hd, ignore_errors=True)
+    total, _ = build(variant, wd, date, hd, lines=lines)
+    raw = render(wd, date, variant, hd); tmp = f'{wd}/video_rd{variant}.final.mp4'
+    loud16(raw, tmp); bad = P.hf_validate(tmp, total)
+    if bad: raise RuntimeError(f'成品驗證不過: {bad}')
+    os.replace(tmp, out); return total
+
+if __name__ == '__main__':
+    wd = os.path.abspath(sys.argv[1]); date = sys.argv[2]; v = sys.argv[3]; hd = f'{wd}/rd_{v}'; shutil.rmtree(hd, ignore_errors=True)
+    total, info = build(v, wd, date, hd); print(v, f'總長 {total:.1f}s beats={len(info["beats"])} 對比={info["contrast"]}', flush=True)
+    if '--no-render' not in sys.argv:
+        t = time.time(); raw = render(wd, date, v, hd); out = f'{wd}/pilot_rd{v}.mp4'; print('渲染', f'{time.time() - t:.0f}s', 'LUFS/TP', loud16(raw, out), out, flush=True)
