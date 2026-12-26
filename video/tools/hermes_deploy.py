@@ -63,9 +63,8 @@ und = sorted({n.id for n in ast.walk(t) if isinstance(n, ast.Name) and isinstanc
 if und: print('SMOKE_FAIL 未定義名稱:', und[:5]); sys.exit(1)
 print('SMOKE_OK')
 """
-# 已知既有缺陷白名單（2026-12-27 smoke 發現，未修，因屬正式腳本；修掉後請移除）：
-#   global_impact_radar_unified.py 的 openclaw_shell_call 用到從未定義的 EXECUTOR_SCRIPT（new_trend_collector.py 才有定義）
-SMOKE_ALLOW = {'vault-scripts/global_impact_radar_unified.py': {'EXECUTOR_SCRIPT'}}
+# 已知既有缺陷白名單：'子目錄/檔名' → {名稱}。目前為空（2026-12-27 EXECUTOR_SCRIPT 缺陷已補定義，白名單移除）；新增項目須附原因與移除條件
+SMOKE_ALLOW = {}
 SNAP = None
 def snapshot(refresh=False):
     """一次 ssh 取回所有檔案的 sha256 與基準（hermes 慢，逐檔 ssh 會超時）"""

@@ -78,6 +78,12 @@
   - T8 `global_impact_radar_unified.py` 白名單檔仍可部署。
   - 過程修掉一個 bug：暫存檔副檔名 `.new.<ts>` 讓 `spec_from_file_location` 回傳 None，改用 `SourceFileLoader`。
 - 誤報檢查：對 hermes 上 57 支 `.py` 跑 smoke，鏡像內 21 檔只有 1 個失敗（見下）；其餘失敗為不在鏡像內的腳本，缺 `dotenv/pandas/yfinance/PIL/markdown`（hermes 系統 python 無這些套件，推測它們用別的 venv 執行，未驗證）；這些檔不屬部署範圍，若將來納入須先處理依賴搜尋路徑。
-- **既有缺陷（本次 smoke 發現，未修，未動正式腳本）**：`global_impact_radar_unified.py` 的 `openclaw_shell_call` 使用從未定義的 `EXECUTOR_SCRIPT`（只有 `new_trend_collector.py` 有定義）；該函式一旦被呼叫會 NameError。是否為死碼未驗證。已在 `hermes_deploy.py` 的 `SMOKE_ALLOW` 加白名單（修掉後請移除），否則該檔永遠無法部署。
+- 既有缺陷已處理（2026-12-27 後續）：見 §7.2。
 - 正式環境：只做 `check`／`init`（21 檔 SYNC），未 apply。
 - 排程證據（`systemctl --user list-timers`）：`impact-radar-hermes-sync.timer` 下次 2026-12-27 09:20；手動 start 對應 service 結果 `Result=success`、`ExecMainStatus=0`。同列：verify-morning 08:10、verify-trend 15:05。
+
+### 7.2 EXECUTOR_SCRIPT 缺陷查證與修正
+- 查證：`global_impact_radar_unified.py` 的 `openclaw_shell_call()` 只被 `call_ai()` 在 `provider_name == "o2"` 時呼叫；但 `LLM_PROVIDERS` 只有 `"hermes"` 一個鍵（檔內無任何地方新增 "o2"），所以該路徑目前**是死碼、未啟用**（hermes 排程每次實際走 `hermes_llm_call`）。若日後加回 "o2" 就會 NameError。`openclaw_executor.sh` 在 hermes 上仍存在（`~/my_knowledge_vault/scripts/`）。
+- 處置（選「正確定義」而非刪除，改動最小、不移除功能）：在 `LLM_PROVIDERS` 前加 `EXECUTOR_SCRIPT = os.path.expanduser("~/my_knowledge_vault/scripts/openclaw_executor.sh")`，與 `new_trend_collector.py` 同定義。`hermes_deploy.py` 的 `SMOKE_ALLOW` 已清空。
+- 狀態：**只改 repo 鏡像**；hermes 實機尚未套用（`check` 顯示該檔 AHEAD，其餘 20 檔 SYNC）。依紅線不在 12-27 真跑前動正式腳本，套用請人工 `hermes_deploy.py apply --only vault-scripts/global_impact_radar_unified.py`（因未啟用路徑，不套用也不影響產線）。每日 09:20 check 在套用前會因此回報一筆 AHEAD。
+- 沙盒回歸（hermes 上副本，已刪）：unified 修正版在無白名單下通過 smoke 並部署（回讀 `EXECUTOR_SCRIPT` 存在）；T5a（不存在模組）、T5b（未定義名稱）仍被擋下並還原；T5c（執行期 raise）仍擋不住，同 §7.1 限制。

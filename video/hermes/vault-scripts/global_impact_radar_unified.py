@@ -72,6 +72,9 @@ def tg_notify(text: str, parse_mode: str = "HTML"):
     except Exception as e:
         log(f"  [WARN] Telegram 通知失敗：{e}")
 
+# openclaw_shell_call 用的 executor（與 new_trend_collector.py 同定義；目前 LLM_PROVIDERS 無 "o2"，該路徑未啟用，2026-12-27 補定義以免日後啟用時 NameError）
+EXECUTOR_SCRIPT = os.path.expanduser("~/my_knowledge_vault/scripts/openclaw_executor.sh")
+
 # LLM 提供商設定（可透過環境變數覆蓋）
 LLM_PROVIDERS = {
     "hermes": {
