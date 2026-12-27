@@ -495,5 +495,6 @@
 
 ## 2026-12-27 第三層 LLM 備援（task_1fa36823dc6a，使用者核准）
 - 完成並 push：主→DeepSeek→`nemotron-3.5-super-vl-120b`（關思考）；同事件受益／受害同股去重。`test_llm_tier3.py` 通過；hermes 暫存目錄演練與第三層單次真實請求通過。
-- **未部署**：正式腳本仍兩層。hermes `~/.env` 已加 `FALLBACK2` 兩行（舊程式不讀）。
-- 待辦：人工部署，步驟見 claude-a1 `~/work/reviews/llm-tier3-20261227.md`（先以 `3c4377eb` 做 `init`，再 `check`／`apply`）。
+- **已部署 hermes**（2026-12-27 13:52–13:53，使用者選定「加第三層備援，故障不停產」）：`hermes_deploy.py` init（基準 3c4377eb，23 檔）→ check 恰 3 檔 AHEAD → apply 部署 3、失敗 0（備份 `~/.hermes/deploy_backup/20261227-135233`）→ 再 check 全 SYNC。部署後正式檔 stub 演練通過，呼叫鏈為三層。
+- 待驗證：真實晨報（12-28 03:00）。未驗證：DeepSeek 逾時重試是否超過排程時限；第三層與主模型同一 NIM 端點，NIM 整體故障時同時失效。
+- 還原：`hermes_deploy.py rollback 20261227-135233`；只停第三層＝刪 hermes `~/.env` 的 `HERMES_LLM_FALLBACK2_*`。
