@@ -13,10 +13,10 @@ def two_col():
     B = [r for r in csv.DictReader(open(f'{A}/outcomes_daily.csv', encoding='utf-8'))] if os.path.exists(f'{A}/outcomes_daily.csv') else []
     B = [r for r in B if r['date'] >= cut]
     print(f'# 週報（近 {days} 天，口徑：只看 A 實際送出／B 分層結果）\n\n## A 欄：實際送出憑證（平台／時間／貼文ID／題材代號）\n')
-    print('| 日期 | 題材代號 | 平台 | 類型 | 版式 | 排程 | 實際送出 | 延遲(分) | 旁白殘碼 | 貼文ID |\n|---|---|---|---|---|---|---|---|---|---|')
+    print('| 日期 | 題材代號 | 平台 | 類型 | 版式 | 旁白引擎 | FB首留 | 排程 | 實際送出 | 延遲(分) | 旁白殘碼 | 貼文ID |\n|---|---|---|---|---|---|---|---|---|---|---|---|')
     for r in sorted(P, key=lambda r: (r['key'], r['platform'], r['type'])):
         dly = (r.get('delay_min') or '—') + ('＊起跑後' if r.get('sched_basis') == 'job_start' and r.get('delay_min') else '') + (' ⚠' if TC.late(r) else '')
-        print(f"| {r['key']} | {r['topic_code']} | {r['platform']} | {r['type']} | {r.get('layout') or '—'} | {(r.get('scheduled') or '—')[:5]} | {r['actual_at'][:16].replace('T', ' ')} | {dly} | {r.get('code_noise') or '未檢查'} | {r['post_id'] or '（缺）'} |")
+        print(f"| {r['key']} | {r['topic_code']} | {r['platform']} | {r['type']} | {r.get('layout') or '—'} | {r.get('voice_engine') or '—'} | {r.get('first_comment') or '—'} | {(r.get('scheduled') or '—')[:5]} | {r['actual_at'][:16].replace('T', ' ')} | {dly} | {r.get('code_noise') or '未檢查'} | {r['post_id'] or '（缺）'} |")
     miss = [r for r in P if not r['post_id'] or not r['actual_at']]
     topics = {r['topic_code'] for r in P if r['topic_code']}
     print(f"\n小計：{len(P)} 則送出；題材數 {len(topics)}（topic_code 去重）；缺貼文ID或時間 {len(miss)} 則\n")

@@ -1054,6 +1054,9 @@ except Exception:
     llm_guard = None
 
 
+_PROBE_ERR = ""  # 本行程最近一次探針失敗原因（HTTP 代碼／例外類別）；快取命中且非本行程探測時為空
+
+
 def _probe_hermes_health():
     """探針結果快取（成功 300s／失敗 120s）：同一輪多個事件、多次重試不再各打一次探針。"""
     _url = os.environ.get("HERMES_LLM_URL", "").strip()
@@ -1070,6 +1073,8 @@ def _probe_hermes_health():
 def _probe_hermes_health_raw():
     """發送極小 prompt 測試 Hermes LLM 是否存活，避免大 prompt 卡死。
     加入 429/5xx 重試（NIM 限流時探針常被 429 擋掉而誤判為不健康）。"""
+    global _PROBE_ERR
+    _PROBE_ERR = ""
     url = os.environ.get("HERMES_LLM_URL", "").strip()
     token = os.environ.get("HERMES_LLM_TOKEN", "").strip()
     if not url:
@@ -1098,11 +1103,15 @@ def _probe_hermes_health_raw():
                 delay = 20 * (attempt + 1)
                 time.sleep(delay)
                 continue
+            _PROBE_ERR = f"HTTP {e.code}"
+            log(f"  Hermes 健康探針 {_PROBE_ERR}（嘗試 {attempt+1}/{max_attempts}）")
             return False
-        except Exception:
+        except Exception as e:
             if attempt < max_attempts - 1:
                 time.sleep(15)
                 continue
+            _PROBE_ERR = f"連線失敗 {type(e).__name__}"
+            log(f"  Hermes 健康探針{_PROBE_ERR}（嘗試 {attempt+1}/{max_attempts}）")
             return False
     return False
 
@@ -1137,18 +1146,22 @@ def _hermes_llm_call_impl(system_msg, user_msg, max_tokens=7000, timeout=120, mi
     if fallback_url:
         fallback_urls[-1] = fallback_url
 
+    # 標籤跟著模型走：主模型被移出清單後，備援不得印成「主模型」
+    labels = ["主模型"] + ([f"fallback({fallback_model})"] if fallback_model else [])
+
     # 1. 健康探針（只探主模型 endpoint）
     if not _probe_hermes_health():
-        log("  Hermes 健康探針失敗，改走 fallback")
+        why = _PROBE_ERR or "失敗（快取結果，代碼見前次探針 log）"
+        log(f"  主模型({models[0]}) 失敗：健康探針 {why}，{'改走 fallback' if len(models) > 1 else '無備援'}")
         if len(models) > 1:
-            models = models[1:]; fallback_urls = fallback_urls[1:]
+            models = models[1:]; fallback_urls = fallback_urls[1:]; labels = labels[1:]
         else:
             return None
 
     fallback_token = os.environ.get("HERMES_LLM_FALLBACK_TOKEN", "").strip() or token
     tokens = [fallback_token if m == fallback_model and fallback_model else token for m in models]
     for model_idx, (model, model_url, model_token) in enumerate(zip(models, fallback_urls, tokens)):
-        label = "主模型" if model_idx == 0 else f"fallback({model})"
+        label = labels[model_idx]
         if llm_guard and llm_guard.breaker_open(model_url, model):
             log(f"  {label} 熔斷器開路中（近期連續失敗），直接略過")
             continue
@@ -1232,7 +1245,7 @@ def _hermes_llm_call_impl(system_msg, user_msg, max_tokens=7000, timeout=120, mi
         # 這個模型全部重試失敗，嘗試下一個模型
         if llm_guard:
             llm_guard.breaker_record(model_url, model, False)
-        log(f"  {label} 全部 {max_retries} 次重試失敗，{'切換 fallback' if model_idx == 0 else '無更多模型'}")
+        log(f"  {label} 全部 {max_retries} 次重試失敗，{'切換 fallback' if model_idx < len(models) - 1 else '無更多模型'}")
 
     return None
 

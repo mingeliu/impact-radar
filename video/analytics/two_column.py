@@ -18,6 +18,10 @@ def layout_of(marker):
     """版式版本＝state/KEY.video.json 的 renderer:style（redesign:RA、theme:21…）；HyperFrames／靜態退路沒有 style 只記 renderer；無 marker 為空"""
     r, st = marker.get('renderer') or '', marker.get('style') or ''
     return f'{r}:{st}' if st else r
+def voice_of(workdir):
+    """實際配音引擎＝out/KEY/voice_used.json（12-26 起才寫）；沒有就回 None，不依日期推測"""
+    try: return json.load(open(f'{workdir}/voice_used.json'))['engine']
+    except Exception: return None
 def noise_status(title, lines, detect):
     """旁白殘碼：clean／title／narration／title+narration；沒有可查的文字＝未檢查（不得當 clean）。回 (狀態, 命中片段)"""
     if not title and not lines: return '未檢查', ''

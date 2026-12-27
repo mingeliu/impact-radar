@@ -465,7 +465,7 @@
 
 ## 2026-12-27 hermes 主 LLM 404 根因（task_70dded3a7a2a）
 - 根因：NVIDIA NIM 回 `Function not found for account`（nemotron-3-ultra）；URL／model 與 repo 一致，非設定漂移，**未修復**。08:45 單次探測：主 404、備援（DeepSeek-V4.1-Flash）200。12-24 13:00 起查到的紀錄全為失敗。
-- 晨報 log 的「主模型 成功」在健康探針失敗時其實是備援（`unified.py` 標籤問題，未改）。
+- 晨報 log 的「主模型 成功」在健康探針失敗時其實是備援（`unified.py` 標籤問題；repo 已修、hermes 待部署，見「每日分析修復」）。
 - 下一步（待使用者）：登入 build.nvidia.com 查帳號模型使用權；換模型／provider 需核准。
 - 細節：claude-a1 `~/work/reviews/llm404-20261227.md`。
 
@@ -481,3 +481,8 @@
 - 未驗證：12-28 03:00 真實排程、FB 主文實際版面、影片實際渲染。建站的個股表不收無代號列，族群項目不會出現在網頁表格（摘要與核心影響已含推論聲明）。
 - 下一步：12-28 03:00 後看 `wrapper.log`、`04_final.txt` 第 I 則，05:30 影片、06:30 FB 主文。
 - 暫存目錄（可刪）：hermes `~/gir_manual_check.33LhAB`、`~/gir_manual_live.JvAqDz`。
+
+## 2026-12-27 每日分析修復（task_34570090ac17）
+- **晨報探針標籤**：repo 的 `unified.py` 已修（備援不再印成「主模型」、探針失敗記 HTTP 代碼）；`python3 -I video/tools/test_unified_probe.py` 5 情境通過。**尚未部署到 hermes**：部署指令與本機隱私防護外掛衝突，需使用者執行 `! python3 -I video/tools/hermes_deploy.py apply --only vault-scripts/global_impact_radar_unified.py`（先跑 `check`）。hermes 已有 `.bak-20261227-daily`。
+- **experiments.jsonl**：12-26 23:40 排程有正常跑（新紀錄 0，當日各 key 先前手動執行已入庫），現 20 筆。修掉兩個推測值：`voice` 依日期猜、`hook_type` 缺值填 `question`；改 31 欄為 null，移除 12-27 晨報一筆後重跑 `collect.py` 重新入庫。備份 `~/work/analytics/*.bak-20261227-daily`。
+- **數據擴欄**：`posts.csv` 加 `voice_engine`（只認 `voice_used.json`，缺＝`—`）、FB `first_comment` 缺值＝`—`；週報 A 欄加兩欄。版式與排程／實際欄位原已存在。

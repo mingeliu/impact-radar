@@ -25,6 +25,7 @@ rows = list(csv.DictReader(open(T.A + '/outcomes_daily.csv', encoding='utf-8')))
 # 診斷欄（2026-12-27）
 import datetime as dt
 eq(T.layout_of({'renderer': 'redesign', 'style': 'RA'}), 'redesign:RA', '版式'); eq(T.layout_of({'renderer': 'static', 'style': None}), 'static', '退路無 style'); eq(T.layout_of({}), '', '無 marker')
+vd = tempfile.mkdtemp(); eq(T.voice_of(vd), None, '無 voice_used 不得推測'); open(vd + '/voice_used.json', 'w').write('{"engine": "bv2"}'); eq(T.voice_of(vd), 'bv2', '引擎')
 det = lambda t: 'A:6' if 'A:6' in t else ''
 eq(T.noise_status('標題', ['乾淨'], det), ('clean', ''), '乾淨'); eq(T.noise_status('', ['評等 A:6'], det), ('narration', 'A:6'), '旁白命中')
 eq(T.noise_status('A:6', ['A:6'], det), ('title+narration', 'A:6'), '兩處'); eq(T.noise_status('', [], det), ('未檢查', ''), '無文字不得當 clean')

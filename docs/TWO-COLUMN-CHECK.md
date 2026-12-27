@@ -27,6 +27,7 @@
 
 ## A 欄診斷欄（2026-12-27）
 - `posts.csv` 欄位：`layout`（版式版本＝影片 marker 的 `renderer:style`，如 `redesign:RA`、`theme:21`）、`code_noise`（`clean`／`title`／`narration`／`title+narration`／`未檢查`；用產線 `narration.CODE_NOISE` 查實際配音稿 `lines.txt` 與標題）、`code_noise_hit`、`scheduled`（原欄）、`scheduled_at`、`actual_at`（原欄）、`delay_min`、`sched_basis`（晨報 `publish`＝發布時刻；新趨勢 `job_start`＝起跑時刻，含約 20 分產製）。
+- `voice_engine`＝實際配音引擎，只取 `out/KEY/voice_used.json`（12-26 起才有），缺＝`—`，不依日期推測。`first_comment`：FB 列 `1`／`0`＝hermes 留言 marker 有無（12-26 前流程未上線為 `0`），取不到＝`—`，非 FB 列空白。其他欄位空白＝不適用或取不到。`experiments.jsonl` 的 `voice`／`hook_type` 來源缺值為 `null`。
 - 每日入庫：`collect.py` 寫 `posts.csv`（最新狀態）並把同一批列存進 `data/<日期>.json` 的 `posts`（歷史）。
-- 週報：A 欄表格加版式／排程／延遲／殘碼，表後列診斷摘要（版式支數、殘碼命中、延遲清單：晨報 >10 分、新趨勢起跑後 >40 分）。B 欄不變，不新增第三欄。
+- 週報：A 欄表格加版式／旁白引擎／FB首留／排程／延遲／殘碼，表後列診斷摘要（版式支數、殘碼命中、延遲清單：晨報 >10 分、新趨勢起跑後 >40 分）。B 欄不變，不新增第三欄。
 - 限制：12-26 前排程不同，不推算延遲；版式版本只分到版型代號，同代號內的改版（例如手機字級調整）不區分；長片（週末）不在此表。補發的貼文以實際送出時間計延遲（12-27 晨報 FB／IG 因故障補發，顯示約 68–83 分屬實）。

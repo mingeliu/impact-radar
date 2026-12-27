@@ -96,7 +96,7 @@ def posts_table(K, snap, fbig):
         def add(plat, typ, link, actual, ai, cid=None, cl=None):
             a = _iso8(actual) if actual else None
             sched, sched_at, dly, basis = TC.schedule(k, a)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -126,14 +126,11 @@ def experiment(k, v, yt):
     vm = {}
     try: vm = json.load(open(f"{base}/state/{k}.video.json"))
     except Exception: pass
-    used = {}
-    try: used = json.load(open(f"{base}/out/{k}/voice_used.json"))
-    except Exception: pass
     at = v.get('at') or ''
     title = (yt or {}).get('title', meta.get('title', ''))
-    return dict(key=k, kind='trend' if k.endswith('-trend') else 'morning', recorded=TODAY, hook_type=meta.get('hook_type', 'question'), hook=(meta.get('lines') or [''])[0][:40],
+    return dict(key=k, kind='trend' if k.endswith('-trend') else 'morning', recorded=TODAY, hook_type=meta.get('hook_type'), hook=(meta.get('lines') or [''])[0][:40],
                 title_type=('impact+stocks' if meta.get('hook_type') == 'impact' else ('topic_cn' if k.endswith('-trend') else 'event+stocks')), title_len=len(title),
-                style=vm.get('style'), renderer=vm.get('renderer'), voice=used.get('engine') or ('bv2' if k >= '2026-12-25' else 'bluemagpie'), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'))
+                style=vm.get('style'), renderer=vm.get('renderer'), voice=TC.voice_of(f"{base}/out/{k}"), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'))
 def main():
     K = keys(); snap = dict(date=TODAY, collected_at=time.strftime('%FT%T+08:00'), checked_at=time.strftime('%FT%T+08:00'), videos={},
                 gaps=dict(yt_viewed_vs_swiped='未驗證:YT Analytics API 目前未啟用(403),啟用後才能確認是否有此指標;Studio 介面有', fb_ai_label='FB video_reels 無可讀的 AI 標籤欄位', yt_ai_label='containsSyntheticMedia 可寫不可讀'))
