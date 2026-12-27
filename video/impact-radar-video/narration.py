@@ -145,7 +145,7 @@ def build(text):
         raise ValueError(f"事件欄位不完整: hook={bool(p['hook'])} sum={len(p['summary_sents'])} ben={len(p['benefit'])} harm={len(p['harm'])} hz={len(p['horizons'])}")
     lines = [p['hook'].rstrip('。') + '？' if not p['hook'].endswith(('？', '。')) else p['hook']] + p['summary_sents'] \
         + ['受益股：' + '、'.join(p['benefit']) + '。', '受害股：' + '、'.join(p['harm']) + '。'] + p['horizons'] + [DISCLAIMER]
-    h = impact_hook(p)   # 2026-12-26：前 3 秒結論衝擊句（受益／承壓名單直接來自報告；字幕與旁白同一行）
+    h = None if '（族群推論）' in first_event(text) else impact_hook(p)   # 2026-12-27 人工定稿事件（族群推論）：保留原鉤子，不把推論講成結論；2026-12-26：前 3 秒結論衝擊句（受益／承壓名單直接來自報告；字幕與旁白同一行）
     if h: p['hook_q'] = lines[0]; lines[0] = h
     p['hook_type'] = 'impact' if h else 'question'
     return p, [sanitize(l) for l in lines]

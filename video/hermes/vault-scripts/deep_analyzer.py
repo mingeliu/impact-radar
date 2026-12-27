@@ -210,6 +210,18 @@ def parse_04_final(filepath):
             log("找不到 01_draft.txt，不生成深度版")
             return None
     
+    # 2026-12-27 人工定稿事件不做深度版（LLM 擴寫會生出未查證個股）；沒有其他事件就整日略過
+    try:
+        sys.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/global_impact_radar/library/analysis/harnesses/event-selection/harness/scripts")
+        import manual_events
+        content = manual_events.strip_reviewed(content, TODAY)
+    except Exception as e:
+        log(f"[manual] 檢查失敗，不生成深度版：{e}")
+        return None
+    if not content.strip():
+        log("當日只有人工定稿事件，不生成深度版")
+        return None
+
     # 單一事件格式：整個檔案就是一個事件，第一行為標題
     events = []
     lines = content.strip().split('\n')

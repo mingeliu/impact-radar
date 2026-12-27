@@ -473,3 +473,11 @@
 - `posts.csv`／每日快照新增版式版本、旁白殘碼檢查、排程 vs 實際；週報 A 欄與診斷摘要同步（定義見 `TWO-COLUMN-CHECK.md`）。
 - 實跑：`test_two_column.py` 29 項通過、`collect.py` 完整跑過、20 支中殘碼 1 支（12-26-e2 `A:6`）、可比對 25 則中延遲 6 則（皆今早補發）。
 - 下一步：今晚 23:40 的 analytics service 自動產出 `reports/weekly-2026-12-27.md`（新欄位首次由排程產生，尚未驗證）。
+
+## 2026-12-27 12-28 晨報人工事件注入（task_e5777554c456，使用者授權）
+- 事件 `manual-20261228-us-imports-tw-cn`「美國向台灣買的金額超過中國，台股誰受惠？」，只在 2026-12-28 生效；查證限制全文寫入事件內文；受益／受害僅族群推論、無個股代號。
+- 改動：hermes 新增 `manual_events.py`／`manual_events.json`，改 `event_selector.py`、`fallback_coordinator.py`、`deep_analyzer.py`（該則不做深度版）；本機 `narration.py`（含「族群推論」的報告保留原鉤子）。用法與還原：`video/hermes/event-selection/README.md`。
+- 驗證：實機程式＋實機資料檔在暫存目錄選題兩次，皆排第一、輸出雜湊相同；12-29 不生效；分析（LLM 假函式）定稿原樣寫入、`validate --pre` 通過、建站可解析；旁白首句為指定鉤子。今日 GLM-4.5 原始檔 sha256 前 16 碼 `1f5ce14ce9a6dcba` 前後相同；12-27 晨報檔未動；未發布任何內容。
+- 未驗證：12-28 03:00 真實排程、FB 主文實際版面、影片實際渲染。建站的個股表不收無代號列，族群項目不會出現在網頁表格（摘要與核心影響已含推論聲明）。
+- 下一步：12-28 03:00 後看 `wrapper.log`、`04_final.txt` 第 I 則，05:30 影片、06:30 FB 主文。
+- 暫存目錄（可刪）：hermes `~/gir_manual_check.33LhAB`、`~/gir_manual_live.JvAqDz`。
