@@ -5,20 +5,31 @@ import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--legacy'}, pos=(0, 1), pos_re=[r'\d+'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, csv, datetime, collections
-A = os.path.dirname(os.path.abspath(__file__))
+A = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, A)
+import two_column as TC
 def two_col():
     days = int(next((a for a in sys.argv[1:] if a.isdigit()), 14)); cut = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
     P = [r for r in csv.DictReader(open(f'{A}/posts.csv', encoding='utf-8')) if r['key'][:10] >= cut]
     B = [r for r in csv.DictReader(open(f'{A}/outcomes_daily.csv', encoding='utf-8'))] if os.path.exists(f'{A}/outcomes_daily.csv') else []
     B = [r for r in B if r['date'] >= cut]
     print(f'# 週報（近 {days} 天，口徑：只看 A 實際送出／B 分層結果）\n\n## A 欄：實際送出憑證（平台／時間／貼文ID／題材代號）\n')
-    print('| 日期 | 題材代號 | 平台 | 類型 | 實際送出時間 | 貼文ID |\n|---|---|---|---|---|---|')
+    print('| 日期 | 題材代號 | 平台 | 類型 | 版式 | 排程 | 實際送出 | 延遲(分) | 旁白殘碼 | 貼文ID |\n|---|---|---|---|---|---|---|---|---|---|')
     for r in sorted(P, key=lambda r: (r['key'], r['platform'], r['type'])):
-        print(f"| {r['key']} | {r['topic_code']} | {r['platform']} | {r['type']} | {r['actual_at'][:16].replace('T', ' ')} | {r['post_id'] or '（缺）'} |")
-    cnt = collections.Counter((r['key'][:10], r['platform']) for r in P)
+        dly = (r.get('delay_min') or '—') + ('＊起跑後' if r.get('sched_basis') == 'job_start' and r.get('delay_min') else '') + (' ⚠' if TC.late(r) else '')
+        print(f"| {r['key']} | {r['topic_code']} | {r['platform']} | {r['type']} | {r.get('layout') or '—'} | {(r.get('scheduled') or '—')[:5]} | {r['actual_at'][:16].replace('T', ' ')} | {dly} | {r.get('code_noise') or '未檢查'} | {r['post_id'] or '（缺）'} |")
     miss = [r for r in P if not r['post_id'] or not r['actual_at']]
     topics = {r['topic_code'] for r in P if r['topic_code']}
     print(f"\n小計：{len(P)} 則送出；題材數 {len(topics)}（topic_code 去重）；缺貼文ID或時間 {len(miss)} 則\n")
+    V = {r['key']: r for r in P}   # 版式與殘碼是「每支影片」的屬性
+    lay = collections.Counter(r.get('layout') or '未記錄' for r in V.values())
+    print('診斷（A 欄）')
+    print('- 版式版本（支數）：' + ('、'.join(f'{k} {n}' for k, n in sorted(lay.items())) or '無'))
+    bad = [r for r in V.values() if r.get('code_noise') not in ('clean', '未檢查', None, '')]
+    unk = sum(r.get('code_noise') in ('未檢查', None, '') for r in V.values())
+    print(f"- 旁白殘碼：命中 {len(bad)}／{len(V)} 支，未檢查 {unk} 支" + ''.join(f"\n  - {r['key']}（{r['code_noise']}）：{r.get('code_noise_hit', '')}" for r in sorted(bad, key=lambda r: r['key'])))
+    timed = [r for r in P if r.get('delay_min')]; lt = [r for r in timed if TC.late(r)]
+    print(f"- 排程 vs 實際：可比對 {len(timed)} 則，延遲 {len(lt)} 則（晨報 >{TC.LATE_MIN} 分、新趨勢起跑後 >{TC.LATE_MIN + 30} 分）；無法比對 {len(P) - len(timed)} 則（12-26 前或缺時間）"
+          + ''.join(f"\n  - {r['key']} {r['platform']}/{r['type']}：{r['delay_min']} 分" for r in sorted(lt, key=lambda r: (r['key'], r['platform'], r['type']))) + '\n')
     print('## B 欄：分層結果計數（每日；「未量測」≠0）\n')
     print('| 日期 | 實質留言 | 實質私訊 | ETF 真人下載 | email 確認 | 購買 | 留言涵蓋 |\n|---|---|---|---|---|---|---|')
     for r in B: print(f"| {r['date']} | {r['comments_substantive']} | {r['dms_substantive']} | {r['etf_real_downloads']} | {r['email_confirmed']} | {r['purchases']} | {r['comments_scope']} |")

@@ -24,3 +24,9 @@
 - `video/analytics/two_column.py`（量測與入庫）、`collect.py`（串接）、`weekly_review.py`、`test_two_column.py`（15 項純函式測試：實質留言判定、貼文 ID 抽取、未量測不得為 0、同日覆寫不重複）；hermes 端 `video/hermes/video_publish/outcome_probe.py`（唯讀，已納入 hermes_deploy 鏡像）。
 - 本機實測：`collect.py` 完整重跑一次成功（B 欄 `comments_substantive=0`、`etf_real_downloads=3`），`weekly_review.py 14` 輸出兩欄報表，未知參數 exit 2。只做 GET，不發布、不動排程，不影響 12-27 的 05:30／14:00 真跑與其查核（`verify_run.py` 未改）。
 - 限制：留言只計「當日新增」且僅掃近 7 天內的貼文；FB 以 `filter=stream` 取前 50 則；實質留言判定是字數／連結的簡單規則，非語意判斷。
+
+## A 欄診斷欄（2026-12-27）
+- `posts.csv` 欄位：`layout`（版式版本＝影片 marker 的 `renderer:style`，如 `redesign:RA`、`theme:21`）、`code_noise`（`clean`／`title`／`narration`／`title+narration`／`未檢查`；用產線 `narration.CODE_NOISE` 查實際配音稿 `lines.txt` 與標題）、`code_noise_hit`、`scheduled`（原欄）、`scheduled_at`、`actual_at`（原欄）、`delay_min`、`sched_basis`（晨報 `publish`＝發布時刻；新趨勢 `job_start`＝起跑時刻，含約 20 分產製）。
+- 每日入庫：`collect.py` 寫 `posts.csv`（最新狀態）並把同一批列存進 `data/<日期>.json` 的 `posts`（歷史）。
+- 週報：A 欄表格加版式／排程／延遲／殘碼，表後列診斷摘要（版式支數、殘碼命中、延遲清單：晨報 >10 分、新趨勢起跑後 >40 分）。B 欄不變，不新增第三欄。
+- 限制：12-26 前排程不同，不推算延遲；版式版本只分到版型代號，同代號內的改版（例如手機字級調整）不區分；長片（週末）不在此表。補發的貼文以實際送出時間計延遲（12-27 晨報 FB／IG 因故障補發，顯示約 68–83 分屬實）。

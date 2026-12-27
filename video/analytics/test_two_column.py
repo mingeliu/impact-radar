@@ -22,4 +22,14 @@ eq(r['comments_substantive'], 3, '部分量測只加有量測'); assert 'ig' in 
 # write_B 同日覆寫
 T.A = tempfile.mkdtemp(); T.write_B(dict(r, date='2099-01-01')); T.write_B(dict(r, date='2099-01-01', comments_substantive=9)); T.write_B(dict(r, date='2099-01-02'))
 rows = list(csv.DictReader(open(T.A + '/outcomes_daily.csv', encoding='utf-8'))); eq([x['date'] for x in rows], ['2099-01-01', '2099-01-02'], '同日覆寫不重複'); eq(rows[0]['comments_substantive'], '9', '覆寫為最新')
+# 診斷欄（2026-12-27）
+import datetime as dt
+eq(T.layout_of({'renderer': 'redesign', 'style': 'RA'}), 'redesign:RA', '版式'); eq(T.layout_of({'renderer': 'static', 'style': None}), 'static', '退路無 style'); eq(T.layout_of({}), '', '無 marker')
+det = lambda t: 'A:6' if 'A:6' in t else ''
+eq(T.noise_status('標題', ['乾淨'], det), ('clean', ''), '乾淨'); eq(T.noise_status('', ['評等 A:6'], det), ('narration', 'A:6'), '旁白命中')
+eq(T.noise_status('A:6', ['A:6'], det), ('title+narration', 'A:6'), '兩處'); eq(T.noise_status('', [], det), ('未檢查', ''), '無文字不得當 clean')
+at = dt.datetime(2026, 12, 27, 8, 31, tzinfo=T.TZ)
+eq(T.schedule('2026-12-27', at), ('07:10', '2026-12-27T07:10:00+08:00', 81.0, 'publish'), '晨報延遲'); eq(T.schedule('2026-12-27-e2', None)[2], '', '缺實際時間不算')
+eq(T.schedule('2026-12-20', at)[1:3], ('', ''), '12-26 前不推算'); eq(T.schedule('2026-12-27-trend', dt.datetime(2026, 12, 27, 14, 21, tzinfo=T.TZ))[2:], (21.0, 'job_start'), '新趨勢')
+eq(T.late({'delay_min': '81.0', 'sched_basis': 'publish'}), True, '晨報遲'); eq(T.late({'delay_min': '21', 'sched_basis': 'job_start'}), False, '新趨勢產製時間不算遲'); eq(T.late({'delay_min': ''}), False, '空值')
 print(f'OK {ok} 項')

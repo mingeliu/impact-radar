@@ -68,7 +68,6 @@ def threads(K):
             if best: res[best[1]] = dict(ins, _ts=ts.isoformat(), _permalink=x.get('permalink'))
         return res
     except Exception as e: print('threads 例外', type(e).__name__, str(e)[:120]); return {}
-SLOT = {'': '07:10', 'e2': '07:25', 'e3': '07:40'}
 def _iso8(t):
     try:
         d = datetime.datetime.fromisoformat(t.replace('Z', '+00:00')) if 'T' in t and not t[-5:].lstrip('+-').isdigit() else datetime.datetime.strptime(t, '%Y-%m-%dT%H:%M:%S%z')
@@ -87,20 +86,17 @@ def views_7d(key, cur):
     except Exception: return None
 def posts_table(K, snap, fbig):
     """每 key×平台一列字串型欄位（permalink／類型／首則留言／AI 標籤／排程 vs 實際／batch）→ posts.csv（每次覆寫為最新狀態）。"""
-    rows = []; tz = datetime.timezone(datetime.timedelta(hours=8))
+    rows = []
     for k, v in K.items():
-        trend = k.endswith('-trend'); date = k[:10]; suf = '' if trend else k[11:]
-        sched = '14:00(起跑,約14:20發布)' if trend else SLOT.get(suf, '')
+        trend = k.endswith('-trend'); date = k[:10]; noise, noise_hit = TC.code_noise(k)
         batch = f"{date}-{'PM-trend' if trend else 'AM'}"
         p = snap['videos'].get(k, {})
-        try: _vm = json.load(open(f"{v['base']}/state/{k}.video.json")); layout = f"{_vm.get('renderer', '')}:{_vm.get('style', '')}"
+        try: layout = TC.layout_of(json.load(open(f"{v['base']}/state/{k}.video.json")))
         except Exception: layout = ''
         def add(plat, typ, link, actual, ai, cid=None, cl=None):
             a = _iso8(actual) if actual else None
-            dly = ''
-            if a and not trend and sched and date >= '2026-12-26':
-                h, m = map(int, sched.split(':')); dly = round((a - datetime.datetime(a.year, a.month, a.day, h, m, tzinfo=tz)).total_seconds() / 60, 1)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai, layout=layout))
+            sched, sched_at, dly, basis = TC.schedule(k, a)
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else '', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -114,6 +110,7 @@ def posts_table(K, snap, fbig):
     if rows:
         with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
             w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    snap['posts'] = rows   # 每日快照一併入庫（posts.csv 只留最新狀態，歷史看 data/日期.json）
     return len(rows)
 def clicks():
     """點擊計數 Worker（video/click-counter）：GET /_stats?t=token → 每日×事件×通路×bot；Worker 未上線（404／403）回 {}＝缺口。"""

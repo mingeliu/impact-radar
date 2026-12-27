@@ -10,6 +10,47 @@ B_COLS = ['date', 'comments_substantive', 'comments_scope', 'dms_substantive', '
 def sub_ok(text):
     """實質留言：去空白後 ≥8 字，且不是純連結（本帳號的留言由各平台查詢時排除）"""
     t = (text or '').strip(); return len(t) >= 8 and not re.fullmatch(r'(https?://\S+\s*)+', t)
+# ---- 診斷欄（2026-12-27）：版式版本／旁白殘碼／排程 vs 實際 ----
+TZ = datetime.timezone(datetime.timedelta(hours=8))
+SLOT = {'': '07:10', 'e2': '07:25', 'e3': '07:40'}
+LATE_MIN = 10
+def layout_of(marker):
+    """版式版本＝state/KEY.video.json 的 renderer:style（redesign:RA、theme:21…）；HyperFrames／靜態退路沒有 style 只記 renderer；無 marker 為空"""
+    r, st = marker.get('renderer') or '', marker.get('style') or ''
+    return f'{r}:{st}' if st else r
+def noise_status(title, lines, detect):
+    """旁白殘碼：clean／title／narration／title+narration；沒有可查的文字＝未檢查（不得當 clean）。回 (狀態, 命中片段)"""
+    if not title and not lines: return '未檢查', ''
+    hits = [(n, m) for n, t in (('title', title or ''), ('narration', ' '.join(lines or []))) for m in [detect(t)] if m]
+    return ('+'.join(n for n, _ in hits) or 'clean'), '；'.join(dict.fromkeys(m for _, m in hits))
+def code_noise(k):
+    """用產線同一個 narration.CODE_NOISE 查實際配音稿 lines.txt（沒有才用 meta.lines）與標題"""
+    base = TR if k.endswith('-trend') else PROD
+    try:
+        import sys
+        if PROD not in sys.path: sys.path.insert(0, PROD)
+        import narration
+    except Exception as e: print('殘碼檢查載入失敗', type(e).__name__); return '未檢查', ''
+    title, lines = '', []
+    try: m = json.load(open(f'{base}/out/{k}/meta.json', encoding='utf-8')); title = m.get('title', ''); lines = m.get('lines') or []
+    except Exception: pass
+    try: lines = [l for l in open(f'{base}/out/{k}/lines.txt', encoding='utf-8').read().split('\n') if l.strip()] or lines
+    except Exception: pass
+    return noise_status(title, lines, lambda t: (lambda m: m.group(0) if m else '')(narration.CODE_NOISE.search(t)))
+def schedule(k, actual):
+    """回 (排程說明, 排程時刻 ISO, 延遲分, 基準)。晨報基準＝發布時刻(publish)；新趨勢只有起跑時間(job_start，延遲含約 20 分產製)。
+    12-26 前排程不同，不推算延遲；actual 為帶時區的 datetime 或 None"""
+    date = k[:10]; trend = k.endswith('-trend')
+    label = '14:00(起跑,約14:20發布)' if trend else SLOT.get(k[11:], '')
+    basis = 'job_start' if trend else 'publish'
+    if not label or date < '2026-12-26': return label, '', '', basis
+    h, m = map(int, label[:5].split(':')); at = datetime.datetime(*map(int, date.split('-')), h, m, tzinfo=TZ)
+    return label, at.isoformat(), (round((actual - at).total_seconds() / 60, 1) if actual else ''), basis
+def late(row):
+    """診斷用：晨報超過排程 10 分鐘、新趨勢超過起跑 40 分鐘算延遲"""
+    try: d = float(row['delay_min'])
+    except (ValueError, KeyError, TypeError): return False
+    return d > (LATE_MIN + 30 if row.get('sched_basis') == 'job_start' else LATE_MIN)
 def post_id(plat, typ, link, yt_id=None, marker=None):
     """貼文 ID：優先用 staging marker 的原生 ID（FB/IG），否則由 permalink 抽取"""
     if marker and re.fullmatch(r'[\d_]+', str(marker)): return str(marker)

@@ -468,3 +468,8 @@
 - 晨報 log 的「主模型 成功」在健康探針失敗時其實是備援（`unified.py` 標籤問題，未改）。
 - 下一步（待使用者）：登入 build.nvidia.com 查帳號模型使用權；換模型／provider 需核准。
 - 細節：claude-a1 `~/work/reviews/llm404-20261227.md`。
+
+## 2026-12-27 數據擴欄（task_07d8e47559ef）
+- `posts.csv`／每日快照新增版式版本、旁白殘碼檢查、排程 vs 實際；週報 A 欄與診斷摘要同步（定義見 `TWO-COLUMN-CHECK.md`）。
+- 實跑：`test_two_column.py` 29 項通過、`collect.py` 完整跑過、20 支中殘碼 1 支（12-26-e2 `A:6`）、可比對 25 則中延遲 6 則（皆今早補發）。
+- 下一步：今晚 23:40 的 analytics service 自動產出 `reports/weekly-2026-12-27.md`（新欄位首次由排程產生，尚未驗證）。
