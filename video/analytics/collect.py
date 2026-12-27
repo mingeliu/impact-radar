@@ -184,4 +184,11 @@ def main():
         for k, v in K.items():
             if k not in have: f.write(json.dumps(experiment(k, v, ytm.get(k)), ensure_ascii=False) + '\n'); n += 1
     print(f'快照 {TODAY}: {len(K)} 支，新實驗紀錄 {n}，FB/IG {len(fbig)} key，Threads {len(th)}')
+    try:   # 2026-12-27 版式 A/B：觀察期滿（12-28～01-03）後自動產一次對照報告
+        out = f'{A}/reports/ab-board-2027-01-04.md'
+        if TODAY >= '2027-01-04' and not os.path.exists(out):
+            import ab_review as AB
+            os.makedirs(f'{A}/reports', exist_ok=True)
+            open(out, 'w', encoding='utf-8').write(AB.report(AB.collect('2026-12-28', '2027-01-03'), '2026-12-28', '2027-01-03')); print('A/B 對照報告', out)
+    except Exception as e: print('A/B 對照失敗', type(e).__name__, str(e)[:120])
 if __name__ == '__main__': main()

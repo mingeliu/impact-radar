@@ -43,6 +43,9 @@ def check_video(kind, key, base):
     vm = jl(f'{base}/state/{key}.video.json') or {}; cfgp = jl(f'{PROD}/config.json') or {}
     want = ('RA' if cfgp.get('layout_mode') == 'redesign' else None) if kind == 'morning' else ('RT' if cfgp.get('layout_trend') == 'RT' else None)
     ren, sty = vm.get('renderer'), vm.get('style_selected') or vm.get('style')
+    if want == 'RA' and sty == 'RG':   # 看板版（排行型 A/B）
+        if ren == 'redesign' and vm.get('style') == 'RG': want = 'RG'
+        else: add('WARN', f'{key} 看板版', '選到看板版 RG 但已退回 A，見 alerts')
     if want:
         if ren == 'redesign' and (vm.get('style') in (want, None) or sty == want): add('PASS', f'{key} 版式', f'新版型 {want} 生效（renderer=redesign）')
         else: add('FAIL', f'{key} 版式', f'應為新版型 {want}，實際 renderer={ren} style={vm.get("style")}（選到 {sty}）→ 已退回舊流程，見 alerts')
@@ -64,7 +67,7 @@ def check_video(kind, key, base):
         add('FAIL' if bad else 'PASS', f'{key} 亂碼代碼', '標題／旁白含亂碼代碼' if bad else '標題與旁白無亂碼代碼')
     except Exception as e: add('WARN', f'{key} 亂碼代碼', f'檢查失敗 {type(e).__name__}')
     if kind == 'trend': add('PASS' if (m.get('lines') or [''])[0].startswith('新趨勢：') else 'WARN', f'{key} 鉤子', (m.get('lines') or [''])[0][:30])
-    idx = f'{base}/out/{key}/' + ('rd_A' if kind == 'morning' else 'hf_rt') + '/index.html'
+    idx = f'{base}/out/{key}/' + (('rd_G' if want == 'RG' else 'rd_A') if kind == 'morning' else 'hf_rt') + '/index.html'
     if want and os.path.exists(idx):
         r = subprocess.run([sys.executable, f'{PROD}/phone_scan.py', idx, '1080', '390', '14'], capture_output=True, text=True, timeout=120)
         n = [l for l in r.stdout.splitlines() if l.startswith('不足')]; bad = [l for l in r.stdout.splitlines() if l.startswith('不足 ') is False and l.startswith('不足')]

@@ -13,7 +13,39 @@ GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 NUMRX = HF.NUM
 
-def seg_text(text, maxrow=11):   # 2026-12-27 手機可讀：14→11 字/行（字級可放大到 64px）
+def toks(text, keep=()):
+    """斷詞；keep 內的名稱（個股、族群）整個保留。"""
+    keep = sorted((k for k in keep if k), key=len, reverse=True)
+    if not keep: return O.tokens(text)
+    out = []
+    for part in re.split('(' + '|'.join(map(re.escape, keep)) + ')', text):
+        if part: out += [part] if part in keep else O.tokens(part)
+    return out
+
+def wrap_head(head, keep=(), maxn=10):
+    """主標超過 maxn 字就分行（先在標點斷，再按詞斷），不切名稱與詞。"""
+    rows = []
+    for c in re.findall(r'[^，、]+[，、]?|[，、]', head):
+        if rows and len(rows[-1] + c) <= maxn: rows[-1] += c; continue
+        if len(c) <= maxn: rows.append(c); continue
+        lim = math.ceil(len(c) / math.ceil(len(c) / maxn)); cur = ''
+        for t in toks(c, keep):
+            if cur and len(cur + t) > lim and t not in '，。、？！': rows.append(cur); cur = t
+            else: cur += t
+        if cur: rows.append(cur)
+    return rows
+
+def kwbig(t):
+    """關鍵詞大字卡：超過 7 字就縮字，避免折出一兩個字的孤行。"""
+    size = f' style="font-size:{int(800 / len(t))}px;white-space:nowrap"' if len(t) > 7 and not re.search(r'[A-Za-z0-9]', t) else ''
+    return f'<div class="kwbig"{size}>{html.escape(t)}</div>'
+
+def is_group(final_text):
+    """人工定稿的族群推論事件：名單是族群不是個股，畫面不得寫「檔」。"""
+    m = re.search(r'^I\.\s.*?(?=^II\.\s|\Z)', final_text, re.S | re.M)
+    return '（族群推論）' in (m.group(0) if m else '')
+
+def seg_text(text, maxrow=11, keep=()):   # 2026-12-27 手機可讀：14→11 字/行（字級可放大到 64px）
     """字幕分段：先依 ，。；：切子句，再把相鄰子句湊成最多 2 行、每行 <=14 字；過長子句用斷詞器拆。回傳 [[row1,row2?],...]"""
     clauses = [c for c in re.findall(r'[^，。；：]+[，。；：]?', text) if c.strip()]
     cnt = lambda x: len(re.sub(r'[，。；：、\s]', '', x))
@@ -22,7 +54,7 @@ def seg_text(text, maxrow=11):   # 2026-12-27 手機可讀：14→11 字/行（�
         n = cnt(c)
         if n <= maxrow: rows.append(c); continue
         pieces = math.ceil(n / maxrow); lim = math.ceil(n / pieces); cur = ''
-        for t in O.tokens(c):
+        for t in toks(c, keep):
             if cur and cnt(cur + t) > lim and t not in '，。；：、': rows.append(cur); cur = t
             else: cur += t
         if cur: rows.append(cur)
@@ -77,11 +109,12 @@ def build(variant, wd, date, outdir, lines=None):
     starts = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
     tl = []; T = tl.append; stage = ''; subs = ''
     ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
+    group = is_group(final_text); unit = '類' if group else '檔'
     # ---- 字幕（所有版共用）----
     nseg = 0; beats = []   # (start, dur, role, line_idx, seg_text)
     for k, l in enumerate(lines):
         if k == roles['disc'] or True:
-            segs = seg_text(l); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP; off = 0
+            segs = seg_text(l, keep=ben + harm); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP; off = 0
             for s in segs:
                 share = len(''.join(s)) / tot * avail; txt = ''.join(s)
                 subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
@@ -94,22 +127,23 @@ def build(variant, wd, date, outdir, lines=None):
         bid = f'b{i}'
         if role == 'hook':
             a, b = (lines[k].split('，') + [''])[:2]
-            hfs = max(72, min(96, int(880 / (1.04 * (max(len(a) + 1, len(b)) or 1)))))   # 手機 390px 下主標 ≥30px（畫布 ≥84px 為目標）
-            inner = f'''<style>.hk1,.hk2{{font-size:{hfs}px !important}}</style><div class="hk1">{esc(a)}{"，" if b else ""}</div><div class="hk2">{esc(b)}</div>
-<div class="nums"><div class="n ben"><b>{len(ben)}</b><span>檔受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>檔承壓 ▼</span></div></div>'''
+            ra = wrap_head(a + ('，' if b else ''), ben + harm); rb = wrap_head(b, ben + harm)
+            hfs = max(72, min(96, int(880 / (1.04 * (max([len(x) for x in ra + rb] or [1]))))))   # 手機 390px 下主標 ≥30px（畫布 ≥84px 為目標）
+            inner = f'''<style>.hk1,.hk2{{font-size:{hfs}px !important}}</style><div class="hk1">{"<br>".join(map(esc, ra))}</div><div class="hk2">{"<br>".join(map(esc, rb))}</div>
+<div class="nums"><div class="n ben"><b>{len(ben)}</b><span>{unit}受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>'''
         elif role in ('ben', 'harm'):
             names = HF.names_of(lines[k]); cls = role
             cards = ''.join(f'<div class="stk {cls}" id="{bid}c{j}"><span class="mk">{"▲" if role == "ben" else "▼"}</span><span class="nm">{esc(n)}</span><span class="cd">{esc(codes.get(n, ""))}</span></div>' for j, n in enumerate(names))
-            inner = f'<div class="lt {cls}">{"受益股" if role == "ben" else "受害股"}</div><div class="stks">{cards}</div>'
+            inner = f'<div class="lt {cls}">{("受益族群" if group else "受益股") if role == "ben" else ("承壓風險" if group else "受害股")}</div><div class="stks">{cards}</div>'
             for j in range(len(names)): T(f'tl.fromTo("#{bid}c{j}",{{opacity:0,x:{-60 if variant != "C" else 0},scale:{1 if variant != "C" else 0.7}}},{{opacity:1,x:0,scale:1,duration:0.32,ease:"back.out(1.6)"}},{t0 + 0.15 + j * min(1.0, dur / (len(names) + 1)):.2f});')
         elif role == 'hz':
             tag = '短期' if k == roles['hz'][0] else ('中期' if len(roles['hz']) > 2 and k == roles['hz'][1] else '長期')
             body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k]); when = {'短期': '1 週內', '中期': '1–3 個月', '長期': '3 個月以上'}[tag]
-            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div><div class="kwbig">{esc(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}</div>'
+            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{kwbig(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
         elif role == 'disc':
-            inner = '<div class="kwbig">僅供資訊參考<br>不構成投資建議</div>'
+            inner = '<div class="kwbig" style="font-size:104px;white-space:nowrap">僅供資訊參考<br>不構成投資建議</div>'
         else:
-            inner = f'<div class="kwbig">{esc(kwof(txt, k, off))}</div>'
+            inner = kwbig(kwof(txt, k, off))
         return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{dur:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
     def kwof(txt, k=None, off=0):
         """關鍵詞（≤6 字）：先以整句 pick_kw（數字單位／英文代號／固定詞組），取落在本段範圍內者；沒有就取該句第一個；再沒有取最短完整子句（不在詞中間截斷）。"""

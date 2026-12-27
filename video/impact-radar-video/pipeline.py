@@ -82,11 +82,22 @@ def synth(lines, wd):
     log(f'配音完成 {done} 句，{time.time()-t0:.0f}s')
     return lines
 
-CODE_RE = [re.compile(r'[（(]\d{4}[）)]'), re.compile(r'(?<=[一-鿿])\d{4}(?=[一-鿿，、；。])')]
-def strip_codes(l):
-    """去括號/緊鄰中文的 4 位數股票代碼（唸出來不自然，且全形括號會讓 G2P 中止）。"""
-    for r in CODE_RE: l = r.sub('', l)
-    return l
+CODE_PAREN = re.compile(r'[（(]\d{4}[）)]')
+UNIT_AFTER = '年月日億萬兆元美個檔家點％%人次台座張週天倍成多餘'   # 後面接這些字的 4 位數是金額／年份／數量，不是股號
+def strip_codes(l, codes=None):
+    """去括號內與緊鄰中文的股票代號（唸出來不自然，且全形括號會讓 G2P 中止）。
+    codes＝本事件名單上的股號集合（只刪這些）；None＝沒有名單可查。金額／年份（後接單位）一律保留。
+    2026-12-27 修：原本任何「中文＋4 位數」都刪，會把「超過中國的2895億」唸成「超過中國的億」。"""
+    l = CODE_PAREN.sub('', l)
+    def cut(m): return '' if codes is None or m.group(0) in codes else m.group(0)
+    return re.sub(rf'(?<=[一-鿿])\d{{4}}(?![0-9.])(?![{UNIT_AFTER}])(?=[一-鿿，、；。])', cut, l)
+
+def event_codes(wd):
+    """wd/04_final.txt 第一則事件的股號集合；沒有檔案回 None。"""
+    try:
+        import hfvideo
+        return set(hfvideo.stock_codes(open(f'{wd}/04_final.txt', encoding='utf-8').read()).values())
+    except OSError: return None
 
 def _disclose(wd, eng):
     """2026-12-25：AI 揭露句依實際引擎改寫 meta.json（YT 說明欄來源）；失敗只 alert，不擋產線。"""
@@ -98,7 +109,7 @@ def _disclose(wd, eng):
 def synth_fixed(lines, wd):
     """固定音色配音：synth_fixed.py 第0句建 voice，後續沿用；某句失敗(G2P)→該句升級清理後以同一 voice 續跑。回傳去代碼後的 lines；任何無法完成 → 丟例外由呼叫端退回現行配音。"""
     sys.path.insert(0, HERE); import narration
-    lines = [strip_codes(l) for l in lines]
+    codes = event_codes(wd); lines = [strip_codes(l, codes) for l in lines]
     wav = f'{wd}/wav'; shutil.rmtree(wav, ignore_errors=True); os.makedirs(wav); vp = f'{wd}/voice.npy'
     if os.path.exists(vp): os.remove(vp)
     import voice_engine
@@ -188,9 +199,24 @@ def pick_style(date):
     except Exception as e:
         alert(date, f'風格挑選失敗，用 01: {type(e).__name__}: {str(e)[:200]}'); return '01'
 
-def make_video(wd, lines, hero, date, out, style='01'):
+def board_for(key, title):
+    """B 版「看板」只給 config 指定的排行型題目（key 與標題都要對得上）；回傳設定或 None。任何問題一律 None（走 A）。"""
+    try:
+        for c in CFG.get('layout_board', []):
+            if c.get('key') == key and c.get('title_contains') and c['title_contains'] in title: return c
+    except Exception as e: alert(key, f'看板版設定讀取失敗，走 A: {type(e).__name__}: {e}')
+    return None
+
+def make_video(wd, lines, hero, date, out, style='01', rank=None):
     """style 不是 01 時先渲染該風格（回傳 'theme'），失敗退回下列順序。
     順序：opuscar（若啟用）→ HyperFrames → 靜態版；任何一層失敗（例外、逾時、驗證不過）寫 alerts.log 並退下一層，確保當日有影片。回傳 'opuscar'、'hyperframes' 或 'static'。"""
+    if style == 'RG':   # 2026-12-27 看板版（redesign_board.py，排行型 A/B）；任何失敗退 A 版
+        try:
+            sys.path.insert(0, HERE); import redesign_board; redesign_board.produce(wd, lines, date, out, rank); return 'board'
+        except Exception as e:
+            alert(date, f'看板版 RG 失敗，退回 A: {type(e).__name__}: {str(e)[:300]}')
+            if os.path.exists(out): os.remove(out)
+        style = 'RA'
     if style in ('RA', 'RB', 'RC'):   # 2026-12-26 版式改版（redesign.py）；失敗退回下列舊流程（01 opuscar → …）
         try:
             sys.path.insert(0, HERE); import redesign; redesign.make(wd, lines, date, out, style[1]); return 'redesign'
@@ -263,8 +289,12 @@ def produce(date, n, text, hero, force):
         open(f'{wd}/lines.txt', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         out = f'{wd}/video.mp4'
         picked = pick_style(date)
-        renderer = make_video(wd, lines, f'{wd}/hero.png', date, out, picked)
-        used = picked if renderer in ('theme', 'redesign') else ('01' if renderer == 'opuscar' else None)   # HyperFrames／靜態版不屬任何風格
+        board = board_for(key, p['title']) if picked == 'RA' else None
+        if board: picked = 'RG'
+        renderer = make_video(wd, lines, f'{wd}/hero.png', date, out, picked, rank=(board or {}).get('rank'))
+        used = picked if renderer in ('theme', 'redesign') else ('01' if renderer == 'opuscar' else None)
+        if renderer == 'board': renderer, used = 'redesign', 'RG'
+        elif renderer == 'redesign' and picked == 'RG': used = 'RA'   # 看板版失敗退回 A：layout 欄位記實際版式   # HyperFrames／靜態版不屬任何風格
         try:  # 響度統一 -24 LUFS（2026-12-21）；失敗 alert、保留原檔
             import loudness; b4, af = loudness.normalize(out, -16.0 if renderer == 'redesign' else loudness.TARGET); log(f'[{key}] 響度 {b4:.1f} → {af:.1f} LUFS')
         except Exception as e: alert(key, f'響度統一失敗，保留原檔: {e}')

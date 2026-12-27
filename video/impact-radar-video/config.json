@@ -6,5 +6,25 @@
  "style_rotation": true,
  "layout_mode": "redesign",
  "layout_morning": "RA",
- "layout_trend": "RT"
+ "layout_trend": "RT",
+ "layout_board": [
+  {
+   "key": "2026-12-28",
+   "title_contains": "美國向台灣買",
+   "rank": {
+    "title": "美國進口金額（12 個月）",
+    "rows": [
+     {
+      "name": "台灣",
+      "value": "2933 億美元"
+     },
+     {
+      "name": "中國",
+      "value": "2895 億美元"
+     }
+    ],
+    "note": "2025/11–2026/10 普查局"
+   }
+  }
+ ]
 }

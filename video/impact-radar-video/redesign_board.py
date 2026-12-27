@@ -49,16 +49,21 @@ def keyword(line, txt, off, used=()):
     return used[-1] if used else txt[:6]
 
 
-def build(wd, date, outdir, lines=None):
+RECAP_MIN = 5.0   # 回顧表至少停留秒數（旁白較短就在片尾補靜音）
+
+
+def build(wd, date, outdir, lines=None, rank=None):
     lines = lines or json.load(open(f'{wd}/meta.json', encoding='utf-8'))['lines']
     final_text = open(f'{wd}/04_final.txt', encoding='utf-8').read()
     roles = HF.split_roles(lines); codes = HF.stock_codes(final_text); why = reasons(final_text)
     ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
+    group = R.is_group(final_text); unit = '類' if group else '檔'
     os.makedirs(f'{outdir}/assets', exist_ok=True)
     pcm, durs = b'', []
     for k in range(len(lines)):
         w = wave.open(f'{wd}/wav/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
-        d = w.readframes(w.getnframes()); pcm += d + b'\0\0' * int(16000 * GAP); durs.append(len(d) / 2 / 16000 + GAP)
+        d = w.readframes(w.getnframes()); sec = len(d) / 2 / 16000 + GAP; pad = max(0.0, RECAP_MIN - sec) if k == roles['disc'] else 0.0
+        pcm += d + b'\0\0' * int(16000 * (GAP + pad)); durs.append(sec + pad)
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'):
@@ -69,9 +74,9 @@ def build(wd, date, outdir, lines=None):
 
     beats = []
     for k, line in enumerate(lines):
-        segs = R.seg_text(line); n_chars = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; off = 0
+        segs = R.seg_text(line, keep=ben + harm); n_chars = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; off = 0
         for s in segs:
-            share = len(''.join(s)) / n_chars * (durs[k] - GAP); txt = ''.join(s); n = len(beats)
+            share = len(''.join(s)) / n_chars * (durs[k] - GAP);  txt = ''.join(s); n = len(beats)
             subs += clip(f'u{n}', t0, share, 5, 'sub', f'<p>{"<br>".join(esc(x) for x in s)}</p>')
             T(f'tl.fromTo("#u{n}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')
             beats.append((t0, share, k, txt, off)); t0 += share; off += len(txt)
@@ -80,18 +85,19 @@ def build(wd, date, outdir, lines=None):
         compact = len(names) > 3
         out = ''
         for j, name in enumerate(names):
-            reason = '' if compact else why.get(name, '')
+            reason = '' if compact else why.get(name, '族群推論・未點名個股' if group else '')
             out += (f'<div class="stk {role}" id="{bid}c{j}"><i class="bdg">{j + 1}</i><div class="body"><div class="row"><span class="nm">{esc(name)}</span>'
                     f'<span class="cd">{esc(codes.get(name, ""))}</span></div>{f"<div class=rs>{esc(reason)}</div>" if reason else ""}</div></div>')
             T(f'tl.fromTo("#{bid}c{j}",{{opacity:0,x:-70}},{{opacity:1,x:0,duration:0.3,ease:"back.out(1.4)"}},{t0 + 0.12 + j * min(0.8, dur / (len(names) + 1)):.2f});')
-        head = f'<div class="lt {role}">{"▲ 受益股" if role == "ben" else "▼ 承壓股"}<small>編號非排名</small></div>'
+        title = ('▲ 受益族群' if group else '▲ 受益股') if role == 'ben' else ('▼ 承壓風險' if group else '▼ 承壓股')
+        head = f'<div class="lt {role}">{title}<small>編號非排名</small></div>'
         return f'{head}<div class="stks{" two" if compact else ""}">{out}</div>'
 
     def recap(bid):
         col = lambda names, role, title: (f'<div class="col {role}"><h3>{title}</h3>' + ''.join(
             f'<div class="rr"><span class="nm">{esc(x)}</span><span class="cd">{esc(codes.get(x, ""))}</span></div>' for x in names) + '</div>')
-        many = max(len(ben), len(harm)) > 3   # 檔數多：省掉重複標題（章節籤已標「回顧」）、行距收緊
-        return (('' if many else '<div class="rt">本集回顧</div>') + f'<div class="rc{" many" if many else ""}">{col(ben, "ben", "▲ 受益")}{col(harm, "harm", "▼ 承壓")}</div>'
+        many = max(len(ben), len(harm)) > 3; stack = max(map(len, ben + harm), default=0) > 6   # 檔數多或名稱長：省掉重複標題（章節籤已標「回顧」）、行距收緊
+        return (('' if many or stack else '<div class="rt">本集回顧</div>') + f'<div class="rc{" many" if many or stack else ""}{" stack" if stack else ""}">{col(ben, "ben", "▲ 受益")}{col(harm, "harm", "▼ 承壓")}</div>'
                 f'<div class="cta" id="{bid}cta"><b>追蹤・訂閱</b><span>每天早上看受益受害名單</span></div>')
 
     disc_at = starts[roles['disc']]
@@ -101,7 +107,7 @@ def build(wd, date, outdir, lines=None):
         kw = None
         if k != roles['hook'] and k in roles['sums']:
             kw = keyword(lines[k], txt, off, used); used.append(kw)
-        key = ('kw', kw) if kw else ('line', k)
+        key = ('line', k) if not kw or (rank and k == roles['sums'][0]) else ('kw', kw)
         if scenes and scenes[-1]['key'] == key:
             scenes[-1]['dur'] = t0 + dur - scenes[-1]['t0']
         else:
@@ -111,15 +117,12 @@ def build(wd, date, outdir, lines=None):
         bid = f'b{i}'
         if k == roles['hook']:
             a, b = (lines[k].split('，', 1) + [''])[:2]
-            fs = max(84, min(100, int(WIDE / (1.04 * (max(len(a) + 1, len(b)) or 1)))))
-            head = a + ('，' if b else '')
-            if len(head) > 10 and '、' in head:   # 公司名太長：在頓號換行，不縮到手機 30px 以下
-                cut = head.index('、') + 1
-                head_html = esc(head[:cut]) + '<br>' + esc(head[cut:])
-            else:
-                head_html = esc(head)
-            role, inner = 'hook', (f'<div class="hk1" style="font-size:{fs}px">{head_html}</div><div class="hk2" style="font-size:{fs}px">{esc(b)}</div>'
-                                   f'<div class="nums"><div class="n ben"><b>{len(ben)}</b><span>檔受益 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>檔承壓 ▼</span></div></div>')
+            fs = max(84, min(100, int(WIDE / (1.04 * max([len(x) for x in R.wrap_head(a + '，', ben + harm) + R.wrap_head(b, ben + harm)] or [1])))))
+            head_html = '<br>'.join(map(esc, R.wrap_head(a + ('，' if b else ''), ben + harm)))
+            tail_html = '<br>'.join(map(esc, R.wrap_head(b, ben + harm)))
+            tall = head_html.count('<br>') + tail_html.count('<br>') >= 1   # 主標三行以上：大數字縮小讓位
+            role, inner = 'hook', (f'<div class="hk1" style="font-size:{fs}px">{head_html}</div><div class="hk2" style="font-size:{fs}px">{tail_html}</div>'
+                                   f'<div class="nums{" tall" if tall else ""}"><div class="n ben"><b>{len(ben)}</b><span>{unit}受益 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>')
         elif k in (roles['ben'], roles['harm']):
             role = 'ben' if k == roles['ben'] else 'harm'
             inner = cards(HF.names_of(lines[k]), role, bid, t0, dur)
@@ -133,7 +136,11 @@ def build(wd, date, outdir, lines=None):
             role, inner = 'recap', recap(bid)
             dur = total - t0   # 回顧表留到片尾
         else:
-            role, inner = 'sum', f'<div class="proj"><div class="tag">事件重點</div><div class="kwbig">{esc(sc["kw"])}</div></div>'
+            if rank and k == roles['sums'][0]:   # 排行型：第一句摘要用排行板（數字出自核准定稿）
+                rows = ''.join(f'<div class="rk{" top" if j == 0 else ""}"><i>{j + 1}</i><span class="nm">{esc(x["name"])}</span><b>{esc(x["value"])}</b></div>' for j, x in enumerate(rank['rows']))
+                role, inner = 'sum', f'<div class="rank"><div class="tag">{esc(rank["title"])}</div>{rows}<div class="note">{esc(rank["note"])}</div></div>'
+            else:
+                role, inner = 'sum', f'<div class="proj"><div class="tag">事件重點</div><div class="kwbig">{esc(sc["kw"])}</div></div>'
         stage += clip(bid, t0, dur, 2, f'beat {role}', f'<div class="bi" id="{bid}i">{inner}</div>')
         if role != 'hook':
             T(f'tl.set("#strip",{{opacity:{1 if role in ("sum", "hz") else 0}}},{t0:.2f});')
@@ -171,6 +178,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .beat.hook{{top:420px;height:740px}}.beat.recap,.beat.ben,.beat.harm{{top:420px;height:740px}}
 .hk1,.hk2{{white-space:nowrap;font-weight:700;line-height:1.28}}.hk2{{color:#ff8a1f}}
 .nums{{display:flex;gap:28px;margin-top:44px}}.n{{flex:1;background:#10214a;border:3px solid #2b4683;border-top:14px solid;border-radius:20px;padding:10px 20px 22px;text-align:center}}
+.nums.tall{{margin-top:24px}}.nums.tall .n b{{font-size:160px}}
 .n b{{display:block;font-size:220px;line-height:1.05;color:#ff8a1f}}.n span{{font-size:60px;font-weight:700}}.n.ben{{border-top-color:#22c55e}}.n.harm{{border-top-color:#ff5a4f}}
 .lt{{font-size:64px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline}}.lt small{{font-size:46px;font-weight:400;color:#c7d2e8}}.lt.ben{{color:#4ade80}}.lt.harm{{color:#ff7b72}}
 .stks{{display:flex;flex-direction:column;gap:14px}}.stks.two{{flex-direction:row;flex-wrap:wrap}}
@@ -183,12 +191,15 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .proj{{background:#10214a;border:3px solid #2b4683;border-radius:24px;padding:30px 36px 44px;text-align:center}}
 .tag{{display:inline-block;font-size:48px;font-weight:700;color:#0a1630;background:#ff8a1f;border-radius:10px;padding:2px 24px;margin-bottom:18px}}
 .kwbig{{font-size:132px;font-weight:700;color:#ff8a1f;line-height:1.25}}
+.rank{{text-align:center}}.rk{{display:flex;align-items:center;gap:20px;background:#10214a;border:3px solid #2b4683;border-radius:18px;padding:14px 24px;margin-bottom:14px;white-space:nowrap}}.rk.top{{border-color:#ff8a1f}}
+.rk i{{font-style:normal;width:84px;height:84px;border-radius:42px;background:#2b4683;color:#fff;font-size:56px;font-weight:700;display:flex;align-items:center;justify-content:center}}.rk.top i{{background:#ff8a1f;color:#0a1630}}
+.rk .nm{{font-size:64px;font-weight:700}}.rk b{{flex:1;text-align:right;font-size:76px;color:#ff8a1f}}.rank .note{{font-size:46px;color:#c7d2e8}}
 .node{{border-left:14px solid #2b4683;padding:12px 30px;margin-bottom:14px;background:#10214a;border-radius:0 16px 16px 0}}.node.on{{border-left-color:#ff8a1f}}
 .when b{{font-size:64px;color:#c7d2e8}}.when span{{font-size:50px;margin-left:24px;color:#c7d2e8}}.node.on .when b{{color:#ff8a1f}}.node.on .when span{{color:#fff}}.nkw{{font-size:88px;font-weight:700;line-height:1.25}}
 .rt{{font-size:72px;font-weight:700;color:#ff8a1f;margin-bottom:12px}}.rc{{display:flex;gap:20px;align-items:stretch}}
 .col{{flex:1;background:#10214a;border:3px solid #2b4683;border-radius:16px;padding:10px 16px}}.col h3{{font-size:52px;border-bottom:3px solid #2b4683;margin-bottom:6px;padding-bottom:4px}}
 .col.ben h3{{color:#4ade80}}.col.harm h3{{color:#ff7b72}}.rr{{display:flex;justify-content:space-between;align-items:baseline;line-height:1.55;white-space:nowrap}}.rr .nm{{font-size:56px;font-weight:700}}.rr .cd{{font-size:46px;color:#ffb366}}
-.rc.many .rr{{line-height:1.25}}
+.rc.many .rr{{line-height:1.25}}.rc.stack{{flex-direction:column;gap:12px}}
 .cta{{margin-top:22px;background:#ff8a1f;color:#0a1630;border-radius:20px;text-align:center;padding:10px}}.cta b{{display:block;font-size:72px}}.cta span{{font-size:48px;font-weight:700}}
 .sub{{top:1170px;height:220px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.92);border-top:6px solid #ff8a1f}}
 .sub p{{white-space:nowrap;font-size:64px;font-weight:700;line-height:1.36;text-align:center}}
@@ -214,19 +225,25 @@ window.__timelines["root"] = tl;
     return total
 
 
+def produce(wd, lines, date, out, rank=None):
+    """B 版建置→渲染→-16 LUFS→成品驗證；任一步失敗丟例外（由呼叫端退 A）。"""
+    import pipeline as P
+    hd = f'{wd}/rd_G'
+    if os.path.isdir(hd):
+        os.rename(hd, f'{hd}.old-{int(time.time())}')
+    total = build(wd, date, hd, lines=lines, rank=rank)
+    raw = R.render(wd, date, 'G', hd); tmp = f'{wd}/video_rdG.final.mp4'
+    R.loud16(raw, tmp); bad = P.hf_validate(tmp, total)
+    if bad:
+        raise RuntimeError(f'成品驗證不過: {bad}')
+    os.replace(tmp, out)
+    return total
+
+
 def make(wd, lines, date, out):
     """B 版 → 失敗（建置、渲染、響度或成品驗證任一步）就退 A 版。回傳實際使用的版式 'board'／'A'。"""
-    import pipeline as P
     try:
-        hd = f'{wd}/rd_G'
-        if os.path.isdir(hd):
-            os.rename(hd, f'{hd}.old-{int(time.time())}')
-        total = build(wd, date, hd, lines=lines)
-        raw = R.render(wd, date, 'G', hd); tmp = f'{wd}/video_rdG.final.mp4'
-        R.loud16(raw, tmp); bad = P.hf_validate(tmp, total)
-        if bad:
-            raise RuntimeError(f'成品驗證不過: {bad}')
-        os.replace(tmp, out)
+        produce(wd, lines, date, out)
         return 'board'
     except Exception as e:
         print(f'[board] B 版失敗，退回 A 版：{type(e).__name__}: {str(e)[:200]}', flush=True)
