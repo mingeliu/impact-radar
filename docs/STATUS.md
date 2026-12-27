@@ -486,3 +486,9 @@
 - **晨報探針標籤**：repo 的 `unified.py` 已修（備援不再印成「主模型」、探針失敗記 HTTP 代碼）；`python3 -I video/tools/test_unified_probe.py` 5 情境通過。**已部署 hermes**（2026-12-27 09:50，coordinator 執行 `hermes_deploy.py apply`：部署 1、失敗 0、再 check 全 SYNC；備份 `~/.hermes/deploy_backup/20261227-095002`）。回讀：實機檔含新標籤與 HTTP 代碼記錄、舊訊息 0 處、語法解析通過。真實排程 log 尚未出現（下次 03:00）。
 - **experiments.jsonl**：12-26 23:40 排程有正常跑（新紀錄 0，當日各 key 先前手動執行已入庫），現 20 筆。修掉兩個推測值：`voice` 依日期猜、`hook_type` 缺值填 `question`；改 31 欄為 null，移除 12-27 晨報一筆後重跑 `collect.py` 重新入庫。備份 `~/work/analytics/*.bak-20261227-daily`。
 - **數據擴欄**：`posts.csv` 加 `voice_engine`（只認 `voice_used.json`，缺＝`—`）、FB `first_comment` 缺值＝`—`；週報 A 欄加兩欄。版式與排程／實際欄位原已存在。
+
+## 2026-12-27 NIM 替代主模型 A/B（task_64ecb0847782，使用者核准換模型、勝出才切）
+- **未切換**：9 個真實事件上沒有候選勝過備援 DeepSeek-V4.1-Flash；hermes 設定與程式未改。
+- 可用：nemotron-3.5-super-vl-120b（9/9，快但 2 則同股兩列）、qwen4-35b（9/9，非受益股列受益、夾簡體）、lightning／nano-omni／laguna（首輪淘汰）。
+- nemotron 系列在現行參數下思考耗盡 token、正文 0 字；要用須加 `enable_thinking=false`。
+- 風險不變：主模型 404，產線只剩 DeepSeek 一層。細節：claude-a1 `~/work/reviews/llm-ab-20261227.md`。
