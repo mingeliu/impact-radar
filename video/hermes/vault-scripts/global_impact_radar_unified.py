@@ -1149,6 +1149,13 @@ def _hermes_llm_call_impl(system_msg, user_msg, max_tokens=7000, timeout=120, mi
     # 標籤跟著模型走：主模型被移出清單後，備援不得印成「主模型」
     labels = ["主模型"] + ([f"fallback({fallback_model})"] if fallback_model else [])
 
+    # 第三層（2026-12-27）：排在最後，前面各層都失敗才會輪到；URL／token 未設定就沿用主端點
+    fallback2 = os.environ.get("HERMES_LLM_FALLBACK2_MODEL", "").strip()
+    if fallback2:
+        models.append(fallback2)
+        fallback_urls.append(os.environ.get("HERMES_LLM_FALLBACK2_URL", "").strip() or url)
+        labels.append(f"fallback2({fallback2})")
+
     # 1. 健康探針（只探主模型 endpoint）
     if not _probe_hermes_health():
         why = _PROBE_ERR or "失敗（快取結果，代碼見前次探針 log）"
@@ -1159,7 +1166,9 @@ def _hermes_llm_call_impl(system_msg, user_msg, max_tokens=7000, timeout=120, mi
             return None
 
     fallback_token = os.environ.get("HERMES_LLM_FALLBACK_TOKEN", "").strip() or token
-    tokens = [fallback_token if m == fallback_model and fallback_model else token for m in models]
+    fallback2_token = os.environ.get("HERMES_LLM_FALLBACK2_TOKEN", "").strip() or token
+    tokens = [fallback_token if m == fallback_model and fallback_model else
+              fallback2_token if m == fallback2 and fallback2 else token for m in models]
     for model_idx, (model, model_url, model_token) in enumerate(zip(models, fallback_urls, tokens)):
         label = labels[model_idx]
         if llm_guard and llm_guard.breaker_open(model_url, model):
@@ -1175,6 +1184,8 @@ def _hermes_llm_call_impl(system_msg, user_msg, max_tokens=7000, timeout=120, mi
             "temperature": 0.3,
             "stream": True
         }
+        if fallback2 and model == fallback2 and os.environ.get("HERMES_LLM_FALLBACK2_DISABLE_THINKING", "").strip() == "1":
+            payload["chat_template_kwargs"] = {"enable_thinking": False}  # 推理模型不關思考，正文會是空的
         req = urllib.request.Request(model_url,
             data=json.dumps(payload).encode(),
             headers={"Authorization": f"Bearer {model_token}",
@@ -1840,6 +1851,58 @@ def _normalize_name(name):
     n = re.sub(r"[\s\u3000]+", "", n)
     return n.strip()
 
+def dedup_cross_listed(text):
+    """同一事件內，同一代號同時列在受益股與受害股＝自相矛盾，只留一邊（2026-12-27）。
+    受害側還有別檔就刪受害行；否則受益側還有別檔就刪受益行；兩側都只剩它就刪受害行並註明無明確受害股。"""
+    lines = text.split("\n")
+    events, side, cur = [], None, None
+    for i, line in enumerate(lines):
+        s = line.strip()
+        if s.startswith("受益股"):
+            cur = {"g": [], "h": [], "hh": None}
+            events.append(cur)
+            side = "g"
+            continue
+        if s.startswith("受害股"):
+            side = "h"
+            if cur is not None:
+                cur["hh"] = i
+            continue
+        if s.startswith(("核心影響", "影響時序", "摘要", "FB鉤子")):
+            side = None
+            continue
+        if side and cur is not None and re.match(r'^(•|\d{1,2}[\.、])', s):
+            head = re.split(r'[：:]', re.sub(r'[（(]\s*現價[^）)]*[）)]', '', s))[0]
+            m = re.search(r'(?<![0-9])([0-9]{4})(?![0-9])', head[1:])
+            if m:
+                cur[side].append((i, m.group(1)))
+    drop, note_after = set(), set()
+    for ev in events:
+        for code in sorted({c for _, c in ev["g"]} & {c for _, c in ev["h"]}):
+            g = [i for i, c in ev["g"] if c == code]
+            h = [i for i, c in ev["h"] if c == code]
+            other_h = any(c != code and i not in drop for i, c in ev["h"])
+            other_g = any(c != code and i not in drop for i, c in ev["g"])
+            if other_h or not other_g:
+                drop.update(h)
+                side_name = "受害股"
+                if not other_h and ev["hh"] is not None:
+                    note_after.add(ev["hh"])
+            else:
+                drop.update(g)
+                side_name = "受益股"
+            log(f"  [WARN] 代號 {code} 同時列受益與受害，已移除{side_name}那一行")
+    if not drop:
+        return text
+    out = []
+    for i, line in enumerate(lines):
+        if i not in drop:
+            out.append(line)
+        if i in note_after:
+            out.append("• 本事件無明確受害股")
+    return "\n".join(out)
+
+
 def validate_and_filter_stocks(text):
     """確認報告中所有 4 碼代號都存在於 STOCK_CACHE，且代號與公司名稱匹配，不匹配者移除並警告。
     同時移除理由為「無關聯」/「無財經」/「題材炒作」等無實質內容的受益/受害股行（僅移除該行，不影響其他事件）。
@@ -1922,14 +1985,14 @@ def validate_and_filter_stocks(text):
             log(f"  [WARN] 偵測到無實質理由的受益/受害股行（已移除該行）: {fake_codes_found}")
 
     if not invalid_line_indices and not fake_line_indices:
-        return text
+        return dedup_cross_listed(text)
 
     filtered_lines = []
     for idx, line in enumerate(lines):
         if idx in invalid_line_indices or idx in fake_line_indices:
             continue
         filtered_lines.append(line)
-    return "\n".join(filtered_lines)
+    return dedup_cross_listed("\n".join(filtered_lines))
 
 # ════════════════════════════════════════════════════════
 # FB 發文（連結導流版）

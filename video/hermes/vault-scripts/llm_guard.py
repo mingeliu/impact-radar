@@ -200,13 +200,28 @@ def chain_from_env():
         furl = os.environ.get("HERMES_LLM_FALLBACK_URL", "").strip() or url
         ftok = os.environ.get("HERMES_LLM_FALLBACK_TOKEN", "").strip() or token
         chain.append((f"fallback({fm})", furl, fm, ftok))
+    # 第三層（2026-12-27）：只在前面各層都失敗時才會輪到；URL／token 未設定就沿用主端點
+    f2 = os.environ.get("HERMES_LLM_FALLBACK2_MODEL", "").strip()
+    if f2:
+        u2 = os.environ.get("HERMES_LLM_FALLBACK2_URL", "").strip() or url
+        t2 = os.environ.get("HERMES_LLM_FALLBACK2_TOKEN", "").strip() or token
+        chain.append((f"fallback2({f2})", u2, f2, t2))
     return chain
+
+
+def extra_body(model):
+    """第三層模型的額外請求參數：推理模型不關思考會把 max_tokens 用完、正文為空。"""
+    if model and model == os.environ.get("HERMES_LLM_FALLBACK2_MODEL", "").strip() \
+            and os.environ.get("HERMES_LLM_FALLBACK2_DISABLE_THINKING", "").strip() == "1":
+        return {"chat_template_kwargs": {"enable_thinking": False}}
+    return {}
 
 
 def _stream_once(url, model, token, system_msg, user_msg, max_tokens, timeout, temperature=0.3):
     payload = {"model": model, "stream": True, "max_tokens": max_tokens, "temperature": temperature,
                "messages": [{"role": "system", "content": system_msg}, {"role": "user", "content": user_msg}]}
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+    payload.update(extra_body(model))
+    req =urllib.request.Request(url, data=json.dumps(payload).encode(),
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
                                  method="POST")
     content, reasoning = "", ""

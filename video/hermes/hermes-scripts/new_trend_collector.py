@@ -70,7 +70,8 @@ def _hermes_chat(system_msg, user_msg, max_tokens, timeout):
         sys.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
         import llm_guard
         for _k in ("HERMES_LLM_URL", "HERMES_LLM_TOKEN", "HERMES_LLM_MODEL", "HERMES_LLM_FALLBACK_MODEL",
-                   "HERMES_LLM_FALLBACK_URL", "HERMES_LLM_FALLBACK_TOKEN"):
+                   "HERMES_LLM_FALLBACK_URL", "HERMES_LLM_FALLBACK_TOKEN", "HERMES_LLM_FALLBACK2_MODEL",
+                   "HERMES_LLM_FALLBACK2_URL", "HERMES_LLM_FALLBACK2_TOKEN", "HERMES_LLM_FALLBACK2_DISABLE_THINKING"):
             if ENV.get(_k) and not os.environ.get(_k):
                 os.environ[_k] = ENV[_k]
         # 短 timeout（如翻譯 30s）對推理模型太緊，至少給 120s
