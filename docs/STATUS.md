@@ -462,3 +462,9 @@
 - **補發**：`2026-12-27`、`-e2` 的 FB Reels／影音版動態／首則留言／IG 皆成功，回讀 reels 2、IG 2、各 marker 齊全；IG AI 標籤 True；晨報查核 PASS 19／WARN 3／FAIL 0。
 - **未完成**：`global_impact_radar_unified.py`（hermes，AHEAD）查核已通過但**未套用**（代理環境的隱私防護擋下該指令）；人工執行 `python3 -I video/tools/hermes_deploy.py apply --only vault-scripts/global_impact_radar_unified.py`。
 - **教訓**：推到 hermes 的檔案以本機版為準，部署檢查的 DRIFT 就是這類覆蓋；改這三支要用 hermes 上實際入口驗證（`--help`／`check`），不能只在本機驗。
+
+## 2026-12-27 hermes 主 LLM 404 根因（task_70dded3a7a2a）
+- 根因：NVIDIA NIM 回 `Function not found for account`（nemotron-3-ultra）；URL／model 與 repo 一致，非設定漂移，**未修復**。08:45 單次探測：主 404、備援（DeepSeek-V4.1-Flash）200。12-24 13:00 起查到的紀錄全為失敗。
+- 晨報 log 的「主模型 成功」在健康探針失敗時其實是備援（`unified.py` 標籤問題，未改）。
+- 下一步（待使用者）：登入 build.nvidia.com 查帳號模型使用權；換模型／provider 需核准。
+- 細節：claude-a1 `~/work/reviews/llm404-20261227.md`。
