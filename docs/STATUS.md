@@ -455,3 +455,10 @@
 - **演練（未上傳）**：解碼 #6 完整配音＋渲染 537 秒、-16.0 LUFS；BV2 強制失敗→BlueMagpie 退路完成（3 句 349 秒，整支推估約 5 小時，仍在週六 17:00→週日 19:00 餘裕內）。
 - **未完成／風險**：①解碼稿有重複、事實多為媒體整理，機器查核不保證無誤，建議公開前複看；②五個新模板只建過腳本（估 517–548 秒），未配音渲染；③三支舊試算題之外的其餘長片題仍缺模板；④自訂縮圖 403（待頻道電話驗證）。
 - **下一步**：2026-12-27 19:20 後確認佇列 #2 轉 done；2027-01-02 上傳後複看 #1。
+
+## 2026-12-27 晨報 FB／IG 發布失敗（task_bf752eaff866，已修已補發）
+- **根因**：`fb_video.py`／`social_publish.py` 每次發布把**本機**的 `fb_video_publish.py`／`ig_reel_publish.py` scp 覆蓋到 hermes；12-26 加入口守門後，本機版從 `~/work/impact-radar-video/cli_guard.py` 載入，hermes 沒有該路徑 → 一 import 就失敗。IG 告警「token 缺權限」是誤報（任何 check 失敗都寫這句）。新趨勢的 `fb_trend_publish.py` 同一缺陷，已在 14:00 前一併修。
+- **修法**：三支推送檔改讀同目錄 `cli_guard.py`（與 `video/hermes/` 鏡像同寫法），`social-publish/`、`trend-video-sched/` 各放一份；IG 告警改附實際輸出。備份 `*.bak-20261227-guardpath`、`.bak-20261227-igerr`。
+- **補發**：`2026-12-27`、`-e2` 的 FB Reels／影音版動態／首則留言／IG 皆成功，回讀 reels 2、IG 2、各 marker 齊全；IG AI 標籤 True；晨報查核 PASS 19／WARN 3／FAIL 0。
+- **未完成**：`global_impact_radar_unified.py`（hermes，AHEAD）查核已通過但**未套用**（代理環境的隱私防護擋下該指令）；人工執行 `python3 -I video/tools/hermes_deploy.py apply --only vault-scripts/global_impact_radar_unified.py`。
+- **教訓**：推到 hermes 的檔案以本機版為準，部署檢查的 DRIFT 就是這類覆蓋；改這三支要用 hermes 上實際入口驗證（`--help`／`check`），不能只在本機驗。

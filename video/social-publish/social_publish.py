@@ -134,9 +134,9 @@ def main():
     try: msg, ok = host_check(); log('公開網址託管: ' + msg); bad += not ok
     except Exception as e: alert(f'託管檢查失敗: {e}'); bad += 1
     try:
-        ig_stage(ig['caption']); r = ig_remote('check'); log('IG 檢查: ' + (r.stdout + r.stderr).strip()[-300:])
+        ig_stage(ig['caption']); r = ig_remote('check'); ig_why = (r.stdout + r.stderr).strip()[-300:]; log('IG 檢查: ' + ig_why)
         ig_ok = r.returncode == 0
-    except Exception as e: alert(f'IG 檢查失敗: {e}'); ig_ok = False
+    except Exception as e: alert(f'IG 檢查失敗: {e}'); ig_ok = False; ig_why = str(e)[:300]
     if not real:
         log(f'DRY-RUN 摘要: Threads={"可發" if not bad else "有問題"}；IG={"可發" if ig_ok else "不可發（缺權限，需補授權）"}')
         log('---- DRY-RUN Threads 文字 ----\n' + th); log('---- DRY-RUN IG 說明 ----\n' + ig['caption'])
@@ -159,7 +159,7 @@ def main():
         if not tdone: threads_publish(url, th)
     except Exception as e: alert(f'Threads 發布失敗: {e}'); bad += 1
     if not idone:
-        if not ig_ok: alert('IG 權限不足（token 缺 instagram_content_publish／instagram_basic），不發 IG'); bad += 1
+        if not ig_ok: alert(f'IG 檢查未通過，不發 IG: {ig_why[-200:]}'); bad += 1   # 2026-12-27：原訊息一律寫「權限不足」，實為腳本載入失敗也會落到這裡
         else:
             try:
                 r = ig_remote(f'publish {url}' + (f' {url[:-4]}.jpg' if cover else ''), 'IG_CONFIRM=yes-publish '); log('IG: ' + (r.stdout + r.stderr).strip()[-300:])
