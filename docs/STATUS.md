@@ -492,3 +492,8 @@
 - 可用：nemotron-3.5-super-vl-120b（9/9，快但 2 則同股兩列）、qwen4-35b（9/9，非受益股列受益、夾簡體）、lightning／nano-omni／laguna（首輪淘汰）。
 - nemotron 系列在現行參數下思考耗盡 token、正文 0 字；要用須加 `enable_thinking=false`。
 - 風險不變：主模型 404，產線只剩 DeepSeek 一層。細節：claude-a1 `~/work/reviews/llm-ab-20261227.md`。
+
+## 2026-12-27 第三層 LLM 備援（task_1fa36823dc6a，使用者核准）
+- 完成並 push：主→DeepSeek→`nemotron-3.5-super-vl-120b`（關思考）；同事件受益／受害同股去重。`test_llm_tier3.py` 通過；hermes 暫存目錄演練與第三層單次真實請求通過。
+- **未部署**：正式腳本仍兩層。hermes `~/.env` 已加 `FALLBACK2` 兩行（舊程式不讀）。
+- 待辦：人工部署，步驟見 claude-a1 `~/work/reviews/llm-tier3-20261227.md`（先以 `3c4377eb` 做 `init`，再 `check`／`apply`）。
