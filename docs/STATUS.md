@@ -460,12 +460,12 @@
 - **根因**：`fb_video.py`／`social_publish.py` 每次發布把**本機**的 `fb_video_publish.py`／`ig_reel_publish.py` scp 覆蓋到 hermes；12-26 加入口守門後，本機版從 `~/work/impact-radar-video/cli_guard.py` 載入，hermes 沒有該路徑 → 一 import 就失敗。IG 告警「token 缺權限」是誤報（任何 check 失敗都寫這句）。新趨勢的 `fb_trend_publish.py` 同一缺陷，已在 14:00 前一併修。
 - **修法**：三支推送檔改讀同目錄 `cli_guard.py`（與 `video/hermes/` 鏡像同寫法），`social-publish/`、`trend-video-sched/` 各放一份；IG 告警改附實際輸出。備份 `*.bak-20261227-guardpath`、`.bak-20261227-igerr`。
 - **補發**：`2026-12-27`、`-e2` 的 FB Reels／影音版動態／首則留言／IG 皆成功，回讀 reels 2、IG 2、各 marker 齊全；IG AI 標籤 True；晨報查核 PASS 19／WARN 3／FAIL 0。
-- **未完成**：`global_impact_radar_unified.py`（hermes，AHEAD）查核已通過但**未套用**（代理環境的隱私防護擋下該指令）；人工執行 `python3 -I video/tools/hermes_deploy.py apply --only vault-scripts/global_impact_radar_unified.py`。
+- ~~未完成：`unified.py` 未套用~~：2026-12-27 09:50 已部署（見「每日分析修復」）。
 - **教訓**：推到 hermes 的檔案以本機版為準，部署檢查的 DRIFT 就是這類覆蓋；改這三支要用 hermes 上實際入口驗證（`--help`／`check`），不能只在本機驗。
 
 ## 2026-12-27 hermes 主 LLM 404 根因（task_70dded3a7a2a）
 - 根因：NVIDIA NIM 回 `Function not found for account`（nemotron-3-ultra）；URL／model 與 repo 一致，非設定漂移，**未修復**。08:45 單次探測：主 404、備援（DeepSeek-V4.1-Flash）200。12-24 13:00 起查到的紀錄全為失敗。
-- 晨報 log 的「主模型 成功」在健康探針失敗時其實是備援（`unified.py` 標籤問題；repo 已修、hermes 待部署，見「每日分析修復」）。
+- 晨報 log 的「主模型 成功」在健康探針失敗時其實是備援（`unified.py` 標籤問題；已修並部署，見「每日分析修復」）。
 - 下一步（待使用者）：登入 build.nvidia.com 查帳號模型使用權；換模型／provider 需核准。
 - 細節：claude-a1 `~/work/reviews/llm404-20261227.md`。
 
@@ -483,6 +483,6 @@
 - 暫存目錄（可刪）：hermes `~/gir_manual_check.33LhAB`、`~/gir_manual_live.JvAqDz`。
 
 ## 2026-12-27 每日分析修復（task_34570090ac17）
-- **晨報探針標籤**：repo 的 `unified.py` 已修（備援不再印成「主模型」、探針失敗記 HTTP 代碼）；`python3 -I video/tools/test_unified_probe.py` 5 情境通過。**尚未部署到 hermes**：部署指令與本機隱私防護外掛衝突，需使用者執行 `! python3 -I video/tools/hermes_deploy.py apply --only vault-scripts/global_impact_radar_unified.py`（先跑 `check`）。hermes 已有 `.bak-20261227-daily`。
+- **晨報探針標籤**：repo 的 `unified.py` 已修（備援不再印成「主模型」、探針失敗記 HTTP 代碼）；`python3 -I video/tools/test_unified_probe.py` 5 情境通過。**已部署 hermes**（2026-12-27 09:50，coordinator 執行 `hermes_deploy.py apply`：部署 1、失敗 0、再 check 全 SYNC；備份 `~/.hermes/deploy_backup/20261227-095002`）。回讀：實機檔含新標籤與 HTTP 代碼記錄、舊訊息 0 處、語法解析通過。真實排程 log 尚未出現（下次 03:00）。
 - **experiments.jsonl**：12-26 23:40 排程有正常跑（新紀錄 0，當日各 key 先前手動執行已入庫），現 20 筆。修掉兩個推測值：`voice` 依日期猜、`hook_type` 缺值填 `question`；改 31 欄為 null，移除 12-27 晨報一筆後重跑 `collect.py` 重新入庫。備份 `~/work/analytics/*.bak-20261227-daily`。
 - **數據擴欄**：`posts.csv` 加 `voice_engine`（只認 `voice_used.json`，缺＝`—`）、FB `first_comment` 缺值＝`—`；週報 A 欄加兩欄。版式與排程／實際欄位原已存在。
