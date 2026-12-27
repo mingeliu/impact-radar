@@ -511,3 +511,9 @@
 - **待看**：12-28 05:30 產製（`state/2026-12-28.video.json` 的 style 應為 `RG`、`logs/alerts.log`）、07:10 發布、08:10 查核；人工聽一次數字讀音。
 - 2027-01-04 23:40 自動出 `reports/ab-board-2027-01-04.md`（B 僅 1 支，預期樣本不足）。
 - 未做：`llm-wiki` 的 IG／Threads 流量方案（另一終端機來信，未派工）。細節見 `VISUAL-BOARD-PILOT-20261227.md`。
+
+## 2026-12-28 IG／Threads 流量方案
+- 已上線：Threads 提問文、IG 字卡版與新文案、回覆佇列限制、`is_question`／IG 分享回填；細節與回退見 `IG-THREADS-TRAFFIC.md`。
+- 證據：dry-run、替身發布流程測試、字卡畫面抽看、`tests_cli_guard` 失敗 0、`test_two_column` OK；`ig_reel_publish.py` 已用 `hermes_deploy.py` 部署 hermes。
+- 試驗 Reel：帳號粉絲數不合格（實測 HTTP 400），`ig_trial=false`。
+- 待辦：07:10 首次真發布後讀 log；回覆仍人工核准送出。

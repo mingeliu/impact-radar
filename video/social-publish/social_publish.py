@@ -7,7 +7,8 @@
 憑證：Threads token 在 ~/.threads_token（本機）；IG 用 hermes ~/.env 的粉專 token（只在 hermes 執行）；GitHub 走 gh 登入。皆不輸出。
 公開網址：把影片推到 mingeliu/impact-radar 的孤兒分支 media（每次單一 commit、強制覆蓋；發完清空），
   取 https://raw.githubusercontent.com/mingeliu/impact-radar/media/KEY.mp4。
-各平台獨立、marker 防重複（state/KEY.threads.json、KEY.ig.json）；任何失敗只寫 alerts.log，回傳碼 0/1 由呼叫端當 alert。"""
+2026-12-28 流量方案（BASE_DIR/config.json 開關）：threads_question＝另發一則提問文（只發當天的 KEY）；ig_package＝IG 版影片前 3 秒蓋字卡；ig_trial＝試驗 Reel（帳號不合格會退回一般 Reel；預設關）
+各平台獨立、marker 防重複（state/KEY.threads.json、KEY.threads_q.json、KEY.ig.json）；任何失敗只寫 alerts.log，回傳碼 0/1 由呼叫端當 alert。"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--publish', '--probe-container'}, value_flags={'--input'}, pos=(2, 2))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
@@ -73,9 +74,42 @@ def gh(*a, inp=None):
 def host_check():
     r = gh(f'repos/{REPO}'); ok = r.get('permissions', {}).get('push') and not r.get('private')
     return f'repo 公開={not r.get("private")} 可推={bool(r.get("permissions", {}).get("push"))}', bool(ok)
-def host_put(video, cover=None):
+def make_ig_video(video, card):
+    """IG 版：前 3 秒在字幕帶上方蓋字卡（結論大字＋一個數字），音軌原樣。失敗丟例外（呼叫端用原片）。"""
+    import glob, html as H_
+    head, num, unit = card
+    ch = glob.glob(os.path.expanduser('~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell'))[0]
+    parts = [p for p in head.replace('，', '，\n').split('\n') if p]
+    size = max(64, min(104, int(940 / max(len(p) for p in parts))))
+    doc = f'''<html><body style="margin:0;width:1080px;height:880px;overflow:hidden;background:#0a1630;color:#fff;font-family:'Noto Sans CJK TC',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-bottom:12px solid #ff8a1f;box-sizing:border-box">
+<div style="font-size:{size}px;font-weight:900;line-height:1.3;padding:0 60px">{"<br>".join(H_.escape(p) for p in parts)}</div>
+<div style="margin-top:36px;color:#ff8a1f;font-weight:900;line-height:1"><span style="font-size:300px">{H_.escape(num)}</span><span style="font-size:80px;color:#fff;margin-left:20px">{H_.escape(unit)}</span></div></body></html>'''
+    base = f'{HERE}/logs/igcard_{KEY}'; open(base + '.html', 'w', encoding='utf-8').write(doc)
+    sh([ch, '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--window-size=1080,880', '--virtual-time-budget=2000', f'--screenshot={base}.png', 'file://' + base + '.html'], timeout=60)
+    ff = os.path.expanduser('~/.local/hf-bin/ffmpeg'); out = f'{HERE}/logs/ig_{KEY}.mp4'
+    r = sh([ff, '-y', '-loglevel', 'error', '-i', video, '-i', base + '.png', '-filter_complex', "[0:v][1:v]overlay=0:250:enable='lt(t,3)',format=yuv420p[v]",
+            '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-c:a', 'copy', '-movflags', '+faststart', out], timeout=900)
+    if r.returncode: raise RuntimeError('ffmpeg ' + r.stderr[-200:])
+    def probe(f):
+        j = json.loads(sh([os.path.expanduser('~/.local/hf-bin/ffprobe'), '-v', 'error', '-show_entries', 'stream=codec_type,width,height:format=duration', '-of', 'json', f]).stdout)
+        v = [x for x in j['streams'] if x['codec_type'] == 'video'][0]
+        return v['width'], v['height'], float(j['format']['duration']), any(x['codec_type'] == 'audio' for x in j['streams'])
+    a, b = probe(video), probe(out)
+    if b[:2] != (1080, 1920) or abs(a[2] - b[2]) > 0.3 or not b[3] or os.path.getsize(out) > 100_000_000: raise RuntimeError(f'IG 版規格不符 {b}（原片 {a}）')
+    return out
+def threads_question_publish(text):
+    mk = f'{BASE}/state/{KEY}.threads_q.json'
+    if os.path.exists(mk): log('Threads 提問文已發過(marker)，跳過'); return True
+    cid = tcall('POST', 'me/threads', media_type='TEXT', text=text)['id']
+    for i in range(12):
+        time.sleep(5); s = tcall('GET', cid, fields='status,error_message')
+        if s.get('status') == 'FINISHED': break
+        if s.get('status') in ('ERROR', 'EXPIRED'): raise RuntimeError(f'提問文 container {s}')
+    r = tcall('POST', 'me/threads_publish', creation_id=cid); json.dump(dict(id=r['id'], key=KEY, text=text, is_question=True, at=f'{datetime.now():%F %T}'), open(mk, 'w'), ensure_ascii=False)
+    log(f'Threads 提問文已發布 {r["id"]}'); return True
+def host_put(video, cover=None, ig_video=None):
     ent = []
-    for p, name in ((video, f'{KEY}.mp4'), (cover, f'{KEY}.jpg')):
+    for p, name in ((video, f'{KEY}.mp4'), (cover, f'{KEY}.jpg'), (ig_video, f'{KEY}-ig.mp4')):
         if p: ent.append(dict(path=name, mode='100644', type='blob', sha=gh(f'repos/{REPO}/git/blobs', '--input', '-', inp=json.dumps(dict(content=base64.b64encode(open(p, 'rb').read()).decode(), encoding='base64')))['sha']))
     tr = gh(f'repos/{REPO}/git/trees', '--input', '-', inp=json.dumps(dict(tree=ent)))['sha']
     cm = gh(f'repos/{REPO}/git/commits', '--input', '-', inp=json.dumps(dict(message=f'media {KEY}', tree=tr, parents=[])))['sha']
@@ -126,6 +160,16 @@ def main():
     if not os.path.exists(f'{BASE}/state/{KEY}.video.json'): log('無影片 marker，略過'); return 0
     real = PUB and mode == 'publish' and os.environ.get('SOCIAL_CONFIRM') == 'yes-publish'
     video, secs, meta, yt = load(); th, ig = texts(meta, yt); bad = 0; problems = []
+    question = None
+    if cfg.get('threads_question') and KEY[:10] == f'{datetime.now():%F}':   # 只發當天的，避免重跑舊 KEY 補發舊題
+        try:
+            import platform_copy
+            question = platform_copy.threads_question(meta, KEY)['text']
+        except Exception as e: log(f'提問文產生失敗（不影響影音發布）: {e}')
+    igv = None
+    if cfg.get('ig_package') and ig.get('card') and not os.path.exists(f'{BASE}/state/{KEY}.ig.json'):
+        try: igv = make_ig_video(video, ig['card']); log(f'IG 版字卡影片 → {igv}')
+        except Exception as e: log(f'IG 版字卡失敗，改用原片: {e}')
     if not (3 <= (secs or 0) <= 90): problems.append(f'IG Reels 需 3–90 秒，實際 {secs}')
     if os.path.getsize(video) > 100_000_000: problems.append('檔案 >100MB（API blob 上限）')
     log(f"{'REAL' if real else 'DRY-RUN'} 影片 {os.path.getsize(video)}B {secs}s；問題: {problems or '無'}")
@@ -140,6 +184,7 @@ def main():
     if not real:
         log(f'DRY-RUN 摘要: Threads={"可發" if not bad else "有問題"}；IG={"可發" if ig_ok else "不可發（缺權限，需補授權）"}')
         log('---- DRY-RUN Threads 文字 ----\n' + th); log('---- DRY-RUN IG 說明 ----\n' + ig['caption'])
+        log('---- DRY-RUN Threads 提問文 ----\n' + (question or '（未啟用或非當天）'))
         cover = None
         try:
             if ig.get('cover_text'): cover = make_cover(ig['cover_text'], f'{HERE}/logs/cover_{KEY}.jpg'); log(f'IG 封面字 {ig["cover_text"]} → {cover}')
@@ -148,23 +193,36 @@ def main():
         return 1 if (bad or problems) else 0
     if problems: alert('規格不符，不發布: ' + '；'.join(problems)); return 1
     tdone = os.path.exists(f'{BASE}/state/{KEY}.threads.json'); idone = os.path.exists(f'{BASE}/state/{KEY}.ig.json')
-    if tdone and idone: log('兩平台皆已發(marker)，結束'); return 0
+    if question:   # 提問文欄位寫回 meta.json（方案欄位 threads_question）
+        try:
+            mp = f'{BASE}/out/{KEY}/meta.json'; m = json.load(open(mp, encoding='utf-8')); m['threads_question'] = question; json.dump(m, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        except Exception as e: log(f'meta 寫 threads_question 失敗: {e}')
+    qdone = not question or os.path.exists(f'{BASE}/state/{KEY}.threads_q.json')
+    if tdone and idone:
+        if qdone: log('兩平台皆已發(marker)，結束'); return 0
+        try: threads_question_publish(question)
+        except Exception as e: alert(f'Threads 提問文發布失敗: {e}'); return 1
+        return 0
     cover = None
     try:
         if ig.get('cover_text'): cover = make_cover(ig['cover_text'], f'{HERE}/logs/cover_{KEY}.jpg')
     except Exception as e: log(f'封面產生失敗，IG 不帶封面: {e}')
-    try: url = host_put(video, cover)
+    try: url = host_put(video, cover, igv)
     except Exception as e: alert(f'公開網址上傳失敗，Threads/IG 都不發: {e}'); return 1
     try:
         if not tdone: threads_publish(url, th)
     except Exception as e: alert(f'Threads 發布失敗: {e}'); bad += 1
+    if question and os.path.exists(f'{BASE}/state/{KEY}.threads.json'):   # 影音主文發成功才發提問文
+        try: threads_question_publish(question)
+        except Exception as e: alert(f'Threads 提問文發布失敗: {e}'); bad += 1
     if not idone:
         if not ig_ok: alert(f'IG 檢查未通過，不發 IG: {ig_why[-200:]}'); bad += 1   # 2026-12-27：原訊息一律寫「權限不足」，實為腳本載入失敗也會落到這裡
         else:
             try:
-                r = ig_remote(f'publish {url}' + (f' {url[:-4]}.jpg' if cover else ''), 'IG_CONFIRM=yes-publish '); log('IG: ' + (r.stdout + r.stderr).strip()[-300:])
+                iurl = f'{url[:-4]}-ig.mp4' if igv else url
+                r = ig_remote(f'publish {iurl}' + (f' {url[:-4]}.jpg' if cover else ''), 'IG_CONFIRM=yes-publish ' + ('IG_TRIAL=SS_PERFORMANCE ' if cfg.get('ig_trial') else '')); log('IG: ' + (r.stdout + r.stderr).strip()[-400:])
                 if r.returncode: raise RuntimeError((r.stdout + r.stderr).strip()[-200:])
-                json.dump(dict(key=KEY, out=r.stdout.strip()[-100:]), open(f'{BASE}/state/{KEY}.ig.json', 'w'))
+                json.dump(dict(key=KEY, out=r.stdout.strip()[-100:], package='card3s' if igv else '', trial='IG 試驗Reel=是' in r.stdout), open(f'{BASE}/state/{KEY}.ig.json', 'w'), ensure_ascii=False)
             except Exception as e: alert(f'IG 發布失敗: {e}'); bad += 1
     if not bad:
         try: host_clear()

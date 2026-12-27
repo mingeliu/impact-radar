@@ -104,7 +104,7 @@ def threads_replies(day):
             q['access_token'] = T; return json.load(urllib.request.urlopen('https://graph.threads.net/v1.0/' + p + '?' + urllib.parse.urlencode(q), timeout=30))
         me = g('me', fields='username').get('username'); n = 0
         for x in g('me/threads', fields='id,media_type', limit=25).get('data', []):
-            if x.get('media_type') != 'VIDEO': continue
+            if x.get('media_type') not in ('VIDEO', 'TEXT_POST'): continue   # 2026-12-28：含提問文下的回覆
             for r in g(x['id'] + '/replies', fields='text,username,timestamp', limit=50).get('data', []):
                 if r.get('username') == me or not sub_ok(r.get('text')): continue
                 d = datetime.datetime.strptime(r['timestamp'], '%Y-%m-%dT%H:%M:%S%z').astimezone(datetime.timezone(datetime.timedelta(hours=8))).strftime('%F')

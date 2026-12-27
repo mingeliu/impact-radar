@@ -68,6 +68,31 @@ def threads(K):
             if best: res[best[1]] = dict(ins, _ts=ts.isoformat(), _permalink=x.get('permalink'))
         return res
     except Exception as e: print('threads 例外', type(e).__name__, str(e)[:120]); return {}
+def threads_posts(snap):
+    """本帳號近 100 則貼文成效 → threads_posts.csv（含 is_question：內文去網址後有問號），算提問文／平述文倍率。唯讀。"""
+    try:
+        T = open(os.path.expanduser('~/.threads_token')).read().strip()
+        def g(p, **q):
+            q['access_token'] = T; return json.load(urllib.request.urlopen('https://graph.threads.net/v1.0/' + p + '?' + urllib.parse.urlencode(q), timeout=30))
+        rows = []
+        for x in g('me/threads', fields='id,timestamp,text,media_type,permalink', limit=100).get('data', []):
+            try: ins = {a['name']: a['values'][0]['value'] for a in g(x['id'] + '/insights', metric='views,likes,replies,reposts,quotes,shares').get('data', [])}
+            except Exception: ins = {}   # 轉發等沒有成效的貼文：留空，不當 0
+            ts = datetime.datetime.strptime(x['timestamp'], '%Y-%m-%dT%H:%M:%S%z').astimezone(datetime.timezone(datetime.timedelta(hours=8)))
+            rows.append(dict(post_id=x['id'], at=ts.isoformat(), media_type=x.get('media_type', ''), is_question=int(bool(re.search(r'[？?]', re.sub(r'https?://\S+', '', x.get('text', ''))))),
+                             **{m: ins.get(m, '') for m in ('views', 'likes', 'replies', 'reposts', 'quotes', 'shares')}, permalink=x.get('permalink', '')))
+        if rows:
+            with open(f'{A}/threads_posts.csv', 'w', newline='', encoding='utf-8') as fo:
+                w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+        since = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))) - datetime.timedelta(days=7)).isoformat()
+        week = [r for r in rows if r['at'] >= since and r['views'] != '']
+        def avg(q):
+            v = [r['views'] for r in week if r['is_question'] == q]; return round(sum(v) / len(v), 1) if v else None
+        a, b = avg(1), avg(0)
+        snap['threads_posts'] = rows
+        snap['threads_question_7d'] = dict(posts=len(week), question_share=round(sum(r['is_question'] for r in week) / len(week), 2) if week else None, views=sum(r['views'] for r in week), avg_question=a, avg_statement=b, multiplier=round(a / b, 2) if a is not None and b else None)
+        return snap['threads_question_7d']
+    except Exception as e: print('threads_posts 例外', type(e).__name__, str(e)[:120]); return None
 def _iso8(t):
     try:
         d = datetime.datetime.fromisoformat(t.replace('Z', '+00:00')) if 'T' in t and not t[-5:].lstrip('+-').isdigit() else datetime.datetime.strptime(t, '%Y-%m-%dT%H:%M:%S%z')
@@ -93,10 +118,10 @@ def posts_table(K, snap, fbig):
         p = snap['videos'].get(k, {})
         try: layout = TC.layout_of(json.load(open(f"{v['base']}/state/{k}.video.json")))
         except Exception: layout = ''
-        def add(plat, typ, link, actual, ai, cid=None, cl=None):
+        def add(plat, typ, link, actual, ai, cid=None, cl=None, **ig):
             a = _iso8(actual) if actual else None
             sched, sched_at, dly, basis = TC.schedule(k, a)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', '')))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -104,7 +129,12 @@ def posts_table(K, snap, fbig):
         f = p.get('fb_feed') or {}
         if f: add('fb', 'feed_link_post', f.get('permalink'), f.get('created'), 'n/a', f.get('first_comment_id'), f.get('first_comment'))
         i = p.get('ig_reel') or {}
-        if i: add('ig', i.get('media_type') or 'reel', i.get('permalink'), i.get('created'), {1: 'labeled', 0: 'NOT_labeled'}.get(i.get('is_ai_generated'), 'unknown'))
+        if i:
+            try: m = json.load(open(f"{v['base']}/state/{k}.ig.json"))
+            except Exception: m = {}
+            p['ig_reel'] = i = dict(i, sends=i.get('shares'), trial=int(bool(m.get('trial'))), packaged=int(bool(m.get('package'))))
+            add('ig', i.get('media_type') or 'reel', i.get('permalink'), i.get('created'), {1: 'labeled', 0: 'NOT_labeled'}.get(i.get('is_ai_generated'), 'unknown'),
+                sends='' if i['sends'] is None else i['sends'], trial=i['trial'], package=m.get('package', ''))
         t = p.get('threads') or {}
         if t: add('threads', 'video_post', t.get('_permalink'), t.get('_ts'), 'text_disclosure_only')
     if rows:
@@ -150,6 +180,7 @@ def main():
     global PROBE, PROBE_OK
     PROBE, PROBE_OK = ({}, {'fb': False, 'ig': False}) if '--no-fbig' in sys.argv else TC.fb_ig_probe()
     snap['account'] = acc; snap['posts_rows'] = posts_table(K, snap, fbig)
+    print('threads 提問／平述(7d):', threads_posts(snap))
     json.dump(snap, open(f'{D}/{TODAY}.json', 'w'), ensure_ascii=False)
     if os.path.exists(f'{A}/metrics_long.csv'):   # 同日重跑＝覆寫該日列（2026-12-26 去重）
         _rows = list(csv.reader(open(f'{A}/metrics_long.csv', encoding='utf-8'))); csv.writer(open(f'{A}/metrics_long.csv', 'w', newline='', encoding='utf-8')).writerows([r for i, r in enumerate(_rows) if i == 0 or r[0] != TODAY])

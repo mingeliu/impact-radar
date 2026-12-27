@@ -53,8 +53,14 @@ def main():
     else:
         pp = dict(media_type='REELS', video_url=url, caption=cap, share_to_feed='true')
         if len(sys.argv) > 4: pp['cover_url'] = sys.argv[4]
-        try: cid = call('POST', f'{iid}/media', is_ai_generated='true', **pp)['id']   # 2026-12-26 Meta「AI info」標籤（2026-06-22 changelog；IG container 參數）
-        except SystemExit as e: print('is_ai_generated 被拒，退回不帶旗標:', str(e)[:160]); cid = call('POST', f'{iid}/media', **pp)['id']
+        cid = None; strategy = os.environ.get('IG_TRIAL')
+        if strategy in ('SS_PERFORMANCE', 'MANUAL'):   # 2026-12-28 試驗 Reel：帳號資格不符（粉絲數）時 IG 回 400，退回一般 Reel
+            tp = {k: v for k, v in pp.items() if k != 'share_to_feed'}
+            try: cid = call('POST', f'{iid}/media', is_ai_generated='true', trial_params=json.dumps({'graduation_strategy': strategy}), **tp)['id']; print('IG 試驗Reel=是', strategy)
+            except SystemExit as e: print('試驗 Reel 被拒，退回一般 Reel:', str(e)[:120])
+        if not cid:
+            try: cid = call('POST', f'{iid}/media', is_ai_generated='true', **pp)['id']   # 2026-12-26 Meta「AI info」標籤（2026-06-22 changelog；IG container 參數）
+            except SystemExit as e: print('is_ai_generated 被拒，退回不帶旗標:', str(e)[:160]); cid = call('POST', f'{iid}/media', **pp)['id']
         open(ck, 'w').write(cid + '\n')
     for i in range(40):
         s = call('GET', cid, fields='status_code,status')

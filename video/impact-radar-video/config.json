@@ -26,5 +26,8 @@
     "note": "2025/11–2026/10 普查局"
    }
   }
- ]
+ ],
+ "threads_question": true,
+ "ig_package": true,
+ "ig_trial": false
 }

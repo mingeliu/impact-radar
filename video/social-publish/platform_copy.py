@@ -3,7 +3,7 @@
   ig(meta)      → caption(前 125 字內放關鍵字；中段內容；5–8 hashtag；AI 揭露)、cover_text(封面字兩行)
   threads(meta) → 短文案(<=500；1–2 hashtag；提問結尾)
 輸入 meta = out/KEY/meta.json（含 title/description/link/tags/lines，趨勢另有 topic/source）。"""
-import re, hashlib
+import re, hashlib, datetime
 
 def kind_of(key): return 'trend' if str(key).endswith('-trend') else 'morning'
 def _stocks(desc):
@@ -79,42 +79,102 @@ def _cover(meta, key):
     t = meta.get('topic_zh') or meta.get('topic') or ''; t = _wcut(t, 26)
     return ['新趨勢', t]
 
+def _tag(t):
+    return re.sub(r'[^\w]', '', t)
+
+def _group(names):
+    """人工定稿的族群推論事件：名單是族群不是個股。"""
+    return any(n.endswith(('供應鏈', '風險', '族群')) for n in names)
+
+def _statement(meta):
+    """平述版結論句：鉤子不是問句就用鉤子，否則取摘要第一句。"""
+    hook = _hook_line(meta)
+    if hook and '？' not in hook and '?' not in hook:
+        return hook
+    head = re.sub(r'[，,][^，,]*[？?]$', '', hook)   # 「…超過中國，台股誰受惠？」→ 取前面的陳述子句
+    if head != hook and len(head) >= 8:
+        return head
+    return _sent(_body(meta).split('\n')[0], 60)
+
+def ig_cover_title(meta, key):
+    """IG 封面標題 ≤8 字：受惠／承壓短句，放不下就用標題裡的短子句；不在詞中間截斷。"""
+    if kind_of(key) == 'trend':
+        base = (meta.get('topic') or '').split('/')[-1]
+        return base if 0 < len(base) <= 8 else '今天新趨勢'
+    g, b = _stocks(meta['description'])
+    cands = [f'{x}受惠' for x in g[:2]] + [f'{x}承壓' for x in b[:2]]
+    cands += [c for c in re.split(r'[，。？！?!、：: ]', meta.get('event_title') or '') if 3 <= len(c) <= 8]
+    return next((c for c in cands if len(c) <= 8), '今日台股焦點')
+
+def ig_card(meta, key):
+    """IG 版前 3 秒字卡：(結論大字, 數字, 單位)。"""
+    if kind_of(key) == 'trend':
+        return (meta.get('topic') or '').split('/')[-1][:24] or '今天的新趨勢', '4', '個維度拆解'
+    g, b = _stocks(meta['description'])
+    if not (g or b): return None   # 沒有個股／族群就不蓋字卡（避免「0 檔」）
+    head = _statement(meta)
+    unit = '類' if _group(g + b) else '檔'
+    return (head, str(len(g)), f'{unit}受惠') if g else (head, str(len(b)), f'{unit}承壓')
+
 def ig(meta, key):
     k = kind_of(key); link = meta['link']; body = _body(meta)
     AI = '【AI 揭露】文稿與旁白由 AI 生成，僅供資訊參考，非投資建議。'
-    ai = AI
     if k == 'morning':
-        g, b = _stocks(meta['description']); head = f"【台股】{_chunk1(meta)}" + (f"｜受益股 {' '.join(g[:3])}" if g else '')
-        tags = ['台股', '台股分析', '受益股'] + g[:2] + ['投資筆記', '全球衝擊雷達']
-        tags += ['AI生成']
+        g, b = _stocks(meta['description'])
+        first = _statement(meta)
+        who = (f'在追{g[0]}的' if g else '在看台股的')
+        send = f'📤 傳給{who}朋友'
+        tags = ['台股'] + [_tag(x) for x in g[:2]] + ['台股分析', 'AI生成']
+        count = f'{len(g)} {"類" if _group(g + b) else "檔"}受惠 · {len(b)} {"類" if _group(g + b) else "檔"}承壓'
     else:
-        topic = meta.get('topic_zh') or meta.get('topic') or meta['title']; head = f"【新趨勢】{_wcut(topic, 70)}｜四維度解析"
-        tags = ['新趨勢', '科技趨勢', '科技新聞', '趨勢解析', '全球衝擊雷達', 'AI生成'] + (['HackerNews'] if 'Hacker' in meta.get('source', '') else [])
-    tags = list(dict.fromkeys(tags))[:7]
-    assert len(tags) >= 5
-    hook = _hook_line(meta); cta = _pick(key, ['👉 轉給正在關注這幾檔的朋友', '📌 先存起來，下週回頭對照', '🔁 分享給會用到的人，一起追蹤'])
-    head = (hook + '｜' if hook and meta.get('hook_type') == 'impact' else '') + head
+        topic = meta.get('topic_zh') or meta.get('topic') or meta['title']
+        first = f'新趨勢｜{_wcut(topic, 70)}'
+        send = '📤 傳給正在選工具的同事'
+        tags = ['新趨勢', '科技趨勢', '趨勢解析', 'AI生成']
+        count = '4 個維度拆解'
+    tags = [t for t in dict.fromkeys(tags) if t][:5]
+    if len(tags) < 3:
+        tags += ['全球衝擊雷達', '投資筆記'][:3 - len(tags)]
     lm = landing('ig', k); lmline = f'\n📊 免費 ETF 除息行事曆＋配息試算表（簡介連結／搜尋「全球衝擊雷達」）：{lm}' if lm else ''
-    cap = f"{head[:125]}\n\n{body}\n\n{cta}\n完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）{lmline}\n{ai}\n\n" + ' '.join('#' + t for t in tags) + ' #Reels'
-    return dict(caption=cap[:2200], cover_text=_cover(meta, key), hashtags=tags)
+    cap = f"{first[:125]}\n{send}\n\n{body}\n\n完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）{lmline}\n{AI}\n\n" + ' '.join('#' + t for t in tags)
+    return dict(caption=cap[:2200], cover_text=[ig_cover_title(meta, key), count], hashtags=tags, card=ig_card(meta, key))
 
 def threads(meta, key, yt_url=None):
+    """主貼文（影音）：平述。提問另發一則（threads_question），彙整才比得出提問文倍率。"""
     k = kind_of(key); link = meta['link']
     if k == 'morning':
-        g, b = _stocks(meta['description']); hook = _hook_line(meta) if meta.get('hook_type') == 'impact' else _clause((meta.get('lines') or [meta['title']])[0], 40)
-        line2 = _sent(_body(meta).split('\n')[0], 60) if meta.get('hook_type') == 'impact' else '｜'.join(x for x in (('受益 ' + '、'.join(g[:2])) if g else '', ('承壓 ' + '、'.join(b[:2])) if b else '') if x)
-        a1 = g[0] if g else '這幾檔'; b1 = b[0] if b else '承壓股'
-        q = _pick(key, ['你覺得這題台廠最大的變數是什麼？', f'如果只能追一檔，你會看{a1}還是{b1}？', f'{b1}被點名承壓，你認為市場已經反映了嗎？',
-                        f'{a1}受惠的邏輯你買單嗎？為什麼？', '這波變化，你覺得是短期情緒還是結構改變？', f'你手上有{a1}或{b1}嗎？你怎麼看接下來一週？',
-                        '如果這則消息是錯的，最大的風險在哪？', '你認為下一個被點名的族群會是誰？'])
+        g, b = _stocks(meta['description']); hook = _statement(meta)
+        stocks = '｜'.join(x for x in (('受益 ' + '、'.join(g[:2])) if g else '', ('承壓 ' + '、'.join(b[:2])) if b else '') if x)
+        line2 = stocks
         tag = '#台股'
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']; hook = '新趨勢｜' + _wcut(topic, 60)
         line2 = _sent(_body(meta), 60)
-        q = _pick(key, ['如果是你，你會在意這件事嗎？', '你覺得這是進步，還是風險？', '你身邊有人遇過類似情況嗎？'])
         tag = '#新趨勢'
+    hook = hook.replace('？', '。').replace('?', '.'); line2 = line2.replace('？', '。').replace('?', '.')
     lm = landing('threads', k)
-    txt = '\n'.join(x for x in (hook, line2, '', q, utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
+    txt = '\n'.join(x for x in (hook, line2, '', utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
+    return dict(text=txt[:500])
+
+def threads_question(meta, key):
+    """Threads 專用提問文：結論一句＋二選一問題＋台股角度（新趨勢不硬套台股）。不放連結。同一天各則用不同題型。"""
+    m = re.match(r'(\d{4}-\d{2}-\d{2})(?:-e(\d))?', str(key))
+    seq = (datetime.date.fromisoformat(m.group(1)).toordinal() + int(m.group(2) or 1)) if m else 0
+    if kind_of(key) == 'morning':
+        g, b = _stocks(meta['description'])
+        pool = []
+        if len(g) >= 2: pool.append(f'{g[0]}和{g[1]}，你比較看好哪一個？')
+        if g and b: pool.append(f'{g[0]}受惠、{b[0]}承壓，你覺得哪一邊的影響比較大？')
+        if b: pool.append(f'{b[0]}的壓力，你覺得市場反映完了，還是還沒？')
+        pool.append('這波影響，你覺得是短期情緒，還是結構改變？')
+        angle = '台股角度：' + '｜'.join(x for x in (('受惠 ' + '、'.join(g[:2])) if g else '', ('承壓 ' + '、'.join(b[:2])) if b else '') if x)
+        head, tag = _statement(meta), '#台股'
+    else:
+        topic = meta.get('topic_zh') or meta.get('topic') or meta['title']
+        pool = ['這個東西，你會馬上試用，還是先觀望？', '你覺得它帶來的機會多，還是風險多？', '這類工具，你放心讓它自己做事，還是一定要有人盯著？']
+        angle, head, tag = None, '新趨勢｜' + _wcut(topic, 60), '#新趨勢'
+    head = head.replace('？', '。').replace('?', '.')
+    txt = '\n'.join(x for x in (head, '', pool[seq % len(pool)], angle, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
     return dict(text=txt[:500])
 
 def fb_caption(meta, key):
