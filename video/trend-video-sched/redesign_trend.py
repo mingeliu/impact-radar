@@ -39,7 +39,7 @@ def build(L, R, meta, wav_dir, outdir, date):
         for s in segs:
             txt = ''.join(s); share = len(txt) / tot * avail
             subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(RD.esc(x) for x in s)}</p></div>'
-            T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')
+            if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
             if k == hook: inner = None
             elif k == disc: inner = '<div class="kwbig">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
             else: inner = f'<div class="kwbig">{RD.esc(kwof(l, txt, off))}</div>'
@@ -55,7 +55,7 @@ def build(L, R, meta, wav_dir, outdir, date):
     hk = f'''<div class="beat clip" id="hk" data-start="0" data-duration="{durs[hook]:.3f}" data-track-index="2" style="top:{SAFE['y0'] + 110}px;height:880px;align-items:flex-start"><div class="bi">
 <div class="tag">新趨勢</div><div class="hkt" style="font-size:{fs}px">{"<br>".join(RD.esc(x) for x in ls)}</div>
 <div class="n4"><b>4</b><span>個維度拆解</span></div></div></div>'''
-    T(f'tl.fromTo("#hk .bi",{{opacity:0,y:30}},{{opacity:1,y:0,duration:0.35}},0);'); T(f'tl.to("#hk .bi",{{opacity:0,duration:0.15}},{durs[hook] - 0.17:.2f});')
+    T(f'tl.fromTo("#hk .bi",{{opacity:1,y:0}},{{opacity:1,y:0,duration:0.35}},0);'); T(f'tl.to("#hk .bi",{{opacity:0,duration:0.15}},{durs[hook] - 0.17:.2f});')
     # 章節條：維度 N/4＋章名（各章範圍內常駐）
     chip = ''
     for ci, (a, b) in enumerate(chs):

@@ -20,6 +20,17 @@ for n, key, build in (('e2', '2026-12-28-e2', lambda wd, out, l: redesign.build(
     html = open(f'{wd}/hd/index.html', encoding='utf-8').read()
     hidden = re.findall(r'tl\.fromTo\("#(?:u\d+|b\d+i)",\{opacity:0[^;]*,0\.00\);', html)
     ok(not hidden and 'tl.fromTo("#b0i",{opacity:1' in html, f'{n} 第 0 格可見 {hidden}')
+# 新趨勢 RT 版（14:00）
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'trend-video-sched'))
+import redesign_trend
+L = ['新趨勢：測試題目。', '第一個維度說明。', '第二個維度說明。', '第三個維度說明。', '第四個維度說明。', '完整分析請看新趨勢頁。']
+R = dict(chapters=[(k, k) for k in range(1, 5)], names=['技術根因', '應用場景', '現實盲點', '未來演進'], hook=0, disc=5)
+wd = f'{tmp}/rt'; os.makedirs(f'{wd}/wav')
+for k in range(len(L)):
+    with wave.open(f'{wd}/wav/{k:04d}.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b'\0\0' * 48000)
+redesign_trend.build(L, R, {}, f'{wd}/wav', f'{wd}/hd', '2026-12-28')
+html = open(f'{wd}/hd/index.html', encoding='utf-8').read()
+ok('tl.fromTo("#hk .bi",{opacity:1' in html and not re.search(r'tl\.fromTo\("#(?:u\d+|hk \.bi)",\{opacity:0[^;]*,0(?:\.00)?\);', html), 'RT 第 0 格可見')
 body = '若資料中心投資放緩或美國貿易政策改變，單一品類集中的風險會浮現。'
 kw = redesign_board.keyword(body, body, 0)
 if redesign_board.O._jieba(): ok(kw == '若資料中心投資', f'關鍵詞不截詞: {kw}')

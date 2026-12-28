@@ -39,7 +39,7 @@
 - 根因：`platform_copy.yt()` 非 impact 型（提問／排行型）只有 6–14 字事件詞才進標題，否則換成受益股清單；與看板版渲染無關。
 - 修復：主鉤子必留（超長只丟事件詞前綴或截短）；守門 `video/impact-radar-video/tests/test_yt_title.py`。已部署；`E4btIeV2j0U` 標題以 API 回改並回讀（改前快照 `~/work/reviews/yt-title-fix-20261228-before.json`）。
 - 抽查順修：A 版／看板版第 0 格空白（首畫面自透明淡入）、時間軸關鍵詞硬切（`tests/test_frame0.py`）；已部署，12-29 06:00 產製起生效，今日已發影片不重發。
-- 未完成：新趨勢 RT 版（`trend-video-sched/redesign_trend.py`）第 0 格同樣空白（看 12-27 成品），未改；`tests/test_style_marker.py` 改動前即失敗（期望值過時）。
+- 追加（task_bab209768306）：新趨勢 RT 版第 0 格同法修復並部署（12-28 14:00 起生效，待首次排程查核）；`tests/test_style_marker.py` 期望值更新（失敗屬測試過時，非產線缺陷）。
 
 ## 2026-12-27 入口守門／Build 資產上限／真跑查核（task_7e944551e774）
 - 結果：產線入口全數加 `cli_guard`（`--help`/未知參數零副作用）；Build 資產上限檢查＋pre-push hook；唯讀查核 `verify_run.py` 與兩個 timer（08:10／15:05）。細節與證據見 `docs/CLI-GUARD-AND-VERIFY.md`。
