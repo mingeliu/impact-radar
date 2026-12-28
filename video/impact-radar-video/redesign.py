@@ -118,7 +118,7 @@ def build(variant, wd, date, outdir, lines=None):
             for s in segs:
                 share = len(''.join(s)) / tot * avail; txt = ''.join(s)
                 subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
-                T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')
+                if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
                 beats.append((t0, share, k, txt, nseg, off)); t0 += share; nseg += 1; off += len(txt)
     # ---- 舞台：每個 beat 一個視覺（每 3–5 秒變化；超過 4.5 秒的 beat 再拆內部動畫）----
     nb = len(beats)
@@ -163,7 +163,7 @@ def build(variant, wd, date, outdir, lines=None):
     roles_of = {}
     for i, (t0, dur, k, txt, ns, off) in enumerate(beats):
         h, role = beat_html(i, t0, dur, k, txt, off); stage += h; roles_of[i] = role
-        T(f'tl.fromTo("#b{i}i",{{opacity:0,{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')
+        T(f'tl.fromTo("#b{i}i",{{opacity:{0 if i else 1},{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] if i else "x:0" }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')   # 首畫面（鉤子）第 0 格即完整
         T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
         if dur > 3.6 and roles_of[i] not in ('hook',): T(f'tl.to("#b{i}i",{{scale:1.06,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')   # 長 beat 內部再動一次，避免靜止 >4s
     # 結論條（hook 之後常駐）

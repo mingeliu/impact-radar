@@ -46,7 +46,12 @@ def keyword(line, txt, off, used=()):
     for cand in here + clauses + sorted(words, key=len, reverse=True) + [w for _, w in spans]:
         if cand not in STOP and cand not in used:
             return cand
-    return used[-1] if used else txt[:6]
+    if used: return used[-1]
+    head = ''   # 2026-12-28：退路按詞累加（≤8 字），不再 txt[:6] 硬切（曾出現「若資料中心投」）
+    for t in O.tokens(txt):
+        if len(head + t) > 8 or re.search(r'[，。；：、]', t): break
+        head += t
+    return head or txt[:6]
 
 
 RECAP_MIN = 5.0   # 回顧表至少停留秒數（旁白較短就在片尾補靜音）
@@ -78,7 +83,7 @@ def build(wd, date, outdir, lines=None, rank=None):
         for s in segs:
             share = len(''.join(s)) / n_chars * (durs[k] - GAP);  txt = ''.join(s); n = len(beats)
             subs += clip(f'u{n}', t0, share, 5, 'sub', f'<p>{"<br>".join(esc(x) for x in s)}</p>')
-            T(f'tl.fromTo("#u{n}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')
+            if n: T(f'tl.fromTo("#u{n}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
             beats.append((t0, share, k, txt, off)); t0 += share; off += len(txt)
 
     def cards(names, role, bid, t0, dur):
@@ -144,7 +149,7 @@ def build(wd, date, outdir, lines=None, rank=None):
         stage += clip(bid, t0, dur, 2, f'beat {role}', f'<div class="bi" id="{bid}i">{inner}</div>')
         if role != 'hook':
             T(f'tl.set("#strip",{{opacity:{1 if role in ("sum", "hz") else 0}}},{t0:.2f});')
-        T(f'tl.fromTo("#{bid}i",{{opacity:0,y:36}},{{opacity:1,y:0,duration:0.28,ease:"power2.out"}},{t0:.2f});')
+        T(f'tl.fromTo("#{bid}i",{{opacity:{0 if i else 1},y:{36 if i else 0}}},{{opacity:1,y:0,duration:0.28,ease:"power2.out"}},{t0:.2f});')   # 首畫面第 0 格即完整
         if role != 'recap':
             T(f'tl.to("#{bid}i",{{opacity:0,duration:0.14}},{t0 + dur - 0.16:.2f});')
         if dur > 3.6 and role not in ('hook', 'recap'):

@@ -35,6 +35,12 @@
 4. **2026-12-22 驗新時程**：06:00 產製（`state/DATE.video.json`、`DATE-e2`、`DATE-e3`）、06:30 主文（`fb_main_0630.log`、`fb_posted_main.txt`）、07:10／07:25／07:40 各則四平台影音（`logs/pipeline.log`）；03:00 log 應見 `[DEFER]`。08:00／11:00 文字貼文已停用（crontab 註解）。
 5. 重發 Threads token，並刪除 `~/.fb_page_token_new`、`~/.fb_app_secret`（見未解 1；刪除前確認備份已含所需憑證）。
 
+## 2026-12-28 YT 標題主鉤子遺失＋晨報第 0 格空白（task_9e5d0a9f09a1）
+- 根因：`platform_copy.yt()` 非 impact 型（提問／排行型）只有 6–14 字事件詞才進標題，否則換成受益股清單；與看板版渲染無關。
+- 修復：主鉤子必留（超長只丟事件詞前綴或截短）；守門 `video/impact-radar-video/tests/test_yt_title.py`。已部署；`E4btIeV2j0U` 標題以 API 回改並回讀（改前快照 `~/work/reviews/yt-title-fix-20261228-before.json`）。
+- 抽查順修：A 版／看板版第 0 格空白（首畫面自透明淡入）、時間軸關鍵詞硬切（`tests/test_frame0.py`）；已部署，12-29 06:00 產製起生效，今日已發影片不重發。
+- 未完成：新趨勢 RT 版（`trend-video-sched/redesign_trend.py`）第 0 格同樣空白（看 12-27 成品），未改；`tests/test_style_marker.py` 改動前即失敗（期望值過時）。
+
 ## 2026-12-27 入口守門／Build 資產上限／真跑查核（task_7e944551e774）
 - 結果：產線入口全數加 `cli_guard`（`--help`/未知參數零副作用）；Build 資產上限檢查＋pre-push hook；唯讀查核 `verify_run.py` 與兩個 timer（08:10／15:05）。細節與證據見 `docs/CLI-GUARD-AND-VERIFY.md`。
 - 未完成／待觀察：12-27 05:30（RA）與 14:00（RT）首次真跑，結果待 08:10／15:05 查核報告；Build 失敗根因仍未確認（見下節，增量上限說法已推翻）；email 收集與 YT Analytics 等使用者決策，未啟用。

@@ -53,10 +53,13 @@ def yt(meta, key):
     if k == 'morning':
         g, b = _stocks(meta['description']); c = _chunk1(meta); hook = _hook_line(meta)
         et = (meta.get('event_title') or '').strip().split()[0] if (meta.get('event_title') or '').strip() else ''
-        parts = []
-        if et and 6 <= len(et) <= 14: parts.append(et)
-        parts.append(hook if hook and meta.get('hook_type') == 'impact' else (('受益股 ' + ' '.join(g[:3])) if g else c))
-        title = _fit(parts, '台股受益股 #Shorts', 60)
+        # 2026-12-28：主鉤子必留。impact 型＝第一句結論；其他（提問／排行型）＝事件標題。超長只丟事件詞前綴或截短鉤子，不以受益股清單取代
+        tail = '台股受益股 #Shorts'; impact = meta.get('hook_type') == 'impact'
+        main = (hook if impact else '') or meta['title'].replace(' #Shorts', '').strip()
+        room = 60 - len(tail) - 1
+        if len(main) > room: main = main[:room - 1].rstrip('，、；') + '…'
+        parts = [et, main] if impact and 6 <= len(et) <= 14 and len(et) + 1 + len(main) <= room else [main]
+        title = _fit(parts, tail, 60)
         first = f"{meta.get('event_title') or c}：台股受益股、受害股一次看。"
         tags = ['Shorts', '台股', '全球衝擊雷達', '台股分析', '受益股'] + g[:3] + b[:2] + [c[:20]]
     else:
