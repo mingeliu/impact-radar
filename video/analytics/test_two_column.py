@@ -13,7 +13,7 @@ eq(T.sub_ok('請問這檔受益股的進場時機怎麼看？'), True, '實質')
 eq(T.post_id('fb', 'reel', 'https://www.facebook.com/reel/1167572852323850/'), '1167572852323850', 'fb permalink')
 eq(T.post_id('fb', 'reel', 'x', marker='3825319427616581'), '3825319427616581', 'marker 優先')
 eq(T.post_id('fb', 'reel', 'https://www.facebook.com/reel/123/', marker='SKIPPED-by-user-decision'), '123', '非數字 marker 不採用')
-eq(T.post_id('yt', 'short', 'x', yt_id='abc'), 'abc', 'yt'); eq(T.post_id('threads', 'video_post', 'https://www.threads.com/@a/post/DhXG'), 'DhXG', 'threads')
+eq(T.post_id('yt', 'short', 'x', yt_id='abc'), 'abc', 'yt'); eq(T.post_id('fb', 'feed_link_post', 'https://www.facebook.com/1/posts/456'), '456', 'fb 動態貼文 permalink'); eq(T.post_id('threads', 'video_post', 'https://www.threads.com/@a/post/DhXG'), 'DhXG', 'threads')
 # build_B：未量測不得填 0
 r = T.build_B('2099-01-01', {}, {'fb': False, 'ig': False}, {}, None, None)
 eq(r['comments_substantive'], T.UNM, '全未量測'); eq((r['dms_substantive'], r['email_confirmed'], r['purchases']), (T.UNM,) * 3, '固定未量測欄')
@@ -25,6 +25,10 @@ rows = list(csv.DictReader(open(T.A + '/outcomes_daily.csv', encoding='utf-8')))
 # 診斷欄（2026-12-27）
 import datetime as dt
 eq(T.layout_of({'renderer': 'redesign', 'style': 'RA'}), 'redesign:RA', '版式'); eq(T.layout_of({'renderer': 'static', 'style': None}), 'static', '退路無 style'); eq(T.layout_of({}), '', '無 marker')
+arm = lambda r, st, sel: T.layout_arm(dict(renderer=r, style=st, style_selected=sel))
+eq((arm('redesign', 'RA', 'RA'), arm('redesign', 'RG', 'RG'), arm('redesign', 'RA', 'RG'), arm('opuscar', None, 'RG'), arm('theme', '21', '21')), ('A', 'B', '退回A', '退回A', ''), '版式分組')
+T.A = tempfile.mkdtemp(); open(T.A + '/clicks_long.csv', 'w').write('date,event,channel,bot,n\n2099-01-01,xlsx,test,0,5\n2099-01-01,xlsx,site,0,2\n2099-01-01,xlsx,site,1,9\n2099-01-01,landing,yt,0,4\n')
+eq(T.etf_real_downloads('2099-01-01'), 2, '下載不計 test 通道與 bot')
 vd = tempfile.mkdtemp(); eq(T.voice_of(vd), None, '無 voice_used 不得推測'); open(vd + '/voice_used.json', 'w').write('{"engine": "bv2"}'); eq(T.voice_of(vd), 'bv2', '引擎')
 det = lambda t: 'A:6' if 'A:6' in t else ''
 eq(T.noise_status('標題', ['乾淨'], det), ('clean', ''), '乾淨'); eq(T.noise_status('', ['評等 A:6'], det), ('narration', 'A:6'), '旁白命中')

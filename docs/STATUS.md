@@ -35,6 +35,13 @@
 4. **2026-12-22 驗新時程**：06:00 產製（`state/DATE.video.json`、`DATE-e2`、`DATE-e3`）、06:30 主文（`fb_main_0630.log`、`fb_posted_main.txt`）、07:10／07:25／07:40 各則四平台影音（`logs/pipeline.log`）；03:00 log 應見 `[DEFER]`。08:00／11:00 文字貼文已停用（crontab 註解）。
 5. 重發 Threads token，並刪除 `~/.fb_page_token_new`、`~/.fb_app_secret`（見未解 1；刪除前確認備份已含所需憑證）。
 
+## 2026-12-28 週策略檢討：實驗欄位補齊與 llm-wiki 同步（task_1f4d77dcae12）
+- `posts.csv` 新增 `layout_arm`（A／B／退回A）、`ig_saved`、Threads 提問文列（`type=question_post`）；IG sends／saves 取不到寫 `null`。修正：ETF 下載不計 `test` 通道（歷史 12-26 那列仍是 3，實際 2，未回改）；FB 動態貼文 `/posts/` 網址取不到 post_id。
+- 新增 `video/analytics/sync_wiki.py`：收數後把 `clicks_long.csv`／`posts.csv`／`threads_posts.csv` 推到私有 llm-wiki `notes/impact-radar-data/`（claude-a1 clone 在 `~/work/llm-wiki`）；失敗寫 `alerts.log` 並發 Telegram（告警路徑未實發測試）。
+- 已部署 `~/work/analytics`（備份 `*.bak-20261228-fields`），`impact-radar-analytics.service` 實跑成功；hermes 端無改動。
+- 待辦：版式 B 目前只排了 12-28 一支（`config.json` `layout_board`），不加題目則 01-04 對照必然樣本不足（各需 ≥3）。
+- 完整報告：claude-a1 `~/work/reviews/impact-radar-weekly-strategy-20261228.md`。
+
 ## 2026-12-28 YT 標題主鉤子遺失＋晨報第 0 格空白（task_9e5d0a9f09a1）
 - 根因：`platform_copy.yt()` 非 impact 型（提問／排行型）只有 6–14 字事件詞才進標題，否則換成受益股清單；與看板版渲染無關。
 - 修復：主鉤子必留（超長只丟事件詞前綴或截短）；守門 `video/impact-radar-video/tests/test_yt_title.py`。已部署；`E4btIeV2j0U` 標題以 API 回改並回讀（改前快照 `~/work/reviews/yt-title-fix-20261228-before.json`）。

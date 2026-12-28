@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """每日數據迴圈（2026-12-26）：唯讀抓 YT／FB／IG／Threads 逐支指標 → data/YYYY-MM-DD.json 快照 ＋ metrics_long.csv（長表）＋ experiments.jsonl（每 key 一筆實驗紀錄，只寫一次）。
 來源：YT＝videos.list（state/*.yt.json）；FB／IG＝ssh hermes 執行 ~/video_publish/metrics_fb_ig.py（token 只在 hermes）；Threads＝本機 token。官方 API、不互動他人、不印 token。
-用法: collect.py [--no-fbig]"""
+最後把 clicks_long.csv／posts.csv／threads_posts.csv 同步到 llm-wiki（sync_wiki.py）。
+用法: collect.py [--no-fbig] [--no-wiki]"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
-if __name__ == '__main__': _g.guard(__doc__, flags={'--no-fbig'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
+if __name__ == '__main__': _g.guard(__doc__, flags={'--no-fbig', '--no-wiki'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, glob, csv, re, time, datetime, subprocess, urllib.request, urllib.parse, urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import two_column as TC   # 2026-12-27 兩欄檢核（A 憑證欄位／B 分層計數）
 PROBE_OK = {'fb': False, 'ig': False}
+TH_LINK = {}   # Threads 貼文 ID → permalink（提問文列要用）
 PROBE = {}   # key → hermes outcome_probe 結果（含 FB/IG 原生貼文 ID）
 A = os.path.dirname(os.path.abspath(__file__)); D = f'{A}/data'; os.makedirs(D, exist_ok=True)
 PROD = os.path.expanduser('~/work/impact-radar-video'); TR = os.path.expanduser('~/work/trend-video-sched')
@@ -55,6 +57,7 @@ def threads(K):
         def g(p, **q):
             q['access_token'] = T; return json.load(urllib.request.urlopen('https://graph.threads.net/v1.0/' + p + '?' + urllib.parse.urlencode(q), timeout=30))
         items = g('me/threads', fields='id,timestamp,text,media_type,permalink', limit=50).get('data', []); res = {}
+        TH_LINK.update({x['id']: x.get('permalink') for x in items})
         for x in items:
             if x.get('media_type') != 'VIDEO': continue
             ins = {a['name']: a['values'][0]['value'] for a in g(x['id'] + '/insights', metric='views,likes,replies,reposts,quotes,shares').get('data', [])}
@@ -116,12 +119,12 @@ def posts_table(K, snap, fbig):
         trend = k.endswith('-trend'); date = k[:10]; noise, noise_hit = TC.code_noise(k)
         batch = f"{date}-{'PM-trend' if trend else 'AM'}"
         p = snap['videos'].get(k, {})
-        try: layout = TC.layout_of(json.load(open(f"{v['base']}/state/{k}.video.json")))
-        except Exception: layout = ''
+        try: vj = json.load(open(f"{v['base']}/state/{k}.video.json")); layout, arm = TC.layout_of(vj), TC.layout_arm(vj)
+        except Exception: layout = arm = ''
         def add(plat, typ, link, actual, ai, cid=None, cl=None, **ig):
             a = _iso8(actual) if actual else None
             sched, sched_at, dly, basis = TC.schedule(k, a)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', '')))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', '')))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -134,9 +137,15 @@ def posts_table(K, snap, fbig):
             except Exception: m = {}
             p['ig_reel'] = i = dict(i, sends=i.get('shares'), trial=int(bool(m.get('trial'))), packaged=int(bool(m.get('package'))))
             add('ig', i.get('media_type') or 'reel', i.get('permalink'), i.get('created'), {1: 'labeled', 0: 'NOT_labeled'}.get(i.get('is_ai_generated'), 'unknown'),
-                sends='' if i['sends'] is None else i['sends'], trial=i['trial'], package=m.get('package', ''))
+                sends='null' if i['sends'] is None else i['sends'], saved='null' if i.get('saved') is None else i['saved'], trial=i['trial'], package=m.get('package', ''))
         t = p.get('threads') or {}
         if t: add('threads', 'video_post', t.get('_permalink'), t.get('_ts'), 'text_disclosure_only')
+        try: q = json.load(open(f"{v['base']}/state/{k}.threads_q.json"))   # 2026-12-28 提問文也是一則送出
+        except Exception: q = None
+        if q:
+            link = TH_LINK.get(q['id'])
+            add('threads', 'question_post', link, q['at'].replace(' ', 'T') + '+08:00', 'text_disclosure_only')
+            if not link: rows[-1]['post_id'] = q['id']
     if rows:
         with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
             w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
@@ -222,4 +231,6 @@ def main():
             os.makedirs(f'{A}/reports', exist_ok=True)
             open(out, 'w', encoding='utf-8').write(AB.report(AB.collect('2026-12-28', '2027-01-03'), '2026-12-28', '2027-01-03')); print('A/B 對照報告', out)
     except Exception as e: print('A/B 對照失敗', type(e).__name__, str(e)[:120])
+    if '--no-wiki' not in sys.argv:
+        import sync_wiki; sync_wiki.sync_or_alert(A)
 if __name__ == '__main__': main()

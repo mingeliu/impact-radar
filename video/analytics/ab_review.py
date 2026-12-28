@@ -52,7 +52,7 @@ def collect(start, end, markers=None):
         if not (start <= key[:10] <= end) or key.endswith('-trend'):
             continue
         layout = TC.layout_of(json.load(open(path, encoding='utf-8')))
-        arm = {'redesign:RA': 'A', 'redesign:RG': 'B'}.get(layout)
+        arm = TC.layout_arm(json.load(open(path, encoding='utf-8')))
         if not arm:
             continue
         day, video = snapshot_for(key)
@@ -62,7 +62,7 @@ def collect(start, end, markers=None):
 
 def report(rows, start, end):
     out = [f'# 版式 A/B 留存對照（{start} ～ {end}）', '',
-           f"樣本：A（redesign:RA）{sum(r['arm'] == 'A' for r in rows)} 支，B（redesign:RG）{sum(r['arm'] == 'B' for r in rows)} 支。", '',
+           f"樣本：A（redesign:RA）{sum(r['arm'] == 'A' for r in rows)} 支，B（redesign:RG）{sum(r['arm'] == 'B' for r in rows)} 支，退回A（不列入兩組中位數）{sum(r['arm'] == '退回A' for r in rows)} 支。", '',
            '| key | 版式 | 快照 | ' + ' | '.join(name for _, name in METRICS) + ' |', '|' + '---|' * (3 + len(METRICS))]
     fmt = lambda v: '—' if v is None else f'{v:g}'
     for r in rows:

@@ -31,3 +31,10 @@
 - 每日入庫：`collect.py` 寫 `posts.csv`（最新狀態）並把同一批列存進 `data/<日期>.json` 的 `posts`（歷史）。
 - 週報：A 欄表格加版式／旁白引擎／FB首留／排程／延遲／殘碼，表後列診斷摘要（版式支數、殘碼命中、延遲清單：晨報 >10 分、新趨勢起跑後 >40 分）。B 欄不變，不新增第三欄。
 - 限制：12-26 前排程不同，不推算延遲；版式版本只分到版型代號，同代號內的改版（例如手機字級調整）不區分；長片（週末）不在此表。補發的貼文以實際送出時間計延遲（12-27 晨報 FB／IG 因故障補發，顯示約 68–83 分屬實）。
+
+## 實驗欄位與跨台同步（2026-12-28）
+- `layout_arm`：`A`（redesign:RA）／`B`（redesign:RG）／`退回A`（marker `style_selected=RG` 但實際不是 RG；`ab_review.py` 不列入兩組中位數）。
+- `ig_sends`（API 的 shares）、`ig_saved`：IG 列取不到＝`null`；非 IG 列空白。
+- `type=question_post`：Threads 提問文（來源 `state/KEY.threads_q.json`），成效以 `permalink` 對 `threads_posts.csv`。
+- ETF 真人下載排除 `channel=test`。
+- `sync_wiki.py`：三個 CSV 同步到 llm-wiki `notes/impact-radar-data/`；手動重跑 `python3 -I ~/work/analytics/sync_wiki.py`；`collect.py --no-wiki` 只收數不同步。

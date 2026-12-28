@@ -18,6 +18,11 @@ def layout_of(marker):
     """版式版本＝state/KEY.video.json 的 renderer:style（redesign:RA、theme:21…）；HyperFrames／靜態退路沒有 style 只記 renderer；無 marker 為空"""
     r, st = marker.get('renderer') or '', marker.get('style') or ''
     return f'{r}:{st}' if st else r
+def layout_arm(marker):
+    """版式 A/B 分組：A（RA）／B（看板版 RG）／退回A（選了 RG 但產線退回）；其他版式為空"""
+    r, st = marker.get('renderer'), marker.get('style')
+    if marker.get('style_selected') == 'RG' and (r, st) != ('redesign', 'RG'): return '退回A'
+    return {('redesign', 'RA'): 'A', ('redesign', 'RG'): 'B'}.get((r, st), '')
 def voice_of(workdir):
     """實際配音引擎＝out/KEY/voice_used.json（12-26 起才寫）；沒有就回 None，不依日期推測"""
     try: return json.load(open(f'{workdir}/voice_used.json'))['engine']
@@ -59,7 +64,7 @@ def post_id(plat, typ, link, yt_id=None, marker=None):
     """貼文 ID：優先用 staging marker 的原生 ID（FB/IG），否則由 permalink 抽取"""
     if marker and re.fullmatch(r'[\d_]+', str(marker)): return str(marker)
     if plat == 'yt': return yt_id or ''
-    m = re.search(r'/(?:reel|reels|p|post|videos)/([\w-]+)', link or '')
+    m = re.search(r'/(?:reel|reels|p|post|posts|videos)/([\w-]+)', link or '')
     return m.group(1) if m else ''
 def topic(k):
     """題材代號：晨報 M<MMDD>-E<事件序>（meta.event_no）；新趨勢 T<MMDD>-<題材>（meta.topic）。ref＝人看得懂的原文"""
@@ -115,7 +120,7 @@ def etf_real_downloads(day):
     """ETF 真人下載＝點擊計數 Worker 的 xlsx 事件、bot=0（clicks_long.csv）；檔案不存在或當日無列＝0 需區分：Worker 未就緒＝未量測"""
     f = f'{A}/clicks_long.csv'
     if not os.path.exists(f): return UNM
-    return sum(int(r['n']) for r in csv.DictReader(open(f, encoding='utf-8')) if r['date'] == day and r['event'] == 'xlsx' and r['bot'] == '0')
+    return sum(int(r['n']) for r in csv.DictReader(open(f, encoding='utf-8')) if r['date'] == day and r['event'] == 'xlsx' and r['bot'] == '0' and r['channel'] != 'test')   # test＝自家驗證用通道
 def build_B(day, K, probe_ok, fb_cm, yt_n, th_n):
     parts = {'yt': yt_n, 'threads': th_n, 'fb': None, 'ig': None}
     if probe_ok.get('fb'): parts['fb'] = sum(v.get('fb_comments') or 0 for v in fb_cm.values())
