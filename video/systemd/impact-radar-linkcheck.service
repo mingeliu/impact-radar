@@ -1,0 +1,6 @@
+[Unit]
+Description=impact-radar 報告連結守門（唯讀；當日頁須 200、Workers Build 須成功，失敗 Telegram 告警）
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/check_report_links.py --notify
+TimeoutStartSec=15min

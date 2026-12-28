@@ -3,6 +3,14 @@
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
 
+## 2026-12-28 報告頁 404：Workers Build 連續失敗（task_2f782c7a34c8）
+- **根因**：`wrangler.jsonc` 以 `./` 當資產目錄、`.assetsignore` 沒排除 `.git`，Workers Build 的 shallow clone 整包被當資產上傳；pack 超過單檔 25 MiB（26,214,400）就建置失敗。實測 shallow pack：最後成功 `c3d49d7d`＝26,172,327、首次失敗 `90b31cb8`＝26,716,867。自 12-27 23:08 起全數失敗，hermes 03:00 建站與 push 本身正常。
+- **修復**：`ab97acd5` 在 `.assetsignore` 加 `.git`（備份 `~/work/backups/assetsignore-20261228/`）。實測 `/2026-12-28`、`/deep/`、`/trend/` 當日頁 200，`/.git/HEAD|config|index` 由 200 變 404。hermes 建站保留清單含 `.assetsignore`，重建不會洗掉。
+- **附帶**：`.git` 先前公開可抓；`config` 無憑證、GitHub repo 本就 PUBLIC。
+- **推翻舊推論**：2026-12-26／27 記錄的「大 PNG／單次新增量／tree 總量」建置失敗，與本根因相符（二進位檔壓不小、直接撐大 pack；當時的 pack 大小未回測）。`check_asset_budget.py` 的 0.9MB 預算已非必要，本次未改（超限仍只告警／擋本機 push）。
+- **守門**：`check_report_links.py`（`~/work/impact-radar-video/`，鏡像 `video/impact-radar-video/`）＋ user timer `impact-radar-linkcheck.timer` 03:20／06:15／07:00／12:55／13:08／14:30：查 Workers Build 結果、當日頁 200、`.git` 不公開；FAIL 寫 `alerts.log` 並經 hermes Telegram 通知。只告警、不擋發文。實測通過與失敗路徑；Telegram 只驗函式與設定存在，未送測試訊息。
+- 未重發任何貼文；FB 既有留言連結現已可開。
+
 ## 已完成（含證據位置）
 - 2026-12-08~10：hermes 盤點、選題／生成／守門修復（STRONG/WEAK 關鍵字、跨日去重、無事件日、標題數字守門、來源連結回填、導覽列）。報告：本機 `~/work/reviews/impact-radar-optimize-20261210.md`、`hermes-smooth-20261210.md`、`hermes-inventory-20261220.md`。
 - 2026-12-18~20：影音線（BlueMagpie A 版、opuscar 版型）、深度版 v2、新趨勢頁（46 個歷史頁）、新趨勢影片、選題來源池＋影子閘門、Threads／IG 發布、三平台文案分版、公開影片網址（`media` 分支）。報告：`content-video-20261218.md`、`impact-radar-video-bluemagpie.md`、`deep-trend-impl-20261220.md`、`trend-video-schedule-enable-20261220.md`、`social-publish-threads-ig-20261220.md`、`social-host-test-20261220.md`、`fb-token-proof-social-publish-20261220.md`、`platform-copy-20261220.md`。
