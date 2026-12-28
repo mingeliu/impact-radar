@@ -5,3 +5,6 @@
 - 撤除：刪掉條目即可。檢查：`python3 manual_events.py YYYY-MM-DD`。
 - 部署：**手動**（scp 前把 `HERMES_USER` 換回）。`event_selector.py`、`fallback_coordinator.py` 沒有 cli_guard，不可加入 `hermes_deploy.py` 的 MAP（它用 `--help` 驗證會真的執行）。
 - 還原程式：hermes 上 `*.bak-20261227-manual`；`deep_analyzer.py` 用 `hermes_deploy.py rollback 20261227-092526`。
+
+## 台股傳導守門（2026-12-28）
+`event_selector.tech_trivia`：標題只靠 gpu／fpga／asic 命中強關鍵字、且沒有事件訊號 → 不算相關，選題 log 印 `[台股傳導守門]`。人工定稿事件與 GN 要聞路徑不受此守門。測試 `video/tools/test_news_gates.py`。

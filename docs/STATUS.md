@@ -35,6 +35,15 @@
 4. **2026-12-22 驗新時程**：06:00 產製（`state/DATE.video.json`、`DATE-e2`、`DATE-e3`）、06:30 主文（`fb_main_0630.log`、`fb_posted_main.txt`）、07:10／07:25／07:40 各則四平台影音（`logs/pipeline.log`）；03:00 log 應見 `[DEFER]`。08:00／11:00 文字貼文已停用（crontab 註解）。
 5. 重發 Threads token，並刪除 `~/.fb_page_token_new`、`~/.fb_app_secret`（見未解 1；刪除前確認備份已含所需憑證）。
 
+## 2026-12-28 週策略施工二（task_bcb5f2f742ae，muse-a 定案）
+- 版式 B 排程：12-29（六家上市櫃資安公告時間軸）、12-30（CES 2027 台廠展出重點）＝hermes `manual_events.json` 定稿事件＋`config.json` `layout_board`；B 失敗退 A。超過 3 列的排行板改用加高區（原版面會壓字幕帶）。**撤除**：03:00 前刪掉 hermes `manual_events.json` 該條目即可。
+- 選題守門（`event_selector.py`）：只靠 gpu／fpga／asic 命中且無事件訊號的標題剔除並印 `[台股傳導守門]`（歷史 151 則入選只多擋 2 則技術趣聞）。限制：僅標題層級判斷。還原：hermes `event_selector.py.bak-20261228-gate`。
+- 數字守門（`report_guards.py`，已納入 `video/hermes/vault-scripts/` 與 hermes_deploy）：標題無來源數字改寫成來源區間或拿掉，不再保留錯數字、不擋發文。還原：`hermes_deploy.py rollback 20261228-111327`。
+- Threads 提問文：改 `threads_pairs.py`（同 key、發後 24h、`impact-radar-threads-pairs.timer` 每小時 :50）；舊「提問／平述倍率」停用。
+- 測試：`video/tools/test_news_gates.py`、`video/analytics/test_threads_pairs.py`。
+- IG：不加量、不改設定。帳號狀態由使用者自行查看（IG App → 設定 → 帳號狀態）。
+- 待驗證：12-29、12-30 03:00 實跑是否排第一、06:00 是否出 B 版。
+
 ## 2026-12-28 週策略檢討：實驗欄位補齊與 llm-wiki 同步（task_1f4d77dcae12）
 - `posts.csv` 新增 `layout_arm`（A／B／退回A）、`ig_saved`、Threads 提問文列（`type=question_post`）；IG sends／saves 取不到寫 `null`。修正：ETF 下載不計 `test` 通道（歷史 12-26 那列仍是 3，實際 2，未回改）；FB 動態貼文 `/posts/` 網址取不到 post_id。
 - 新增 `video/analytics/sync_wiki.py`：收數後把 `clicks_long.csv`／`posts.csv`／`threads_posts.csv` 推到私有 llm-wiki `notes/impact-radar-data/`（claude-a1 clone 在 `~/work/llm-wiki`）；失敗寫 `alerts.log` 並發 Telegram（告警路徑未實發測試）。

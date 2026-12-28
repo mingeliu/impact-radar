@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""把 clicks_long.csv／posts.csv／threads_posts.csv 同步到私有 llm-wiki（notes/impact-radar-data/），讓其他台讀得到。
-只複製這三個檔（不含任何憑證）；內容沒變就不 commit；push 後回讀遠端 HEAD；失敗寫 alerts.log 並經 hermes 發 Telegram。
+"""把 clicks_long.csv／posts.csv／threads_posts.csv／threads_pairs.csv 同步到私有 llm-wiki（notes/impact-radar-data/），讓其他台讀得到。
+只複製這四個檔（不含任何憑證）；內容沒變就不 commit；push 後回讀遠端 HEAD；失敗寫 alerts.log 並經 hermes 發 Telegram。
 用法: sync_wiki.py [來源目錄=本檔所在目錄]"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, pos=(0, 1))
 import os, sys, re, shutil, subprocess, time
 
-FILES = ('clicks_long.csv', 'posts.csv', 'threads_posts.csv')
+FILES = ('clicks_long.csv', 'posts.csv', 'threads_posts.csv', 'threads_pairs.csv')
 REPO = os.environ.get('WIKI_DIR') or os.path.expanduser('~/work/llm-wiki')
 URL = 'https://github.com/mingeliu/llm-wiki.git'
 SUB = 'notes/impact-radar-data'

@@ -72,7 +72,8 @@ def threads(K):
         return res
     except Exception as e: print('threads 例外', type(e).__name__, str(e)[:120]); return {}
 def threads_posts(snap):
-    """本帳號近 100 則貼文成效 → threads_posts.csv（含 is_question：內文去網址後有問號），算提問文／平述文倍率。唯讀。"""
+    """本帳號近 100 則貼文成效 → threads_posts.csv（含 is_question：內文去網址後有問號）。唯讀。
+    舊的「提問／平述 7 天倍率」2026-12-28 停用（影片文案也多含問號、貼文型態混雜）；判定改看 threads_pairs.py。"""
     try:
         T = open(os.path.expanduser('~/.threads_token')).read().strip()
         def g(p, **q):
@@ -87,14 +88,8 @@ def threads_posts(snap):
         if rows:
             with open(f'{A}/threads_posts.csv', 'w', newline='', encoding='utf-8') as fo:
                 w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
-        since = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))) - datetime.timedelta(days=7)).isoformat()
-        week = [r for r in rows if r['at'] >= since and r['views'] != '']
-        def avg(q):
-            v = [r['views'] for r in week if r['is_question'] == q]; return round(sum(v) / len(v), 1) if v else None
-        a, b = avg(1), avg(0)
         snap['threads_posts'] = rows
-        snap['threads_question_7d'] = dict(posts=len(week), question_share=round(sum(r['is_question'] for r in week) / len(week), 2) if week else None, views=sum(r['views'] for r in week), avg_question=a, avg_statement=b, multiplier=round(a / b, 2) if a is not None and b else None)
-        return snap['threads_question_7d']
+        return len(rows)
     except Exception as e: print('threads_posts 例外', type(e).__name__, str(e)[:120]); return None
 def _iso8(t):
     try:
@@ -189,7 +184,10 @@ def main():
     global PROBE, PROBE_OK
     PROBE, PROBE_OK = ({}, {'fb': False, 'ig': False}) if '--no-fbig' in sys.argv else TC.fb_ig_probe()
     snap['account'] = acc; snap['posts_rows'] = posts_table(K, snap, fbig)
-    print('threads 提問／平述(7d):', threads_posts(snap))
+    threads_posts(snap)
+    try:
+        import threads_pairs as PR; print(PR.summary(*PR.update()))
+    except Exception as e: print('threads 配對判定失敗', type(e).__name__, str(e)[:120])
     json.dump(snap, open(f'{D}/{TODAY}.json', 'w'), ensure_ascii=False)
     if os.path.exists(f'{A}/metrics_long.csv'):   # 同日重跑＝覆寫該日列（2026-12-26 去重）
         _rows = list(csv.reader(open(f'{A}/metrics_long.csv', encoding='utf-8'))); csv.writer(open(f'{A}/metrics_long.csv', 'w', newline='', encoding='utf-8')).writerows([r for i, r in enumerate(_rows) if i == 0 or r[0] != TODAY])

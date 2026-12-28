@@ -38,3 +38,6 @@
 - `type=question_post`：Threads 提問文（來源 `state/KEY.threads_q.json`），成效以 `permalink` 對 `threads_posts.csv`。
 - ETF 真人下載排除 `channel=test`。
 - `sync_wiki.py`：三個 CSV 同步到 llm-wiki `notes/impact-radar-data/`；手動重跑 `python3 -I ~/work/analytics/sync_wiki.py`；`collect.py --no-wiki` 只收數不同步。
+
+## Threads 提問文判定（2026-12-28）
+`threads_pairs.py`：同一 key 的提問文對影片貼文，各在發後滿 24 小時讀一次觀看與回覆，寫 `threads_pairs.csv`（同步到 llm-wiki）。超過 36 小時才讀到標「逾時」不列勝負；觀看差 >10% 才分勝負；滿 15 對且勝場不到一半、回覆未增 → 建議停。

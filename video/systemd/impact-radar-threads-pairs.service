@@ -1,0 +1,6 @@
+[Unit]
+Description=impact-radar Threads 提問文 24h 配對判定（唯讀）
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/analytics/threads_pairs.py
+TimeoutStartSec=5min

@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar Threads 配對判定（每小時 :50，只在某對滿 24h 時呼叫 API）
+[Timer]
+OnCalendar=*-*-* *:50:00
+Persistent=true
+[Install]
+WantedBy=timers.target

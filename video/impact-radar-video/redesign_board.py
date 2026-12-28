@@ -143,7 +143,8 @@ def build(wd, date, outdir, lines=None, rank=None):
         else:
             if rank and k == roles['sums'][0]:   # 排行型：第一句摘要用排行板（數字出自核准定稿）
                 rows = ''.join(f'<div class="rk{" top" if j == 0 else ""}"><i>{j + 1}</i><span class="nm">{esc(x["name"])}</span><b>{esc(x["value"])}</b></div>' for j, x in enumerate(rank['rows']))
-                role, inner = 'sum', f'<div class="rank"><div class="tag">{esc(rank["title"])}</div>{rows}<div class="note">{esc(rank["note"])}</div></div>'
+                many = len(rank['rows']) > 3   # 2026-12-28：超過 3 列改用加高區並收掉結論條，否則會壓到章節籤與字幕帶
+                role, inner = 'many' if many else 'sum', f'<div class="rank"><div class="tag">{esc(rank["title"])}</div>{rows}<div class="note">{esc(rank["note"])}</div></div>'
             else:
                 role, inner = 'sum', f'<div class="proj"><div class="tag">事件重點</div><div class="kwbig">{esc(sc["kw"])}</div></div>'
         stage += clip(bid, t0, dur, 2, f'beat {role}', f'<div class="bi" id="{bid}i">{inner}</div>')
@@ -199,6 +200,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .rank{{text-align:center}}.rk{{display:flex;align-items:center;gap:20px;background:#10214a;border:3px solid #2b4683;border-radius:18px;padding:14px 24px;margin-bottom:14px;white-space:nowrap}}.rk.top{{border-color:#ff8a1f}}
 .rk i{{font-style:normal;width:84px;height:84px;border-radius:42px;background:#2b4683;color:#fff;font-size:56px;font-weight:700;display:flex;align-items:center;justify-content:center}}.rk.top i{{background:#ff8a1f;color:#0a1630}}
 .rk .nm{{font-size:64px;font-weight:700}}.rk b{{flex:1;text-align:right;font-size:76px;color:#ff8a1f}}.rank .note{{font-size:46px;color:#c7d2e8}}
+.beat.many{{top:428px;height:736px}}.many .tag{{margin-bottom:6px}}.many .rk{{padding:0 20px;margin-bottom:6px}}.many .rk i{{width:64px;height:64px;border-radius:32px;font-size:44px}}.many .rk .nm{{font-size:54px}}.many .rk b{{font-size:60px}}.many .rank .note{{font-size:42px}}
 .node{{border-left:14px solid #2b4683;padding:12px 30px;margin-bottom:14px;background:#10214a;border-radius:0 16px 16px 0}}.node.on{{border-left-color:#ff8a1f}}
 .when b{{font-size:64px;color:#c7d2e8}}.when span{{font-size:50px;margin-left:24px;color:#c7d2e8}}.node.on .when b{{color:#ff8a1f}}.node.on .when span{{color:#fff}}.nkw{{font-size:88px;font-weight:700;line-height:1.25}}
 .rt{{font-size:72px;font-weight:700;color:#ff8a1f;margin-bottom:12px}}.rc{{display:flex;gap:20px;align-items:stretch}}

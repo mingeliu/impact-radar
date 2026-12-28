@@ -73,11 +73,25 @@ HOBBY_MARKERS = [
 _OLD_YEAR = r"\((?:19|20)\d\d\)\s*$"  # HN 舊文標記，如「(2023)」
 
 
+# 2026-12-28 台股傳導守門：只靠這些通用硬體詞命中、又沒有事件訊號的標題是技術趣聞（反例：「JSON Huang: an algorithm for parsing JSON on GPUs」
+# 被寫成緯穎／廣達受惠），原文撐不起台股傳導路徑。
+GENERIC_HW = {"gpu", "fpga", "asic"}
+
+
+def tech_trivia(title):
+    """是否為「只有通用硬體詞、沒有事件訊號」的技術趣聞。"""
+    t = (title or "").lower()
+    hits = {k.rstrip("*") for k in STRONG_KEYWORDS if _hit(t, [k])}
+    return bool(hits) and hits <= GENERIC_HW and not _hit(t, EVENT_SIGNALS)
+
+
 def is_relevant(title):
-    """與台股產業鏈相關：命中強關鍵字；或命中弱關鍵字且同時帶事件訊號。"""
+    """與台股產業鏈相關：命中強關鍵字；或命中弱關鍵字且同時帶事件訊號。通用硬體詞的技術趣聞除外。"""
     if not title:
         return False
     import re
+    if tech_trivia(title):
+        return False
     t = title.lower()
     signal = _hit(t, EVENT_SIGNALS)
     hobby = _hit(t, HOBBY_MARKERS) or re.search(_OLD_YEAR, t)
@@ -252,6 +266,9 @@ def pick_from_pool(top10, pool, history=()):
         if a.get("source") == "GN" and any(k in t for k in _GN_STRONG) and not any(k in t for k in _GN_SKIP):
             gn.append(dict(a, title=re.sub(r"\s+-\s+[^-]{1,20}$", "", t)))  # 去掉「 - 媒體名」
     relevant = [a for a in news if a.get("source") != "GN" and is_relevant(a.get("title", ""))]
+    for a in news:
+        if a.get("source") != "GN" and tech_trivia(a.get("title", "")):
+            print(f"[台股傳導守門] 剔除（通用硬體詞、無事件訊號，原文撐不起台股傳導）：{a.get('title', '')}")
     relevant, seen_dropped = drop_seen(relevant, history)
     try:  # 2026-12-20 Google Trends 選題加權（+20% 上限）；任何失敗/逾時＝維持原順序，不中斷（關閉：GIR_TRENDS=0 或 touch ~/.hermes/trends_off）
         import trends_boost
