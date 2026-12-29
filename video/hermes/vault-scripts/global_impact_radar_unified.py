@@ -29,9 +29,7 @@ ARCHIVE = f"/home/HERMES_USER/my_knowledge_vault/global_impact_radar/{TODAY}"
 os.makedirs(ARCHIVE, exist_ok=True)
 
 # SSL（同時支援內網 VM + 外部 API）
-CTX = ssl.create_default_context()
-CTX.check_hostname = False
-CTX.verify_mode = ssl.CERT_NONE
+CTX = ssl.create_default_context()  # 2026-12-29：恢復憑證與主機名驗證
 CTX.load_default_certs()
 
 # 讀取 .env
@@ -2006,6 +2004,8 @@ def fb_post(endpoint, payload, token):
     with urllib.request.urlopen(req, timeout=30, context=CTX) as r:
         return json.loads(r.read().decode())
 
+SITE_BASE = "https://impact-radar.mingeliu.workers.dev"
+
 def post_to_fb(report_text, article_url=None):
     if not FB_PAGE_ID or not FB_TOKEN:
         log("  [SKIP] FB token 不足，跳過發文")
@@ -2017,6 +2017,14 @@ def post_to_fb(report_text, article_url=None):
         _prev = open(_marker, encoding="utf-8").read().strip()
         log(f"  [SKIP-MARKER] 今日主文已發過（{_prev}），跳過發文")
         return _prev.split("|")[0], "OK_MARKER"
+
+    # 2026-12-29 連結守門：當日頁（或呼叫端給的網址）HEAD 200 才發主文；否則中止、告警，不寫 marker（修好後可直接重跑）
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from site_push import link_live, alert_link
+    article_url = article_url or f"{SITE_BASE}/{TODAY}"
+    if not link_live(article_url, waits=(10, 20, 30, 60, 60, 60)):
+        alert_link("fb_main", f"{TODAY} 主文中止未發：{article_url} 未回 200（部署失敗或未完成）")
+        return None, "FAIL_LINK_NOT_LIVE"
 
     # 從報表抓單一事件標題（移除羅馬數字前綴）
     events = []
@@ -2191,23 +2199,15 @@ def build_static_site_and_deploy(final_report, archive_path, today):
     except subprocess.CalledProcessError as e:
         log(f"  [WARN] Git 推送失敗：{e.stderr if e.stderr else str(e)}")
 
-    # 4. 等待部署並取得 URL
-    base_url = "https://impact-radar.mingeliu.workers.dev"
-    article_url = f"{base_url}/{today}"
-
-    import requests
-    for wait_sec in [5, 10, 15, 20]:
-        try:
-            resp = requests.head(article_url, timeout=10, allow_redirects=True)
-            if resp.status_code == 200:
-                log(f"  ✅ 部署生效：{article_url}")
-                break
-        except:
-            pass
-        log(f"  等待部署中... ({wait_sec}s)")
-        time.sleep(wait_sec)
-
-    return article_url
+    # 4. 確認當日頁已上線（2026-12-29：未回 200 就不回傳網址，避免下游把死連結當成功）
+    article_url = f"{SITE_BASE}/{today}"
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from site_push import link_live, alert_link
+    if link_live(article_url, waits=(5, 10, 15, 20)):
+        log(f"  ✅ 部署生效：{article_url}")
+        return article_url
+    alert_link("unified", f"{today} 建站後當日頁未回 200：{article_url}（發文前會再查一次）")
+    return None
 
 
 # ════════════════════════════════════════════════════════
@@ -2453,7 +2453,7 @@ def main():
         save(post_id, f"{ARCHIVE}/main_post_id.txt")
 
     # 只有成功發布（靜態站部署 + FB 發文）才標記為已發布（跨日去重依據）
-    if article_url and post_id:
+    if post_id:  # post_to_fb 成功即代表連結已確認上線
         mark_events_analyzed(selected, topic_cache)
         log(f"  → 已更新主題快取（{len(selected)} 事件，成功發布）")
     else:
@@ -2466,14 +2466,14 @@ def main():
     price_codes = re.findall(r'現價\s*NT\s*[:$]?\s*(\d+)', final)
     log(f"  [狀態二] 股價注入：{'完成（' + ', '.join(price_codes) + '）' if price_codes else '未完成'}")
     log(f"  [狀態三] 報告存檔：04_final.txt")
-    log(f"  [狀態四] 靜態站部署：{article_url}")
+    log(f"  [狀態四] 靜態站部署：{article_url or '未確認上線'}")
     log(f"  [狀態五] FB 發文：{fb_status}")
     log("=" * 60)
 
     # Telegram 通知：完成部署
     tg_notify(f"✅ <b>全球衝擊雷達完成</b> ({TODAY})\n"
               f"📊 AI 來源：{ai_source}\n"
-              f"🌐 靜態站：<a href=\"{article_url}\">{article_url}</a>\n"
+              f"🌐 靜態站：{article_url or '未確認上線'}\n"
               f"📘 FB：{fb_status}\n"
               f"💹 股價注入：{'完成' if price_codes else '無'}")
 

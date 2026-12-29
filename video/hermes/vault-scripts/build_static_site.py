@@ -1535,6 +1535,21 @@ def add_site_nav(site_dir: Path):
             f.write_text(t, encoding='utf-8')
 
 
+def logo_png(n: int = 512) -> bytes:
+    """JSON-LD publisher.logo 用的雷達圖樣（純標準庫產生、內容固定，不會每次重建都改檔）。"""
+    import struct, zlib
+    c, rows = (n - 1) / 2, bytearray()
+    for y in range(n):
+        rows.append(0)
+        for x in range(n):
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5 / n
+            on = d < 0.06 or any(abs(d - r) < 0.012 for r in (0.16, 0.28, 0.40))
+            rows += b"\x7d\xd3\xfc" if on else b"\x0f\x17\x2a"
+    chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+
+
 def copy_assets(date_str: str):
     """複製圖片等靜態資源到 site/assets/"""
     assets_dir = SITE_DIR / "assets"
@@ -1542,6 +1557,7 @@ def copy_assets(date_str: str):
 
     # CSS
     (assets_dir / "style.css").write_text(CSS, encoding='utf-8')
+    (assets_dir / "logo.png").write_bytes(logo_png())
 
     # 當日圖片
     src_img = RADAR_DIR / date_str / "fb_main.png"

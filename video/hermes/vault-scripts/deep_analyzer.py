@@ -719,6 +719,13 @@ def main():
     except subprocess.CalledProcessError as e:
         log(f"  [WARN] Git 推送失敗：{e.stderr if e.stderr else str(e)}")
     
+    # 2026-12-29：確認深度版頁面上線；未上線只告警（發文端 deep_analyzer_fb_publisher 會再查並中止）
+    sys.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
+    from site_push import link_live, alert_link
+    deep_url = f"https://impact-radar.mingeliu.workers.dev/deep/{TODAY}.html"
+    if not link_live(deep_url, waits=(10, 20, 30, 60)):
+        alert_link("deep", f"{TODAY} 建站後深度版頁面未回 200：{deep_url}")
+    
     log("=== 深度分析生成完成 ===")
 
 

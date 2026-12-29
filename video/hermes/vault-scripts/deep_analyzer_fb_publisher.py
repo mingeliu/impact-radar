@@ -14,9 +14,6 @@ MANUAL_RUN = os.environ.get("MANUAL_RUN", "") == "1"
 RUN_TAG = "[手動觸發] " if MANUAL_RUN else ""
 
 CTX = ssl.create_default_context()
-CTX.check_hostname = False
-CTX.verify_mode = ssl.CERT_NONE  # 允許內網 Tailscale IP
-CTX.load_default_certs()
 
 # 讀取 .env
 ENV = {}
@@ -83,6 +80,13 @@ if os.path.exists(MAIN_POST):
             print(f"{RUN_TAG}  [INFO] 今日已發過深度版 FB（{post_date}）：{existing_id}，FORCE_REPOST=1 重新發文")
         else:
             print(f"{RUN_TAG}  [INFO] 昨日 post（{post_date}）已過期，將重新發文")
+
+# 2026-12-29 連結守門：深度版頁面 HEAD 200 才發主文；否則中止、告警（不寫 marker，修好後可重跑）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from site_push import link_live, alert_link
+if not link_live(DEEP_URL, waits=(10, 20, 30, 60, 60, 60)):
+    alert_link("deep_fb", f"{TODAY} 深度版主文中止未發：{DEEP_URL} 未回 200（部署失敗或未完成）")
+    sys.exit(1)
 
 # === Step 1: 主文（Aa 紫色漸層） ===
 date_str = datetime.now().strftime("%Y年%m月%d日")

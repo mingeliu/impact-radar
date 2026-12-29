@@ -3,7 +3,7 @@
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location("cli_guard", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "cli_guard.py")); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == "__main__": _g.guard(__doc__, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
-import os, subprocess, urllib.parse, urllib.request
+import os, subprocess, time, urllib.parse, urllib.request
 
 
 def _alert(text):
@@ -18,6 +18,33 @@ def _alert(text):
                 data=urllib.parse.urlencode(dict(chat_id=c, text=text)).encode()), timeout=10)
     except Exception:
         pass
+
+
+def link_live(url, waits=()):
+    """url 以 HEAD 回 200 才算上線。waits＝每次失敗後再等幾秒重試（空＝只查一次）。2026-12-29 發文守門。"""
+    for w in (*waits, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'Mozilla/5.0'}), timeout=10) as r:
+                if r.status == 200:
+                    return True
+        except Exception:
+            pass
+        if w is not None:
+            time.sleep(w)
+    return False
+
+
+def alert_link(tag, msg):
+    """連結守門告警：寫 ~/.hermes/logs/alerts.log 並發 Telegram；任何一步失敗都不丟例外。"""
+    text = f'[{tag}] {msg}'
+    print(f'[ALERT] {text}', flush=True)
+    try:
+        p = os.path.expanduser('~/.hermes/logs/alerts.log'); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + f' [ALERT] {text}\n')
+    except Exception:
+        pass
+    _alert('⚠️ 全球衝擊雷達連結守門：' + text)
 
 
 def _run(args, cwd, timeout=180):

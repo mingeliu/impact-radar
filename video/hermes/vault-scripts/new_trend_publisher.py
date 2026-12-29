@@ -139,8 +139,6 @@ def post_fb_main(token, page_id, text, preset="1777259169190672"):
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         method="POST")
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
     with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
         return json.loads(r.read().decode())
 
@@ -156,8 +154,6 @@ def post_fb_comment(token, post_id, text, parent_id=None):
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         method="POST")
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
     with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
         return json.loads(r.read().decode())
 
@@ -166,8 +162,6 @@ def delete_fb_comments(token, post_id):
     """刪除指定貼文的所有留言（避免重複累積）。"""
     import urllib.request, json, ssl, time
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
 
     def get_comment_ids():
         url = (f"https://graph.facebook.com/v21.0/{post_id}/comments"
