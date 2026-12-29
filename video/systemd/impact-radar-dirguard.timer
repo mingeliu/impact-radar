@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 產線目錄守門（每小時 :40）
+[Timer]
+OnCalendar=*-*-* *:40:00
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -3,6 +3,20 @@
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
 
+## 2026-12-29 claude-a1 產線目錄消失與還原（task_4ffb3037677d）
+- **事故**：`~/work/impact-radar-video`、`trend-video-sched`、`impact-radar-video-hyperframes` 消失。時間窗 12-28 20:50（threads-pairs 正常）～21:50（首次找不到檔）；`~/work` mtime 21:47:31。影響：05:30 產製、07:10／07:25／07:40 發布、linkcheck、verify、threads-pairs、23:40 收數失敗。
+- **來源：未查到。** ccagent 的 agent 紀錄在 12-28 20:50–21:55（台北）內沒有針對這些目錄的刪除指令（唯一刪除是 stock_app 清自己的掃描暫存）；無法讀其他使用者／root 的 journal，也看不到腳本內部的刪除。`~/work` 為 group `prereview` 可寫。
+- **還原**：程式取自 repo（佔位符換實值）；hyperframes 以原版本重建（Node v22.24.0 驗 SHA256、hyperframes 0.10.50、gsap 3.15.1）；jieba 0.42.1；`impact-radar-video/venv`（imageio-ffmpeg 0.8.2、pillow 13.0.0，原先 repo 未記載，缺它時 RA 版型退回 01、響度不統一；已寫進 `install.sh`）；`ENABLED` 重建。**遺失**：歷史 `state/`、`out/` 成品、舊 `.bak-*`。`yt.json` 由 posts.csv／YouTube API 重建（標記 `reconstructed`）。
+- **防再發**：`video/tools/dir_guard.py`（裝在 `~/.local/lib/impact-radar/`）＋`impact-radar-dirguard.timer` 每小時 :40，缺目錄即 Telegram；齊全則快照 state 到 `~/.local/state/impact-radar/`（7 份輪替）。Telegram 實發未測。限制：同帳號的刪除仍可能連守門一起刪。
+- **`collect.py`**：覆寫 posts.csv 前併入舊列／舊值，state 遺失不再清歷史（備份 `collect.py.bak-20261229-history`）。
+
+## 2026-12-29 發文連結守門與 TLS 驗證（Codex 審查兩項高嚴重度，commit 526aa161，已部署 hermes）
+- 主文（`post_to_fb`）與深度版發文前 HEAD 查當日頁（約 4 分鐘重試）；非 200 中止、不寫 marker、寫 `~/.hermes/logs/alerts.log`＋Telegram。修好部署後重跑即可。建站函式未確認上線回 `None`。
+- `global_impact_radar_unified.py`、`deep_analyzer_fb_publisher.py`、`new_trend_publisher.py` 恢復預設 TLS 驗證。**仍停用**（不在本次範圍）：`deep_analyzer.py`、兩份 `new_trend_collector.py`。
+- `assets/logo.png` 由 `copy_assets` 每次建站產生（佔位雷達圖樣）。
+- 測試 `python3 video/tools/test_link_gate.py`。備份：claude-a1 `~/work/backups/codex-fix-20261229/`、hermes `~/.hermes/deploy_backup/20261229-090233/`。
+- 既有問題（非本次造成）：LLM 主模型 12-28 起 03:00 探針 HTTP 404，實際靠 fallback 出稿。
+
 ## 2026-12-28 報告頁 404：Workers Build 連續失敗（task_2f782c7a34c8）
 - **根因**：`wrangler.jsonc` 以 `./` 當資產目錄、`.assetsignore` 沒排除 `.git`，Workers Build 的 shallow clone 整包被當資產上傳；pack 超過單檔 25 MiB（26,214,400）就建置失敗。實測 shallow pack：最後成功 `c3d49d7d`＝26,172,327、首次失敗 `90b31cb8`＝26,716,867。自 12-27 23:08 起全數失敗，hermes 03:00 建站與 push 本身正常。
 - **修復**：`ab97acd5` 在 `.assetsignore` 加 `.git`（備份 `~/work/backups/assetsignore-20261228/`）。實測 `/2026-12-28`、`/deep/`、`/trend/` 當日頁 200，`/.git/HEAD|config|index` 由 200 變 404。hermes 建站保留清單含 `.assetsignore`，重建不會洗掉。

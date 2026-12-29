@@ -1,0 +1,6 @@
+[Unit]
+Description=impact-radar 產線目錄守門＋state 快照（缺目錄即 Telegram）
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.local/lib/impact-radar/dir_guard.py
+TimeoutStartSec=5min

@@ -107,6 +107,19 @@ def views_7d(key, cur):
         old = (json.load(open(best[1])).get('videos', {}).get(key, {}).get('yt') or {}).get('views')
         return None if old is None else cur - old
     except Exception: return None
+def keep_history(rows, path):
+    """posts.csv 不得因 state/、out/ 遺失而掉列或掉值（2026-12-28 目錄消失事故）：本次沒產生的舊列保留；本次空白欄位沿用舊值。"""
+    try: old = list(csv.DictReader(open(path, encoding='utf-8')))
+    except FileNotFoundError: return rows
+    ident = lambda r: (r['key'], r['platform'], r['type'])
+    prev = {ident(r): r for r in old}
+    out = [{k: (prev.get(ident(r), {}).get(k) or v) if v in ('', '—', None) else v for k, v in r.items()} for r in rows]
+    seen = {ident(r) for r in rows}
+    cols = list(rows[0]) if rows else []
+    out += [{c: r.get(c, '') for c in cols} if cols else r for r in old if ident(r) not in seen]
+    return sorted(out, key=lambda r: r['key'])   # 穩定排序：同 key 維持原順序
+
+
 def posts_table(K, snap, fbig):
     """每 key×平台一列字串型欄位（permalink／類型／首則留言／AI 標籤／排程 vs 實際／batch）→ posts.csv（每次覆寫為最新狀態）。"""
     rows = []
@@ -141,6 +154,7 @@ def posts_table(K, snap, fbig):
             link = TH_LINK.get(q['id'])
             add('threads', 'question_post', link, q['at'].replace(' ', 'T') + '+08:00', 'text_disclosure_only')
             if not link: rows[-1]['post_id'] = q['id']
+    rows = keep_history(rows, f'{A}/posts.csv')
     if rows:
         with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
             w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
