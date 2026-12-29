@@ -2018,12 +2018,39 @@ def post_to_fb(report_text, article_url=None):
         log(f"  [SKIP-MARKER] 今日主文已發過（{_prev}），跳過發文")
         return _prev.split("|")[0], "OK_MARKER"
 
-    # 2026-12-29 連結守門：當日頁（或呼叫端給的網址）HEAD 200 才發主文；否則中止、告警，不寫 marker（修好後可直接重跑）
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from site_push import link_live, alert_link
+    import site_push
+    from site_push import alert_link
+
+    # 2026-12-29：上次發文結果不明（有 intent、無 marker）→ 先回查平台，查到就認領、不重發
+    try:
+        found, intent = site_push.find_posted(_marker, FB_PAGE_ID, FB_TOKEN)
+    except Exception as e:
+        alert_link("fb_main", f"{TODAY} 主文中止未發：有未完成的發文紀錄，但回查平台失敗（{e}）")
+        return None, "FAIL_INTENT_UNVERIFIED"
+    if found:
+        log(f"  [INTENT] 平台上已有本日主文（{found}），不重發")
+        try:
+            if not site_push.has_link_comment(found, intent["url"], FB_TOKEN):
+                fb_post(f"{found}/comments", {"message": f"🔗 完整報告：{intent['url']}"}, FB_TOKEN)
+                log("  首則留言已補發")
+        except Exception as e:
+            alert_link("fb_main", f"{TODAY} 主文 {found} 首則留言補發失敗：{e}")
+        try:
+            site_push.write_marker(_marker, f"{found}|{TODAY}")
+        except OSError as e:
+            alert_link("fb_main", f"{TODAY} 主文已在平台（{found}）但 marker 仍寫不進：{e}")
+            return None, f"FAIL_MARKER: {found}"
+        return found, "OK_MARKER"
+
+    # 2026-12-29 部署守門：本次部署沒失敗、且線上當日頁與本次建置內容相同才發主文；否則中止、告警，不寫 marker
     article_url = article_url or f"{SITE_BASE}/{TODAY}"
-    if not link_live(article_url, waits=(10, 20, 30, 60, 60, 60)):
-        alert_link("fb_main", f"{TODAY} 主文中止未發：{article_url} 未回 200（部署失敗或未完成）")
+    page_file = os.path.join(os.path.dirname(ARCHIVE), "site", f"{TODAY}.html")
+    if os.path.exists(site_push.deploy_flag(ARCHIVE, "main")):
+        alert_link("fb_main", f"{TODAY} 主文中止未發：本次部署失敗（見 {site_push.deploy_flag(ARCHIVE, 'main')}）")
+        return None, "FAIL_DEPLOY"
+    if not site_push.page_current(article_url, page_file, waits=(10, 20, 30, 60, 60, 60)):
+        alert_link("fb_main", f"{TODAY} 主文中止未發：{article_url} 未回 200 或內容不是本次建置版本（部署失敗或未完成）")
         return None, "FAIL_LINK_NOT_LIVE"
 
     # 從報表抓單一事件標題（移除羅馬數字前綴）
@@ -2107,6 +2134,12 @@ def post_to_fb(report_text, article_url=None):
 
     # 發主文（紫色漸層背景）
     try:
+        site_push.write_intent(_marker, main_text, article_url)
+    except OSError as e:
+        alert_link("fb_main", f"{TODAY} 主文中止未發：發文紀錄寫入失敗（{e}）")
+        return None, "FAIL_INTENT_WRITE"
+    marker_error = None
+    try:
         resp_data = fb_post(f"{FB_PAGE_ID}/feed", {
             "message": main_text,
             "published": "true",
@@ -2115,13 +2148,14 @@ def post_to_fb(report_text, article_url=None):
 
         post_id = resp_data.get("id", "")
         if not post_id:
+            alert_link("fb_main", f"{TODAY} 主文回應無 ID；重跑會先回查平台")
             return None, f"FAIL_NO_ID"
         log(f"  主文發佈：{post_id}")
         try:  # 發佈成功立刻寫 marker（先於留言，避免留言失敗後重發主文）
-            with open(_marker, "w", encoding="utf-8") as _mf:
-                _mf.write(f"{post_id}|{TODAY}")
-        except OSError as _e:
-            log(f"  [WARN] 無法寫入 marker：{_e}")
+            site_push.write_marker(_marker, f"{post_id}|{TODAY}")
+        except OSError as _e:   # 2026-12-29：視為失敗並告警；intent 保留，重跑回查平台後認領
+            marker_error = _e
+            alert_link("fb_main", f"{TODAY} 主文已發（{post_id}）但 marker 寫入失敗：{_e}；重跑不會重發")
 
         # 發首則留言：連結導流
         if article_url:
@@ -2133,9 +2167,12 @@ def post_to_fb(report_text, article_url=None):
             }, FB_TOKEN)
             log(f"  首則留言已發（含連結）")
 
+        if marker_error:
+            return None, f"FAIL_MARKER: {post_id}"
         return post_id, "OK"
     except Exception as e:
         log(f"  FB 發文失敗：{e}")
+        alert_link("fb_main", f"{TODAY} FB 主文／留言失敗：{e}")
         return None, f"FAIL: {e}"
 
 
@@ -2147,66 +2184,67 @@ def build_static_site_and_deploy(final_report, archive_path, today):
     from pathlib import Path
 
     log("Step 6: 建置靜態站並部署...")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import site_push
 
-    # 1. 建置靜態站
-    site_dir = build_static_site()
-
-    # 2. 確保 Git repo 存在並設定 remote
-    repo_dir = site_dir
-    git_dir = repo_dir / ".git"
-    if not git_dir.exists():
-        log("  初始化 Git repo...")
-        subprocess.run(["git", "init"], cwd=repo_dir, check=True, capture_output=True)
-        # 使用 SSH URL 避免 HTTPS 認證問題
-        subprocess.run(["git", "remote", "add", "origin", "git@github.com:mingeliu/impact-radar.git"], cwd=repo_dir, check=True, capture_output=True)
-        subprocess.run(["git", "fetch", "origin"], cwd=repo_dir, check=True, capture_output=True)
-        # 檢查遠端分支名稱
-        result = subprocess.run(["git", "branch", "-r"], cwd=repo_dir, capture_output=True, text=True)
-        remote_branches = result.stdout.strip()
-        if "origin/main" in remote_branches:
-            target_branch = "main"
-        elif "origin/master" in remote_branches:
-            target_branch = "master"
-        else:
-            target_branch = "main"
-        # 確保本地有對應分支並 tracking
-        result = subprocess.run(["git", "checkout", "-b", target_branch, f"origin/{target_branch}"], cwd=repo_dir, capture_output=True)
-        if result.returncode != 0:
-            subprocess.run(["git", "checkout", target_branch], cwd=repo_dir, check=True, capture_output=True)
-            subprocess.run(["git", "branch", "--set-upstream-to", f"origin/{target_branch}", target_branch], cwd=repo_dir, check=True, capture_output=True)
-    
-    # 設定 user
-    subprocess.run(["git", "config", "user.email", "mingeliu@gmail.com"], cwd=repo_dir, check=True, capture_output=True)
-    subprocess.run(["git", "config", "user.name", "mingeliu"], cwd=repo_dir, check=True, capture_output=True)
-
-    # 3. Git commit & push (使用當前分支)
+    # 2026-12-29：建置／commit／推送任一步失敗＝部署失敗（寫旗標、告警、回 None），不得由舊同日頁 200 放行
     try:
-        status = subprocess.run(["git", "status", "--porcelain"], cwd=repo_dir, capture_output=True, text=True)
+        # 1. 建置靜態站
+        site_dir = build_static_site()
+
+        # 2. 確保 Git repo 存在並設定 remote
+        repo_dir = site_dir
+        git_dir = repo_dir / ".git"
+        if not git_dir.exists():
+            log("  初始化 Git repo...")
+            subprocess.run(["git", "init"], cwd=repo_dir, check=True, capture_output=True)
+            # 使用 SSH URL 避免 HTTPS 認證問題
+            subprocess.run(["git", "remote", "add", "origin", "git@github.com:mingeliu/impact-radar.git"], cwd=repo_dir, check=True, capture_output=True)
+            subprocess.run(["git", "fetch", "origin"], cwd=repo_dir, check=True, capture_output=True)
+            # 檢查遠端分支名稱
+            result = subprocess.run(["git", "branch", "-r"], cwd=repo_dir, capture_output=True, text=True)
+            remote_branches = result.stdout.strip()
+            if "origin/main" in remote_branches:
+                target_branch = "main"
+            elif "origin/master" in remote_branches:
+                target_branch = "master"
+            else:
+                target_branch = "main"
+            # 確保本地有對應分支並 tracking
+            result = subprocess.run(["git", "checkout", "-b", target_branch, f"origin/{target_branch}"], cwd=repo_dir, capture_output=True)
+            if result.returncode != 0:
+                subprocess.run(["git", "checkout", target_branch], cwd=repo_dir, check=True, capture_output=True)
+                subprocess.run(["git", "branch", "--set-upstream-to", f"origin/{target_branch}", target_branch], cwd=repo_dir, check=True, capture_output=True)
+    
+        # 設定 user
+        subprocess.run(["git", "config", "user.email", "mingeliu@gmail.com"], cwd=repo_dir, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "mingeliu"], cwd=repo_dir, check=True, capture_output=True)
+
+        # 3. Git commit & push (使用當前分支)
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=repo_dir, check=True, capture_output=True, text=True)
         if status.stdout.strip():
             subprocess.run(["git", "add", "."], cwd=repo_dir, check=True, capture_output=True)
-            commit_msg = f"build: static site {today}"
-            subprocess.run(["git", "commit", "-m", commit_msg], cwd=repo_dir, check=True, capture_output=True)
-            # 取得當前分支
-            branch_result = subprocess.run(["git", "branch", "--show-current"], cwd=repo_dir, capture_output=True, text=True)
-            current_branch = branch_result.stdout.strip()
-            # 2026-12-22：不再 push -f；pull --rebase 失敗或 push 被拒 → 停止並 Telegram 告警（site_push.safe_push）
-            import sys as _s; _s.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
-            from site_push import safe_push
-            _ok, _m = safe_push(repo_dir, current_branch, "unified")
-            log(f"  ✅ Git 推送完成 ({current_branch})" if _ok else f"  ❌ Git 推送中止：{_m}")
-        else:
-            log(f"  無變更，跳過推送")
-    except subprocess.CalledProcessError as e:
-        log(f"  [WARN] Git 推送失敗：{e.stderr if e.stderr else str(e)}")
+            subprocess.run(["git", "commit", "-m", f"build: static site {today}"], cwd=repo_dir, check=True, capture_output=True)
+        # 無變更也推：上次推送失敗留下的 commit 要在重跑時補推
+        current_branch = subprocess.run(["git", "branch", "--show-current"], cwd=repo_dir, check=True, capture_output=True, text=True).stdout.strip()
+        # 2026-12-22：不再 push -f；pull --rebase 失敗或 push 被拒 → 停止並 Telegram 告警（site_push.safe_push）
+        _ok, _m = site_push.safe_push(repo_dir, current_branch, "unified")
+        if not _ok:
+            raise RuntimeError(_m)
+        log(f"  ✅ Git 推送完成 ({current_branch})")
+    except Exception as e:
+        detail = getattr(e, "stderr", None) or e
+        log(f"  ❌ 部署失敗：{detail}")
+        site_push.mark_deploy_failed(archive_path, "main", f"{today} {detail}")
+        return None
+    site_push.clear_deploy_failed(archive_path, "main")
 
-    # 4. 確認當日頁已上線（2026-12-29：未回 200 就不回傳網址，避免下游把死連結當成功）
+    # 4. 確認線上當日頁就是本次建置版本
     article_url = f"{SITE_BASE}/{today}"
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from site_push import link_live, alert_link
-    if link_live(article_url, waits=(5, 10, 15, 20)):
+    if site_push.page_current(article_url, os.path.join(str(site_dir), f"{today}.html"), waits=(5, 10, 15, 20)):
         log(f"  ✅ 部署生效：{article_url}")
         return article_url
-    alert_link("unified", f"{today} 建站後當日頁未回 200：{article_url}（發文前會再查一次）")
+    site_push.alert_link("unified", f"{today} 建站後線上當日頁未更新：{article_url}（發文前會再查一次）")
     return None
 
 

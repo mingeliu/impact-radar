@@ -686,42 +686,36 @@ def main():
         f.write(html)
     log(f"深度版 HTML 存檔：{OUTPUT_HTML}")
     
-    # 重新建置靜態站（包含新深度版）
-    log("重新建置靜態站...")
+    # 重新建置靜態站（包含新深度版）→ commit → push。2026-12-29：任一步失敗＝部署失敗（旗標＋告警），深度版發文端見旗標即中止
     sys.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
-    from build_static_site import build_static_site, SITE_DIR
-    from pathlib import Path
     import subprocess
-    site_dir = build_static_site()
-    log(f"靜態站已更新：{site_dir}")
-    
-    # Git commit & push 觸發 Cloudflare Pages 部署
-    log("推送到 GitHub 觸發部署...")
-    repo_dir = site_dir
+    import site_push
     try:
-        status = subprocess.run(["git", "status", "--porcelain"], cwd=repo_dir, capture_output=True, text=True)
+        log("重新建置靜態站...")
+        from build_static_site import build_static_site
+        repo_dir = build_static_site()
+        log(f"靜態站已更新：{repo_dir}")
+        log("推送到 GitHub 觸發部署...")
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=repo_dir, check=True, capture_output=True, text=True)
         if status.stdout.strip():
             subprocess.run(["git", "add", "."], cwd=repo_dir, check=True, capture_output=True)
-            commit_msg = f"build: static site {TODAY} (deep analysis)"
-            subprocess.run(["git", "commit", "-m", commit_msg], cwd=repo_dir, check=True, capture_output=True)
-            branch_result = subprocess.run(["git", "branch", "--show-current"], cwd=repo_dir, capture_output=True, text=True)
-            current_branch = branch_result.stdout.strip()
-            # 2026-12-22：不再 push -f；pull --rebase 失敗或 push 被拒 → 停止並 Telegram 告警（site_push.safe_push）
-            import sys as _s; _s.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
-            from site_push import safe_push
-            _ok, _m = safe_push(repo_dir, current_branch, "deep")
-            log(f"  ✅ Git 推送完成 ({current_branch})" if _ok else f"  ❌ Git 推送中止：{_m}")
-        else:
-            log(f"  無變更，跳過推送")
-    except subprocess.CalledProcessError as e:
-        log(f"  [WARN] Git 推送失敗：{e.stderr if e.stderr else str(e)}")
-    
-    # 2026-12-29：確認深度版頁面上線；未上線只告警（發文端 deep_analyzer_fb_publisher 會再查並中止）
-    sys.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
-    from site_push import link_live, alert_link
-    deep_url = f"https://impact-radar.mingeliu.workers.dev/deep/{TODAY}.html"
-    if not link_live(deep_url, waits=(10, 20, 30, 60)):
-        alert_link("deep", f"{TODAY} 建站後深度版頁面未回 200：{deep_url}")
+            subprocess.run(["git", "commit", "-m", f"build: static site {TODAY} (deep analysis)"], cwd=repo_dir, check=True, capture_output=True)
+        # 無變更也推：上次推送失敗留下的 commit 要在重跑時補推
+        current_branch = subprocess.run(["git", "branch", "--show-current"], cwd=repo_dir, check=True, capture_output=True, text=True).stdout.strip()
+        # 2026-12-22：不再 push -f；pull --rebase 失敗或 push 被拒 → 停止並 Telegram 告警（site_push.safe_push）
+        _ok, _m = site_push.safe_push(repo_dir, current_branch, "deep")
+        if not _ok:
+            raise RuntimeError(_m)
+        log(f"  ✅ Git 推送完成 ({current_branch})")
+    except Exception as e:
+        detail = getattr(e, "stderr", None) or e
+        log(f"  ❌ 部署失敗：{detail}")
+        site_push.mark_deploy_failed(ARCHIVE, "deep", f"{TODAY} {detail}")
+    else:
+        site_push.clear_deploy_failed(ARCHIVE, "deep")
+        deep_url = f"https://impact-radar.mingeliu.workers.dev/deep/{TODAY}.html"
+        if not site_push.page_current(deep_url, os.path.join(str(repo_dir), "deep", f"{TODAY}.html"), waits=(10, 20, 30, 60)):
+            site_push.alert_link("deep", f"{TODAY} 建站後線上深度版頁面未更新：{deep_url}")
     
     log("=== 深度分析生成完成 ===")
 

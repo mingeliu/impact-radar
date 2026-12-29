@@ -81,11 +81,39 @@ if os.path.exists(MAIN_POST):
         else:
             print(f"{RUN_TAG}  [INFO] 昨日 post（{post_date}）已過期，將重新發文")
 
-# 2026-12-29 連結守門：深度版頁面 HEAD 200 才發主文；否則中止、告警（不寫 marker，修好後可重跑）
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from site_push import link_live, alert_link
-if not link_live(DEEP_URL, waits=(10, 20, 30, 60, 60, 60)):
-    alert_link("deep_fb", f"{TODAY} 深度版主文中止未發：{DEEP_URL} 未回 200（部署失敗或未完成）")
+import site_push
+from site_push import alert_link
+
+# 2026-12-29：上次發文結果不明（有 intent、無 marker）→ 先回查平台，查到就認領、不重發
+if os.environ.get("FORCE_REPOST", "") != "1":
+    try:
+        found, intent = site_push.find_posted(MAIN_POST, PAGE_ID, TOKEN)
+    except Exception as e:
+        alert_link("deep_fb", f"{TODAY} 深度版主文中止未發：有未完成的發文紀錄，但回查平台失敗（{e}）")
+        sys.exit(1)
+    if found:
+        print(f"{RUN_TAG}  [INTENT] 平台上已有本日深度版主文（{found}），不重發")
+        try:
+            if not site_push.has_link_comment(found, intent["url"], TOKEN):
+                if not api_post(f"{found}/comments", {"message": f"📖 深度版完整報告：\n{intent['url']}"}, TOKEN).get("id"):
+                    raise RuntimeError("回應無 ID")
+        except Exception as e:
+            alert_link("deep_fb", f"{TODAY} 深度版主文 {found} 首則留言補發失敗：{e}")
+        try:
+            site_push.write_marker(MAIN_POST, f"{found}|{TODAY}")
+        except OSError as e:
+            alert_link("deep_fb", f"{TODAY} 深度版主文已在平台（{found}）但 marker 仍寫不進：{e}")
+            sys.exit(1)
+        sys.exit(0)
+
+# 2026-12-29 部署守門：部署沒失敗、且線上深度頁與本次建置內容相同才發主文；否則中止、告警（不寫 marker）
+if os.path.exists(site_push.deploy_flag(ARCHIVE, "deep")):
+    alert_link("deep_fb", f"{TODAY} 深度版主文中止未發：本次部署失敗（見 {site_push.deploy_flag(ARCHIVE, 'deep')}）")
+    sys.exit(1)
+page_file = os.path.join(os.path.dirname(ARCHIVE), "site", "deep", f"{TODAY}.html")
+if not site_push.page_current(DEEP_URL, page_file, waits=(10, 20, 30, 60, 60, 60)):
+    alert_link("deep_fb", f"{TODAY} 深度版主文中止未發：{DEEP_URL} 未回 200 或內容不是本次建置版本（部署失敗或未完成）")
     sys.exit(1)
 
 # === Step 1: 主文（Aa 紫色漸層） ===
@@ -93,8 +121,15 @@ date_str = datetime.now().strftime("%Y年%m月%d日")
 main_text = f"""{date_str}
 【全球衝擊雷達 深度版】
 👇 詳細完整內容請看首則留言"""
+marker_error = None
 
 print(f"{RUN_TAG}  主文：{len(main_text)} 字")
+
+try:
+    site_push.write_intent(MAIN_POST, main_text, DEEP_URL)
+except OSError as e:
+    alert_link("deep_fb", f"{TODAY} 深度版主文中止未發：發文紀錄寫入失敗（{e}）")
+    sys.exit(1)
 
 try:
     resp = api_post(f"{PAGE_ID}/feed", {
@@ -104,14 +139,17 @@ try:
     }, TOKEN)
     post_id = resp.get("id", "")
     if not post_id:
-        print(f"{RUN_TAG}   [FAIL] 主文發佈失敗（FB 回應無 ID）：{resp}")
+        alert_link("deep_fb", f"{TODAY} 深度版主文發佈失敗（回應無 ID）；重跑會先回查平台")
         sys.exit(1)
     print(f"{RUN_TAG}   [OK] 主文發佈：{post_id}")
-    with open(MAIN_POST, "w") as f:
-        f.write(f"{post_id}|{TODAY}")
 except Exception as e:
-    print(f"{RUN_TAG}   [FAIL] 主文發佈：{e}")
+    alert_link("deep_fb", f"{TODAY} 深度版主文發佈例外：{e}；重跑會先回查平台")
     sys.exit(1)
+try:
+    site_push.write_marker(MAIN_POST, f"{post_id}|{TODAY}")
+except OSError as e:   # 2026-12-29：視為失敗並告警（首則留言照發）；intent 保留，重跑回查平台後認領
+    marker_error = e
+    alert_link("deep_fb", f"{TODAY} 深度版主文已發（{post_id}）但 marker 寫入失敗：{e}；重跑不會重發")
 
 # === Step 2: 首則留言 - 只放深度版連結 ===
 comment_text = f"📖 深度版完整報告：\n{DEEP_URL}"
@@ -128,6 +166,9 @@ try:
     print(f"{RUN_TAG}     [OK] 首則留言：{comment_id}")
 except Exception as e:
     print(f"{RUN_TAG}     [FAIL] 首則留言：{e}")
+    sys.exit(1)
+
+if marker_error:
     sys.exit(1)
 
 print(f"{RUN_TAG}[{datetime.now().strftime('%H:%M:%S')}] 完成！")

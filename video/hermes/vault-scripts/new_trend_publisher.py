@@ -307,7 +307,6 @@ SITE_BASE = "https://impact-radar.mingeliu.workers.dev"
 def publish_trend_page(analysis_file, today):
     """建置並推送新趨勢網頁，輪詢到線上可開才回傳網址；任何失敗回傳 (None, None) 讓呼叫端退回舊的留言流程。"""
     try:
-        import time, urllib.request
         sys.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
         import trend_page
         t = trend_page.parse_trend(analysis_file)
@@ -324,24 +323,18 @@ def publish_trend_page(analysis_file, today):
             subprocess.run(["git", "add", "."], cwd=site_dir, check=True, capture_output=True)
             subprocess.run(["git", "commit", "-m", f"build: static site {today} (new trend)"],
                            cwd=site_dir, check=True, capture_output=True)
-            br = subprocess.run(["git", "branch", "--show-current"], cwd=site_dir, capture_output=True, text=True).stdout.strip()
-            # 2026-12-22：不再 push -f（見 site_push.py）
-            import sys as _s; _s.path.insert(0, "/home/HERMES_USER/my_knowledge_vault/scripts")
-            from site_push import safe_push
-            _ok, _m = safe_push(site_dir, br, "new_trend")
-            if not _ok: print(f"  [WEB] 推送中止：{_m}"); return None, None
-            print(f"  [WEB] 已推送 ({br})")
+        # 無變更也推：上次推送失敗留下的 commit 要在重跑時補推
+        br = subprocess.run(["git", "branch", "--show-current"], cwd=site_dir, capture_output=True, text=True).stdout.strip()
+        # 2026-12-22：不再 push -f（見 site_push.py）
+        import site_push
+        _ok, _m = site_push.safe_push(site_dir, br, "new_trend")
+        if not _ok: print(f"  [WEB] 推送中止：{_m}"); return None, None
+        print(f"  [WEB] 已推送 ({br})")
         url = f"{SITE_BASE}/trend/{today}"
-        for i in range(24):  # 最多等約 4 分鐘
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    if r.status == 200:
-                        print(f"  [WEB] 線上可開：{url}")
-                        return url, t
-            except Exception:
-                pass
-            time.sleep(10)
+        # 2026-12-29：線上內容與本次建置相同才算上線（舊同日頁 200 不算）；最多等約 4 分鐘
+        if site_push.page_current(url, os.path.join(site_dir, "trend", f"{today}.html"), waits=(10,) * 23):
+            print(f"  [WEB] 線上可開：{url}")
+            return url, t
         print("  [WEB] 等不到線上頁面，退回舊流程")
     except Exception as e:
         print(f"  [WEB] 失敗（{type(e).__name__}: {e}），退回舊流程")

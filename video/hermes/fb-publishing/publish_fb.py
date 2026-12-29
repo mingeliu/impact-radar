@@ -101,7 +101,11 @@ def main():
 
     # 靜態站 URL（先嘗試部署，再發文帶連結）
     article_url = None
-    if not DEFER_POST and os.path.exists(DEFERRED):
+    import site_push
+    reuse = (not DEFER_POST and os.path.exists(DEFERRED)
+             and not os.path.exists(site_push.deploy_flag(ARCHIVE, "main"))
+             and site_push.page_current(f"{unified.SITE_BASE}/{TODAY}", os.path.join(os.path.dirname(ARCHIVE), "site", f"{TODAY}.html")))
+    if reuse:
         # 06:30 發文：沿用 03:00 已建好的站台網址，不重建
         import json
         article_url = json.load(open(DEFERRED)).get("url")
@@ -111,7 +115,7 @@ def main():
             article_url = unified.build_static_site_and_deploy(report_text, ARCHIVE, TODAY)
             log(f"靜態站部署：{article_url}")
         except Exception as e:
-            log(f"[WARN] 靜態站部署失敗：{e}")
+            site_push.mark_deploy_failed(ARCHIVE, "main", f"{TODAY} {e}")
 
     if DEFER_POST:
         import json
