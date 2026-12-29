@@ -8,6 +8,8 @@
 - **來源：未查到。** ccagent 的 agent 紀錄在 12-28 20:50–21:55（台北）內沒有針對這些目錄的刪除指令（唯一刪除是 stock_app 清自己的掃描暫存）；無法讀其他使用者／root 的 journal，也看不到腳本內部的刪除。`~/work` 為 group `prereview` 可寫。
 - **還原**：程式取自 repo（佔位符換實值）；hyperframes 以原版本重建（Node v22.24.0 驗 SHA256、hyperframes 0.10.50、gsap 3.15.1）；jieba 0.42.1；`impact-radar-video/venv`（imageio-ffmpeg 0.8.2、pillow 13.0.0，原先 repo 未記載，缺它時 RA 版型退回 01、響度不統一；已寫進 `install.sh`）；`ENABLED` 重建。**遺失**：歷史 `state/`、`out/` 成品、舊 `.bak-*`。`yt.json` 由 posts.csv／YouTube API 重建（標記 `reconstructed`）。
 - **防再發**：`video/tools/dir_guard.py`（裝在 `~/.local/lib/impact-radar/`）＋`impact-radar-dirguard.timer` 每小時 :40，缺目錄即 Telegram；齊全則快照 state 到 `~/.local/state/impact-radar/`（7 份輪替）。Telegram 實發未測。限制：同帳號的刪除仍可能連守門一起刪。
+- **補發（12-29 09:48／10:05／10:20）**：3 支皆 YT public／processed（YiFqkdQSDX4、HrCEZbTKzJY、q2KAyn1fSjA），當日 FB Reels 3、IG 3、Threads 各 3，無重複。新趨勢以 12-28 資料 `--no-publish` 試產通過。待驗：14:00 新趨勢、12-30 05:30 排程。
+- **已知版型缺陷（刪除前就有）**：晨報排行版首格大標蓋住分頁列。
 - **`collect.py`**：覆寫 posts.csv 前併入舊列／舊值，state 遺失不再清歷史（備份 `collect.py.bak-20261229-history`）。
 
 ## 2026-12-29 發文連結守門與 TLS 驗證（Codex 審查兩項高嚴重度，commit 526aa161，已部署 hermes）
