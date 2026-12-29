@@ -23,7 +23,7 @@ hermes 的帳號與位址不入庫（repo 為 public）：程式中以 `HERMES_U
 5. `systemctl --user daemon-reload`；`systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish-{1,2,3}.timer`；新趨勢另需 `touch ~/work/trend-video-sched/ENABLED` 與 `enable --now trend-video.timer`。
 
 ## 排程（Asia/Taipei）
-- 06:00 `impact-radar-video.timer`（`Persistent=false`，`pipeline.py --no-publish`）依 04_final 事件數（去重後，最多 3 則）逐則產製，KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；各則 marker 獨立，一則失敗不擋其他則。07:10／07:25／07:40 `impact-radar-video-publish-N.timer`（`pipeline.py --publish-only --event N`）→ YT → FB Reels → 粉專「🎬【影音版】」動態貼文連 YouTube → Threads → IG；事件不足的則數無 marker，發布時只記 log。各平台皆有 marker，重跑不重發；發布前另寫 `.intent`，marker 寫不進時重跑先回查平台（`impact-radar-video/publish_intent.py`，細節見 `../docs/STATUS.md`；測試 `tools/test_video_marker.py`）。
+- 06:00 `impact-radar-video.timer`（`Persistent=false`，`pipeline.py --no-publish`）依 04_final 事件數（去重後，最多 3 則）逐則產製，KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；各則 marker 獨立，一則失敗不擋其他則。07:10／07:25／07:40 `impact-radar-video-publish-N.timer`（`pipeline.py --publish-only --event N`）→ YT → FB Reels → 粉專「🎬【影音版】」動態貼文連 YouTube → Threads → IG；事件不足的則數無 marker，發布時只記 log。各平台皆有 marker，重跑不重發；發布前另寫 `.intent`，marker 寫不進時重跑先回查平台（`impact-radar-video/publish_intent.py`，細節見 `../docs/STATUS.md`；測試 `tools/test_video_marker.py`）。週長片同樣做法（測試 `tools/test_longform_marker.py`）。
 - 14:00 `trend-video.timer`（需 `ENABLED` 檔）→ `trend_video_daily.py`，KEY=`DATE-trend`，流程同上。
 - TTS 慢（約 14 分鐘／支、約 5GB RAM，scope `MemoryMax=6500M`）。
 

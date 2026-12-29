@@ -3,11 +3,13 @@
 用法: longform_weekly.py run|verify|status
   run    產製並上傳下一個週日場次（週六 timer）。同場次已有 uploaded/done 即跳過（防重複）。
   verify 回讀已排程影片；公開且通過才標 done；週日查無本週場次即告警。
+防重複：上傳前寫 yt.json.intent；marker 寫不進回失敗＋告警；重跑先查自己頻道上傳清單（含 private／publishAt），
+查到認領、查不到才上傳、回查失敗不上傳。跨週遺留的 intent 由 run 開頭先認領。
 環境變數（僅供演練）：LONGFORM_STUB=ok|fail-produce|fail-upload（不產片、不上傳、不發 Telegram、不 commit；須同時指定 LONGFORM_QUEUE 為演練用副本）。"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, pos=(1, 1), first_in={'run', 'verify', 'status'})
-import datetime as dt, fcntl, json, os, re, shutil, subprocess, sys, time, traceback, urllib.request
+import datetime as dt, fcntl, glob, json, os, re, shutil, subprocess, sys, time, traceback, urllib.request
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.path.insert(0, os.path.expanduser('~/work/social-publish'))
 REPO = os.path.expanduser('~/work/repos/impact-radar'); REAL_QUEUE = f'{REPO}/docs/longform_queue.json'
 QUEUE = os.environ.get('LONGFORM_QUEUE', REAL_QUEUE); STUB = os.environ.get('LONGFORM_STUB', '')
@@ -134,6 +136,36 @@ def find_by_title(title):
     for it in json.load(api(f'youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId={up}'))['items']:
         if it['snippet']['title'] == title: return it['snippet']['resourceId']['videoId']
 
+def yt_intent_find(it):
+    import publish_intent as pi, yt_desc
+    return pi.yt_find(yt_desc.tok(), it)
+
+def save_yt_marker(mk, vid, it):
+    """原子寫 yt.json 並清 intent；寫不進：alerts.log＋Telegram、保留 intent、丟例外（本次回失敗）。"""
+    import publish_intent as pi
+    if not pi.save_marker(mk, json.dumps(dict(id=vid, title=it['title'], publish_at=it['publish_at']), ensure_ascii=False), f'長片 {vid}', (f'{H}/logs/alerts.log',)):
+        raise OSError(f'長片已上傳（{vid}）但 marker 寫入失敗')
+
+def set_thumbnail(vid, wd):
+    try:
+        api(f'upload/youtube/v3/thumbnails/set?videoId={vid}', open(f'{wd}/thumb.png', 'rb').read(), 'POST', {'Content-Type': 'image/png'}, 120); log('縮圖已設定')
+    except Exception as e: log(f'縮圖未設定（{getattr(e, "code", type(e).__name__)}），檔案保留 {wd}/thumb.png')
+
+def recover(q, date):
+    """其他場次遺留的 intent（上次結果不明、之後沒在同一場次重跑）：查到就認領進佇列，避免同題再傳一支。查不到平台丟例外。"""
+    import publish_intent as pi
+    for p in sorted(glob.glob(f'{OUT}/long-weekly-*/yt.json.intent')):
+        mk = p[:-len('.intent')]; wd = os.path.dirname(mk); d = wd.rsplit('long-weekly-', 1)[1]
+        if d == date: continue   # 本場次由 upload() 處理
+        rank = json.load(open(f'{wd}/item.json'))['rank']; item = next(i for i in q['items'] if i['rank'] == rank)
+        if item['status'] in ('uploaded', 'done'): os.remove(p); continue
+        it = pi.read_intent(mk)
+        vid = json.load(open(mk))['id'] if os.path.exists(mk) else yt_intent_find(it)
+        if not vid: log(f'{d} 場次遺留的上傳紀錄：頻道上沒有該影片，清除'); os.remove(p); continue
+        save_yt_marker(mk, vid, it)
+        item.update(status='uploaded', video_id=vid, title=it['title'], publish_at=it['publish_at'], publish_date=d); item.pop('last_error', None)
+        save(q, f'recovered #{rank} {vid}'); alert(f'{d} 場次上次結果不明的上傳已認領 https://youtu.be/{vid}（#{rank}），請確認公開狀態')
+
 def description(s, wd, date):
     import longform_render, platform_copy, voice_engine
     _, durs = longform_render.durations(wd, len(s['lines']))
@@ -150,9 +182,14 @@ def upload(s, wd, slot, date):
         json.dump(dict(id='STUBVIDEOID'), open(mk, 'w')); return 'STUBVIDEOID'
     title = s['title']; desc = description(s, wd, date); assert len(title) <= 100 and len(desc) < 5000
     open(f'{wd}/description.txt', 'w', encoding='utf-8').write(desc)
-    vid = find_by_title(title)
-    if vid: log(f'頻道已有同標題影片 {vid}，沿用不重傳')
+    import publish_intent as pi
+    it = pi.read_intent(mk)   # 讀不到／壞掉丟例外＝不上傳
+    vid = it and yt_intent_find(it)   # 回查失敗丟例外＝不上傳
+    if vid: log(f'上次上傳已在頻道上（{vid}），認領不重傳')
     else:
+        vid = find_by_title(title); it = dict(title=title, publish_at=slot.isoformat())
+        if vid: log(f'頻道已有同標題影片 {vid}，沿用不重傳')
+    if not vid:
         status = dict(selfDeclaredMadeForKids=False, containsSyntheticMedia=True)
         if slot > now() + dt.timedelta(minutes=15): status.update(privacyStatus='private', publishAt=slot.isoformat())
         else: status.update(privacyStatus='public')
@@ -160,13 +197,12 @@ def upload(s, wd, slot, date):
         size = os.path.getsize(f'{wd}/video.mp4')
         init = api('upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', json.dumps(body).encode(), 'POST',
                    {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': str(size)})
+        pi.write_intent(mk, **it)   # 寫不進丟例外＝不上傳
         r = json.load(urllib.request.urlopen(urllib.request.Request(init.headers['Location'], open(f'{wd}/video.mp4', 'rb').read(), method='PUT', headers={'Content-Type': 'video/mp4', 'Content-Length': str(size)}), timeout=1800))
         vid = r['id']
-    json.dump(dict(id=vid, title=title, publish_at=slot.isoformat()), open(mk, 'w'), ensure_ascii=False)
+    save_yt_marker(mk, vid, it)
     log(f'UPLOADED https://youtu.be/{vid}')
-    try:
-        api(f'upload/youtube/v3/thumbnails/set?videoId={vid}', open(f'{wd}/thumb.png', 'rb').read(), 'POST', {'Content-Type': 'image/png'}, 120); log('縮圖已設定')
-    except Exception as e: log(f'縮圖未設定（{getattr(e, "code", type(e).__name__)}），檔案保留 {wd}/thumb.png')
+    set_thumbnail(vid, wd)
     return vid
 
 def iso_secs(s):
@@ -208,7 +244,9 @@ def twice(name, fn):
 
 def attempt(q, item, wd, date):
     """取題並產製；回傳腳本。同一場次記 publish_date。"""
-    if os.path.exists(f'{wd}/item.json') and json.load(open(f'{wd}/item.json'))['rank'] != item['rank']: shutil.rmtree(wd)
+    if os.path.exists(f'{wd}/item.json') and json.load(open(f'{wd}/item.json'))['rank'] != item['rank']:
+        if os.path.exists(f'{wd}/yt.json.intent'): raise RuntimeError(f'{wd} 有結果不明的上傳紀錄，不清除工作目錄（先到頻道確認）')
+        shutil.rmtree(wd)
     os.makedirs(wd, exist_ok=True); json.dump(dict(rank=item['rank']), open(f'{wd}/item.json', 'w'))
     log(f'{date} 取題 #{item["rank"]} 模式{item["mode"]} {item["title"]}')
     item['publish_date'] = date; save(q, f'start #{item["rank"]} {date}')
@@ -216,6 +254,9 @@ def attempt(q, item, wd, date):
 
 def run():
     q = load(); slot = next_slot(now()); date = f'{slot:%F}'
+    if not STUB:
+        try: recover(q, date)
+        except Exception as e: alert(f'{date} 場次中止：先前場次的上傳結果不明且回查／認領失敗：{type(e).__name__}: {str(e)[:250]}'); return 1
     hit = [i for i in q['items'] if i.get('publish_date') == date and i['status'] in ('uploaded', 'done')]
     if hit: log(f'{date} 場次已有 #{hit[0]["rank"]} {hit[0]["status"]} {hit[0].get("video_id")}，跳過（防重複）'); return 0
     started = [i for i in q['items'] if i.get('publish_date') == date and i['status'] == 'pending']
@@ -225,6 +266,7 @@ def run():
     try:
         try: s = attempt(q, item, wd, date)
         except Exception as e:   # 查證不過／產製失敗：不上這題，改取下一題，避免整週缺片
+            if os.path.exists(f'{wd}/yt.json.intent'): raise   # 這題可能已傳上去，不換題
             item.update(last_error=str(e)[:300], publish_date=None); save(q, f'skip #{item["rank"]}')
             rest = dict(q, items=[i for i in q['items'] if i is not item]); nxt = pick(rest)
             if not nxt: item['publish_date'] = date; raise

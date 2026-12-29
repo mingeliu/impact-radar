@@ -67,12 +67,19 @@ def since(ts, intent):
 
 
 def yt_find(token, intent):
-    """自己頻道上傳清單裡同標題、intent 之後的影片 ID；沒有回 None；查不到丟例外。"""
+    """自己頻道上傳清單（含 private／排程）裡同標題、intent 之後的影片 ID；沒有回 None；查不到丟例外。
+    清單新到舊，翻頁翻到比 intent 舊為止（跨週回查時，中間的 Shorts 會超過一頁）；翻不完丟例外，不當作沒發。"""
     def get(path):
         return json.load(urllib.request.urlopen(urllib.request.Request('https://www.googleapis.com/youtube/v3/' + path, headers={'Authorization': f'Bearer {token}'}), timeout=30))
     up = get('channels?part=contentDetails&mine=true')['items'][0]['contentDetails']['relatedPlaylists']['uploads']
-    for x in get(f'playlistItems?part=snippet&maxResults=50&playlistId={up}')['items']:
-        s = x['snippet']
-        if same(s['title'], intent['title']) and since(s['publishedAt'], intent):
-            return s['resourceId']['videoId']
-    return None
+    page = ''
+    for _ in range(20):
+        r = get(f'playlistItems?part=snippet&maxResults=50&playlistId={up}{page}')
+        for x in r['items']:
+            s = x['snippet']
+            if same(s['title'], intent['title']) and since(s['publishedAt'], intent):
+                return s['resourceId']['videoId']
+        if not r.get('nextPageToken') or not r['items'] or not since(r['items'][-1]['snippet']['publishedAt'], intent):
+            return None
+        page = '&pageToken=' + r['nextPageToken']
+    raise RuntimeError('上傳清單超過 20 頁仍未翻到 intent 時間，無法確認')

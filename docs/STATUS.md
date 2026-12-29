@@ -13,6 +13,16 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-29 週長片防重複上傳（task_3e5bdc9f2d53，已部署 claude-a1；hermes 無長片鏡像）
+- **範圍**：`longform_weekly.py`（週六排程，`private`＋`publishAt` 週日 19:00 在這支）與 `yt_upload_long.py`（手動單次、直接 public）。公開時間、回讀驗證、標題沿用第二道保護不變。
+- **做法**：上傳前寫 `yt.json.intent`（單次版 `yt_long.json.intent`），寫不進不傳；marker 原子寫入，寫不進回 rc 1、alerts.log＋Telegram、保留 intent；重跑查自己頻道上傳清單（含 private／排程；翻頁到早於 intent 為止），回查失敗不上傳。
+- **跨週**：`run` 開頭先處理其他場次遺留的 intent：查到就認領入佇列（原場次日期，狀態 `uploaded`）並告警請人確認公開狀態；查不到就清除。有 intent 的場次產製失敗時不換題、不清工作目錄。
+- **舊碼問題（stub 重現）**：單次版重跑多傳一支；週更下週重跑且中間超過 50 支上傳時同題再傳；結果不明後換題會在同一場次傳第二支；marker 留下空檔後重跑一直失敗。
+- **人工處理**：持續回查失敗 → 到 YouTube Studio 確認沒有該片，再刪 `out/long-weekly-DATE/yt.json.intent` 重跑。
+- 測試 `python3 video/tools/test_longform_marker.py`（19 項）。備份 `~/work/backups/video-marker-20261229/longform/`。
+- 待驗：首次真實排程 2027-01-02（六）17:00。
+- 12-29 14:00 新趨勢首跑查核：本任務完成時尚未到時間，**未驗證**。
+
 ## 2026-12-29 影音線防重複發布（task_7e241d9a7733，已部署 claude-a1 產線目錄與 hermes、24 檔 SYNC）
 - **範圍**：晨報 07:10／07:25／07:40 與新趨勢 14:00 的 YouTube、FB Reels、影音版動態、首則留言、Threads（含提問文）、IG。舊碼在 stub 平台上，marker 寫不進重跑會多發：YouTube、Reel、動態、留言、Threads 提問文各多一則。
 - **做法**（比照主文線）：發布前寫 `<marker>.intent`，成功後原子寫 marker 補 ID 並刪 intent；marker 寫不進 → 回失敗、告警（alerts.log＋Telegram）；重跑先回查平台，查到認領、確定沒發才補發、**回查失敗不發**；intent 寫不進不發。
@@ -20,7 +30,7 @@
 - **告警後的人工處理**：排除磁碟等原因後重跑原指令即可。若持續「回查失敗」：先到該平台確認沒有這則貼文，再刪對應的 `.intent` 重跑。`.intent` 位置：本機 `state/`（YouTube、Threads）、hermes `~/video_publish/staging/KEY/`（FB、IG）。要刻意重發：刪 marker（有 `.intent` 一併處理）。
 - 結束碼：FB 發布腳本 4＝已發布但 marker 寫入失敗、3＝動態失敗或 Reel 仍在發布中。
 - 測試 `python3 video/tools/test_video_marker.py`（58 項）。備份 claude-a1 `~/work/backups/video-marker-20261229/`、hermes `~/.hermes/deploy_backup/20261229-{115347,115411,115434}/`。
-- 待驗：部署後首次真實排程（12-29 14:00 新趨勢、12-30 07:10／07:25／07:40 晨報）。週長片 `yt_upload_long.py` 未改。
+- 待驗：部署後首次真實排程（12-29 14:00 新趨勢、12-30 07:10／07:25／07:40 晨報）。週長片同日已補（見下節）。
 
 ## 2026-12-29 Codex 複審殘餘兩項（task_d4f7cb30c811，已部署 hermes、24 檔 SYNC）
 - **部署守門**：建置／commit／push 任一步失敗 → 寫 `<當日目錄>/deploy_failed_{main,deep}.txt`、告警、不發文；發文前另比對「線上頁內容＝本次建置檔」（取代 HEAD 200）。`publish_fb` 06:30 遇部署失敗或內容不符會重建重推一次。新趨勢頁同改內容比對。

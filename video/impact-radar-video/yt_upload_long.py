@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """YT 長片上傳（16:9，非 Shorts；2026-12-26）。用法: yt_upload_long.py WD [--dry-run]
 讀 WD/{long.json,lines.txt,wav/,video_long.mp4}；說明含章節時間碼、完整報告連結(UTM)、ETF 導流連結、AI 揭露、非投資建議；containsSyntheticMedia=true、語言 zh-TW。
-防重複：WD/yt_long.json。token 走 yt_desc.tok()（不印）。"""
+防重複：WD/yt_long.json；上傳前寫 .intent，重跑先查自己頻道上傳清單（含 private；publish_intent.py）。token 走 yt_desc.tok()（不印）。"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--dry-run'}, pos=(1, 1))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import sys, os, json, wave, urllib.request, urllib.parse, urllib.error
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.path.insert(0, os.path.expanduser('~/work/social-publish'))
-import yt_desc, platform_copy, voice_engine
+import yt_desc, platform_copy, voice_engine, publish_intent as pi
 GAP = 0.35
 def main():
     wd = os.path.abspath(sys.argv[1]); dry = '--dry-run' in sys.argv; mk = f'{wd}/' + os.environ.get('LONG_MARK', 'yt_long.json')
@@ -31,10 +31,20 @@ def main():
                 status=dict(privacyStatus='public', selfDeclaredMadeForKids=False, containsSyntheticMedia=True))
     video = f'{wd}/video_long.mp4'
     if dry: print(title, '\n', desc, '\n', video, os.path.getsize(video)); return 0
-    tok = yt_desc.tok(); size = os.path.getsize(video)
+    tok = yt_desc.tok(); size = os.path.getsize(video); logs = (f'{H}/logs/alerts.log',)
+    def done(vid):
+        ok = pi.save_marker(mk, json.dumps(dict(id=vid, title=title)), f'長片 {vid}', logs)
+        print('UPLOADED', f'https://youtu.be/{vid}'); return 0 if ok else 1
+    try:
+        it = pi.read_intent(mk); found = it and pi.yt_find(tok, it)
+    except Exception as e:
+        pi.alert(f'長片 {title} 有未完成的上傳紀錄但回查失敗，未上傳：{type(e).__name__}: {e}', logs); return 1
+    if found: print('上次上傳已在頻道上，認領不重傳', found); return done(found)
     init = urllib.request.Request('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', json.dumps(body).encode(), method='POST',
         headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': str(size)})
     up = urllib.request.urlopen(init, timeout=60).headers['Location']
+    try: pi.write_intent(mk, title=title)
+    except OSError as e: pi.alert(f'長片 {title} 上傳紀錄寫入失敗，未上傳：{e}', logs); return 1
     r = json.load(urllib.request.urlopen(urllib.request.Request(up, open(video, 'rb').read(), method='PUT', headers={'Content-Type': 'video/mp4', 'Content-Length': str(size)}), timeout=900))
-    json.dump(dict(id=r['id'], title=title), open(mk, 'w')); print('UPLOADED', f'https://youtu.be/{r["id"]}')
+    return done(r['id'])
 sys.exit(main())
