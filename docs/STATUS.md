@@ -13,12 +13,21 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-29 影音線防重複發布（task_7e241d9a7733，已部署 claude-a1 產線目錄與 hermes、24 檔 SYNC）
+- **範圍**：晨報 07:10／07:25／07:40 與新趨勢 14:00 的 YouTube、FB Reels、影音版動態、首則留言、Threads（含提問文）、IG。舊碼在 stub 平台上，marker 寫不進重跑會多發：YouTube、Reel、動態、留言、Threads 提問文各多一則。
+- **做法**（比照主文線）：發布前寫 `<marker>.intent`，成功後原子寫 marker 補 ID 並刪 intent；marker 寫不進 → 回失敗、告警（alerts.log＋Telegram）；重跑先回查平台，查到認領、確定沒發才補發、**回查失敗不發**；intent 寫不進不發。
+- **回查依據**：YouTube 上傳清單同標題；FB Reel 用同一 `video_id` 查狀態（已上傳未發布就沿用同一支完成發布）；動態／留言比對內文；Threads 貼文清單＋container 狀態；IG 媒體清單＋container 狀態。
+- **告警後的人工處理**：排除磁碟等原因後重跑原指令即可。若持續「回查失敗」：先到該平台確認沒有這則貼文，再刪對應的 `.intent` 重跑。`.intent` 位置：本機 `state/`（YouTube、Threads）、hermes `~/video_publish/staging/KEY/`（FB、IG）。要刻意重發：刪 marker（有 `.intent` 一併處理）。
+- 結束碼：FB 發布腳本 4＝已發布但 marker 寫入失敗、3＝動態失敗或 Reel 仍在發布中。
+- 測試 `python3 video/tools/test_video_marker.py`（58 項）。備份 claude-a1 `~/work/backups/video-marker-20261229/`、hermes `~/.hermes/deploy_backup/20261229-{115347,115411,115434}/`。
+- 待驗：部署後首次真實排程（12-29 14:00 新趨勢、12-30 07:10／07:25／07:40 晨報）。週長片 `yt_upload_long.py` 未改。
+
 ## 2026-12-29 Codex 複審殘餘兩項（task_d4f7cb30c811，已部署 hermes、24 檔 SYNC）
 - **部署守門**：建置／commit／push 任一步失敗 → 寫 `<當日目錄>/deploy_failed_{main,deep}.txt`、告警、不發文；發文前另比對「線上頁內容＝本次建置檔」（取代 HEAD 200）。`publish_fb` 06:30 遇部署失敗或內容不符會重建重推一次。新趨勢頁同改內容比對。
 - **防重複發文**：發主文前寫 `<marker>.intent`；marker 寫入失敗回失敗並告警；重跑先回查粉專貼文，已發就認領（補 marker／留言）不重發，確定沒發才重發，回查失敗不發。
 - **人工處理**：深度版部署失敗 → 重跑 `deep_analyzer.py`（成功即清旗標）；晨報 → 重跑 `publish_fb.py DATE`。
 - 測試 `python3 video/tools/test_link_gate.py`（14 項）。備份：claude-a1 `~/work/backups/codex-residual-20261229/`、hermes `~/.hermes/deploy_backup/20261229-113430/`。
-- 待驗：部署後首次真實排程（當日深度版、12-30 03:00／06:30 晨報）。影音線（FB Reels／IG／Threads／YouTube）的「發布後 marker 寫不進」未改。
+- 待驗：部署後首次真實排程（當日深度版、12-30 03:00／06:30 晨報）。影音線的同類缺口同日已補（見下節）。
 
 ## 2026-12-29 後續：TLS 收尾與晨報首格版型（task_500ffd80f996）
 - `deep_analyzer.py`、兩份 `new_trend_collector.py` 恢復 TLS 驗證（`0fb31a1b`，已部署 hermes、24 檔 SYNC）；repo 內 py／sh／js 已無停用寫法。hermes 實測 GitHub／HN／arXiv／NIM 通過；`openclaw01/02` tailscale 網址 DNS 解析不到（正式排程的 collector `OPENCLAW_ENABLED=False`）。

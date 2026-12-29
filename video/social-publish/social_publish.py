@@ -8,7 +8,7 @@
 公開網址：把影片推到 mingeliu/impact-radar 的孤兒分支 media（每次單一 commit、強制覆蓋；發完清空），
   取 https://raw.githubusercontent.com/mingeliu/impact-radar/media/KEY.mp4。
 2026-12-28 流量方案（BASE_DIR/config.json 開關）：threads_question＝另發一則提問文（只發當天的 KEY）；ig_package＝IG 版影片前 3 秒蓋字卡；ig_trial＝試驗 Reel（帳號不合格會退回一般 Reel；預設關）
-各平台獨立、marker 防重複（state/KEY.threads.json、KEY.threads_q.json、KEY.ig.json）；任何失敗只寫 alerts.log，回傳碼 0/1 由呼叫端當 alert。"""
+各平台獨立、marker 防重複（state/KEY.threads.json、KEY.threads_q.json、KEY.ig.json）；發布前寫 .intent、重跑先回查平台（publish_intent.py）；任何失敗只寫 alerts.log（marker 寫入失敗另發 Telegram），回傳碼 0/1 由呼叫端當 alert。"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--publish', '--probe-container'}, value_flags={'--input'}, pos=(2, 2))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
@@ -97,16 +97,37 @@ def make_ig_video(video, card):
     a, b = probe(video), probe(out)
     if b[:2] != (1080, 1920) or abs(a[2] - b[2]) > 0.3 or not b[3] or os.path.getsize(out) > 100_000_000: raise RuntimeError(f'IG 版規格不符 {b}（原片 {a}）')
     return out
+def intent_lib():
+    sys.path.insert(0, os.path.expanduser('~/work/impact-radar-video')); import publish_intent
+    return publish_intent
+LOGS = (f'{HERE}/logs/alerts.log', f'{BASE}/logs/alerts.log')
+def threads_marker(mk, pid, what, **extra):
+    if not intent_lib().save_marker(mk, json.dumps(dict(id=pid, key=KEY, at=f'{datetime.now():%F %T}', **extra), ensure_ascii=False), f'{what} {KEY}（{pid or "ID 未知"}）', LOGS):
+        raise RuntimeError(f'{what} marker 寫入失敗')
+    return True
+def threads_reconcile(mk):
+    """上次結果不明（有 intent 無 marker）時回查。回 (已發布, 貼文ID, 可沿用的 container)；查不到平台丟例外（呼叫端不得發）。"""
+    pi = intent_lib(); it = pi.read_intent(mk)
+    if not it: return False, None, None
+    for x in tcall('GET', 'me/threads', fields='id,text,timestamp', limit=50)['data']:
+        if pi.same(x.get('text'), it['text']) and pi.since(x['timestamp'], it): return True, x['id'], None
+    s = tcall('GET', it['cid'], fields='status,error_message').get('status')
+    if s == 'PUBLISHED': return True, '', None
+    return False, None, None if s in ('ERROR', 'EXPIRED') else it['cid']
 def threads_question_publish(text):
     mk = f'{BASE}/state/{KEY}.threads_q.json'
     if os.path.exists(mk): log('Threads 提問文已發過(marker)，跳過'); return True
-    cid = tcall('POST', 'me/threads', media_type='TEXT', text=text)['id']
+    posted, pid, cid = threads_reconcile(mk)
+    if posted: log(f'Threads 提問文上次已發出（{pid or "ID 未知"}），認領不重發'); return threads_marker(mk, pid, 'Threads 提問文', text=text, is_question=True)
+    if not cid: cid = tcall('POST', 'me/threads', media_type='TEXT', text=text)['id']
     for i in range(12):
         time.sleep(5); s = tcall('GET', cid, fields='status,error_message')
         if s.get('status') == 'FINISHED': break
+        if s.get('status') == 'PUBLISHED': return threads_marker(mk, '', 'Threads 提問文', text=text, is_question=True)
         if s.get('status') in ('ERROR', 'EXPIRED'): raise RuntimeError(f'提問文 container {s}')
-    r = tcall('POST', 'me/threads_publish', creation_id=cid); json.dump(dict(id=r['id'], key=KEY, text=text, is_question=True, at=f'{datetime.now():%F %T}'), open(mk, 'w'), ensure_ascii=False)
-    log(f'Threads 提問文已發布 {r["id"]}'); return True
+    intent_lib().write_intent(mk, text=text, cid=cid)
+    r = tcall('POST', 'me/threads_publish', creation_id=cid)
+    log(f'Threads 提問文已發布 {r["id"]}'); return threads_marker(mk, r['id'], 'Threads 提問文', text=text, is_question=True)
 def host_put(video, cover=None, ig_video=None):
     ent = []
     for p, name in ((video, f'{KEY}.mp4'), (cover, f'{KEY}.jpg'), (ig_video, f'{KEY}-ig.mp4')):
@@ -135,16 +156,25 @@ def threads_check():
 def threads_publish(url, text):
     mk = f'{BASE}/state/{KEY}.threads.json'; pk = f'{BASE}/state/{KEY}.threads.pending.json'
     if os.path.exists(mk): log('Threads 已發過(marker)，跳過'); return True
-    if os.path.exists(pk): cid = json.load(open(pk))['id']; log(f'Threads 沿用 container {cid}')
-    else: cid = tcall('POST', 'me/threads', media_type='VIDEO', video_url=url, text=text)['id']; json.dump(dict(id=cid), open(pk, 'w'))
+    def done(pid):
+        threads_marker(mk, pid, 'Threads')
+        if os.path.exists(pk): os.remove(pk)
+        return True
+    posted, pid, cid = threads_reconcile(mk)
+    if posted: log(f'Threads 上次已發出（{pid or "ID 未知"}），認領不重發'); return done(pid)
+    if not cid and os.path.exists(pk) and not intent_lib().read_intent(mk): cid = json.load(open(pk))['id']
+    if cid: log(f'Threads 沿用 container {cid}')
+    else: cid = tcall('POST', 'me/threads', media_type='VIDEO', video_url=url, text=text)['id']; intent_lib().write_atomic(pk, json.dumps(dict(id=cid)))
     for i in range(40):
         s = tcall('GET', cid, fields='status,error_message')
         if s.get('status') == 'FINISHED': break
+        if s.get('status') == 'PUBLISHED': log('Threads container 已是 PUBLISHED，認領不重發'); return done('')
         if s.get('status') in ('ERROR', 'EXPIRED'): os.remove(pk); raise RuntimeError(f'Threads container {s}')
         time.sleep(10)
     else: raise RuntimeError('Threads container 逾時（下次重跑沿用同一 container）')
-    r = tcall('POST', 'me/threads_publish', creation_id=cid); json.dump(dict(id=r['id'], key=KEY, at=f'{datetime.now():%F %T}'), open(mk, 'w')); os.remove(pk)
-    log(f'Threads 已發布 {r["id"]}'); return True
+    intent_lib().write_intent(mk, text=text, cid=cid)
+    r = tcall('POST', 'me/threads_publish', creation_id=cid)
+    log(f'Threads 已發布 {r["id"]}'); return done(r['id'])
 # ---- IG（在 hermes 執行）----
 def ig_remote(args, env=''):
     return sh(SSH + [f'{env}python3 {RD}/ig_reel_publish.py {KEY} {args}'], timeout=1500)
@@ -222,7 +252,8 @@ def main():
                 iurl = f'{url[:-4]}-ig.mp4' if igv else url
                 r = ig_remote(f'publish {iurl}' + (f' {url[:-4]}.jpg' if cover else ''), 'IG_CONFIRM=yes-publish ' + ('IG_TRIAL=SS_PERFORMANCE ' if cfg.get('ig_trial') else '')); log('IG: ' + (r.stdout + r.stderr).strip()[-400:])
                 if r.returncode: raise RuntimeError((r.stdout + r.stderr).strip()[-200:])
-                json.dump(dict(key=KEY, out=r.stdout.strip()[-100:], package='card3s' if igv else '', trial='IG 試驗Reel=是' in r.stdout), open(f'{BASE}/state/{KEY}.ig.json', 'w'), ensure_ascii=False)
+                # hermes 端已有自己的 marker，本機這份寫不進時重跑會由 hermes 跳過後補寫
+                if not intent_lib().save_marker(f'{BASE}/state/{KEY}.ig.json', json.dumps(dict(key=KEY, out=r.stdout.strip()[-100:], package='card3s' if igv else '', trial='IG 試驗Reel=是' in r.stdout), ensure_ascii=False), f'IG {KEY}', LOGS): bad += 1
             except Exception as e: alert(f'IG 發布失敗: {e}'); bad += 1
     if not bad:
         try: host_clear()
