@@ -126,8 +126,11 @@ def build(wd, date, outdir, lines=None, rank=None):
             head_html = '<br>'.join(map(esc, R.wrap_head(a + ('，' if b else ''), ben + harm)))
             tail_html = '<br>'.join(map(esc, R.wrap_head(b, ben + harm)))
             tall = head_html.count('<br>') + tail_html.count('<br>') >= 1   # 主標三行以上：大數字縮小讓位
+            n_lines = sum(h.count('<br>') + 1 for h in (head_html, tail_html) if h)
+            if n_lines >= 4:   # 2026-12-29：四行以上會超出 740px 舞台、蓋住分頁列與字幕帶 → 大數字改單列，字級隨行數設上限
+                tall, fs = 'row', min(fs, int(540 / (1.28 * n_lines)))
             role, inner = 'hook', (f'<div class="hk1" style="font-size:{fs}px">{head_html}</div><div class="hk2" style="font-size:{fs}px">{tail_html}</div>'
-                                   f'<div class="nums{" tall" if tall else ""}"><div class="n ben"><b>{len(ben)}</b><span>{unit}受益 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>')
+                                   f'<div class="nums{" row" if tall == "row" else " tall" if tall else ""}"><div class="n ben"><b>{len(ben)}</b><span>{unit}受益 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>')
         elif k in (roles['ben'], roles['harm']):
             role = 'ben' if k == roles['ben'] else 'harm'
             inner = cards(HF.names_of(lines[k]), role, bid, t0, dur)
@@ -185,6 +188,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .hk1,.hk2{{white-space:nowrap;font-weight:700;line-height:1.28}}.hk2{{color:#ff8a1f}}
 .nums{{display:flex;gap:28px;margin-top:44px}}.n{{flex:1;background:#10214a;border:3px solid #2b4683;border-top:14px solid;border-radius:20px;padding:10px 20px 22px;text-align:center}}
 .nums.tall{{margin-top:24px}}.nums.tall .n b{{font-size:160px}}
+.nums.row{{margin-top:20px}}.nums.row .n{{padding:4px 12px 8px;display:flex;justify-content:center;align-items:baseline;gap:18px;white-space:nowrap}}.nums.row .n b{{font-size:130px}}.nums.row .n span{{font-size:52px}}
 .n b{{display:block;font-size:220px;line-height:1.05;color:#ff8a1f}}.n span{{font-size:60px;font-weight:700}}.n.ben{{border-top-color:#22c55e}}.n.harm{{border-top-color:#ff5a4f}}
 .lt{{font-size:64px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline}}.lt small{{font-size:46px;font-weight:400;color:#c7d2e8}}.lt.ben{{color:#4ade80}}.lt.harm{{color:#ff7b72}}
 .stks{{display:flex;flex-direction:column;gap:14px}}.stks.two{{flex-direction:row;flex-wrap:wrap}}
