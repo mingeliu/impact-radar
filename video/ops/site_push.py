@@ -69,9 +69,9 @@ def safe_push(repo_dir, branch, tag='site'):
                 _run(['git', 'rebase', '--abort'], repo_dir)
                 msg = f'[{tag}] pull --rebase 失敗（衝突涉及 docs/video 或無法自動解），已停止推送、未強推。本機已 commit 待人工處理：{(r.stderr or r.stdout)[-200:]}'
                 _alert('⚠️ 全球衝擊雷達站台推送中止：' + msg); return False, msg
-        try:   # 2026-12-27 Workers Build 單次新增資產預算：只告警不擋（擋了站台會停更；超限時 CF 建置會失敗、線上停舊版）
+        try:   # 2026-12-30 資產風險（.git 未排除／單檔近 25MiB／總量異常）：只告警不擋（擋了站台會停更）
             _rr = _run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'check_asset_budget.py'), '--repo', repo_dir, '--base', f'origin/{branch}', '--warn-only'], repo_dir, timeout=60)
-            if _rr.stdout.startswith('OVER'): _alert(f'⚠️ [{tag}] 本次推送新增資產超過 Workers Build 預算（可能建置失敗、線上停舊版）：' + _rr.stdout.strip()[:300])
+            if _rr.stdout.startswith('RISK'): _alert(f'⚠️ [{tag}] Workers Build 資產風險（可能建置失敗或公開 .git）：' + _rr.stdout.strip()[:300])
         except Exception: pass
         p = _run(['git', 'push', 'origin', branch], repo_dir)
         if p.returncode != 0:

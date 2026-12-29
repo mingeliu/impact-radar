@@ -28,10 +28,15 @@
   - 追加資料點：`b1e9821b`（tree 32.14MB、1045+21 檔）成功；若為總量門檻則落在 32.14–32.39MB 之間，區間很窄，尚不足以定論。
   - 結論：根因**仍未確認**；0.9MB 增量上限只是保守的經驗值，不是已證實的平台限制。
 - 低成本續查方式：下次再失敗時，從 check-run 的 Build ID 連結（Cloudflare dashboard → Workers → impact-radar → Builds）讀 build log（需使用者登入，我方未碰憑證）。在那之前不刻意製造失敗。可選驗證：把總量逼近 32MB 前先刪舊 evidence 圖。
-- 守門：`video/tools/check_asset_budget.py`（唯讀）計算 `base..head` 新增/修改檔案的新版大小總和（略過 `.assetsignore`），上限 900000 bytes。超限印 `OVER …`＋前 5 大檔、exit 1；`--warn-only` 恆 exit 0；`ALLOW_BIG_ASSETS=1` 明確放行。
-- 本機 pre-push hook：`video/tools/install_hooks.sh` 安裝（`.git/hooks` 不入版控，新 clone 需重裝）。逐 ref 檢查，超限擋下 push。
+- **2026-12-30 更新（取代上列推論與 0.9MB 預算）**：建置失敗根因是 `.git` 未排除、pack 超過單檔 25 MiB（見 STATUS 2026-12-28）。
+- 守門：`video/tools/check_asset_budget.py`（唯讀）檢查 `--head` 整棵樹（扣掉 `.assetsignore`），不看單次增量。有風險印 `RISK …`、exit 1；`--warn-only` 恆 exit 0；`ALLOW_BIG_ASSETS=1` 明確放行。
+  - `.assetsignore` 沒排除 `.git`（含 `!.git` 反向納入）。
+  - 單檔 ≥20 MiB（平台上限 25 MiB）。
+  - 檔數 ≥18,000（免費方案上限 20,000）或合計 ≥200 MiB（自訂異常值，平台未列總量上限）。
+- 本機 pre-push hook：`video/tools/install_hooks.sh` 安裝（`.git/hooks` 不入版控，新 clone 或 hook 改版需重裝）。
 - hermes 的 `site_push.py` 於 `git push` 前只做 warn-only（經 Telegram 告警），不擋，避免站台更新停擺。
-- 驗證：只用本機 bare remote 測試（1.2MB 擋、0.5MB 過、`ALLOW_BIG_ASSETS=1` 放行、兩個 0.5MB commit 合併推送 1.0MB 擋、分開推過），未動 GitHub／線上 build。
+- hermes 的 `check_asset_budget.py`（`~/my_knowledge_vault/scripts/`）**不在 `hermes_deploy.py` 鏡像清單**，改版需手動 scp 並比對 sha256。
+- 測試：`python3 video/tools/test_asset_guard.py`（暫存目錄，不連網、不發訊息）。
 - 推送後仍須查 `gh api repos/<repo>/commits/<sha>/check-runs`，不能只信 push 成功。
 
 ## 5. 真跑唯讀查核 `verify_run.py`

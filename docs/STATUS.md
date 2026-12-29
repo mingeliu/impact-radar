@@ -13,6 +13,14 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 資產預算與當日頁誤報清理（task_5c8d2a5e4fb7，已部署 hermes、24 檔 SYNC）
+- **誤報一**：12-30 一般連動更新 218 檔、2.27MB 觸發 0.9MB 增量預算。預算來自已推翻的假說，已移除；改查整棵樹的三項風險（`.git` 未排除、單檔 ≥20 MiB、檔數 ≥18,000 或合計 ≥200 MiB）。仍只告警不擋 hermes 建站；本機 pre-push 會擋。
+- **誤報二**：「當日頁未更新」03:03:14 告警，Workers Build 03:03:11 才完成（commit 03:02:18）。原重試合計 50 秒，改為 180 秒（`global_impact_radar_unified.py`）。
+- 現況：資產 1,144 檔、34.0MB、最大單檔 1.26MB，hermes 站台實跑回 `OK`。
+- 測試 `python3 video/tools/test_asset_guard.py`。說明見 `docs/CLI-GUARD-AND-VERIFY.md` §4。
+- 備份：claude-a1 `~/work/backups/asset-budget-20261230/`、hermes `~/.hermes/deploy_backup/20261230-074216/`。
+- 待驗：12-31 03:00 真實排程（不應再出現這兩則告警）。
+
 ## 2026-12-29 週長片防重複上傳（task_3e5bdc9f2d53，已部署 claude-a1；hermes 無長片鏡像）
 - **範圍**：`longform_weekly.py`（週六排程，`private`＋`publishAt` 週日 19:00 在這支）與 `yt_upload_long.py`（手動單次、直接 public）。公開時間、回讀驗證、標題沿用第二道保護不變。
 - **做法**：上傳前寫 `yt.json.intent`（單次版 `yt_long.json.intent`），寫不進不傳；marker 原子寫入，寫不進回 rc 1、alerts.log＋Telegram、保留 intent；重跑查自己頻道上傳清單（含 private／排程；翻頁到早於 intent 為止），回查失敗不上傳。
@@ -65,7 +73,7 @@
 - **根因**：`wrangler.jsonc` 以 `./` 當資產目錄、`.assetsignore` 沒排除 `.git`，Workers Build 的 shallow clone 整包被當資產上傳；pack 超過單檔 25 MiB（26,214,400）就建置失敗。實測 shallow pack：最後成功 `c3d49d7d`＝26,172,327、首次失敗 `90b31cb8`＝26,716,867。自 12-27 23:08 起全數失敗，hermes 03:00 建站與 push 本身正常。
 - **修復**：`ab97acd5` 在 `.assetsignore` 加 `.git`（備份 `~/work/backups/assetsignore-20261228/`）。實測 `/2026-12-28`、`/deep/`、`/trend/` 當日頁 200，`/.git/HEAD|config|index` 由 200 變 404。hermes 建站保留清單含 `.assetsignore`，重建不會洗掉。
 - **附帶**：`.git` 先前公開可抓；`config` 無憑證、GitHub repo 本就 PUBLIC。
-- **推翻舊推論**：2026-12-26／27 記錄的「大 PNG／單次新增量／tree 總量」建置失敗，與本根因相符（二進位檔壓不小、直接撐大 pack；當時的 pack 大小未回測）。`check_asset_budget.py` 的 0.9MB 預算已非必要，本次未改（超限仍只告警／擋本機 push）。
+- **推翻舊推論**：2026-12-26／27 記錄的「大 PNG／單次新增量／tree 總量」建置失敗，與本根因相符（二進位檔壓不小、直接撐大 pack；當時的 pack 大小未回測）。`check_asset_budget.py` 的 0.9MB 預算已於 2026-12-30 移除（見上方該日節）。
 - **守門**：`check_report_links.py`（`~/work/impact-radar-video/`，鏡像 `video/impact-radar-video/`）＋ user timer `impact-radar-linkcheck.timer` 03:20／06:15／07:00／12:55／13:08／14:30：查 Workers Build 結果、當日頁 200、`.git` 不公開；FAIL 寫 `alerts.log` 並經 hermes Telegram 通知。只告警、不擋發文。實測通過與失敗路徑；Telegram 只驗函式與設定存在，未送測試訊息。
 - 未重發任何貼文；FB 既有留言連結現已可開。
 

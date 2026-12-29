@@ -2241,7 +2241,7 @@ def build_static_site_and_deploy(final_report, archive_path, today):
 
     # 4. 確認線上當日頁就是本次建置版本
     article_url = f"{SITE_BASE}/{today}"
-    if site_push.page_current(article_url, os.path.join(str(site_dir), f"{today}.html"), waits=(5, 10, 15, 20)):
+    if site_push.page_current(article_url, os.path.join(str(site_dir), f"{today}.html"), waits=(10, 20, 30, 30, 30, 60)):   # 2026-12-30：Workers Build 約 1 分鐘才生效，原 50 秒會誤報
         log(f"  ✅ 部署生效：{article_url}")
         return article_url
     site_push.alert_link("unified", f"{today} 建站後線上當日頁未更新：{article_url}（發文前會再查一次）")
