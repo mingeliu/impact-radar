@@ -26,10 +26,7 @@ OUTPUT_DEEP = os.path.join(ARCHIVE, f"{TODAY}-deep.txt")
 OUTPUT_HTML = os.path.join(ARCHIVE, f"{TODAY}-deep.html")  # 輸出到日期資料夾，build 時再複製
 
 # SSL
-CTX = ssl.create_default_context()
-CTX.check_hostname = False
-CTX.verify_mode = ssl.CERT_NONE
-CTX.load_default_certs()
+CTX = ssl.create_default_context()  # 2026-12-29：恢復憑證與主機名驗證
 
 # 讀取 .env
 ENV = {}

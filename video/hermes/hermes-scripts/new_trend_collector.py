@@ -9,9 +9,7 @@ if __name__ == "__main__": _g.guard(__doc__, flags={"--dry-run", "--analyze-only
 import urllib.request, json, ssl, re, os, sys
 from datetime import datetime
 
-CTX = ssl.create_default_context()
-CTX.check_hostname = False
-CTX.verify_mode = ssl.CERT_NONE
+CTX = ssl.create_default_context()  # 2026-12-29：恢復憑證與主機名驗證
 
 POOL_FILE = os.path.expanduser("~/.hermes/trending_topics.json")
 
