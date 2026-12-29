@@ -3,6 +3,23 @@
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
 
+## ⚠️ claude-a1 產線目錄不可刪清單（清磁碟前必讀）
+事故根因（2026-12-29 查明）：12-28 晚磁碟 92% 清理時，下列前三個目錄被誤判為試點目錄刪除。
+- **不可刪**（皆在 `~/work/`）：`impact-radar-video`（含 `venv`、`vendor`、`state`）、`trend-video-sched`、`impact-radar-video-hyperframes`、`social-publish`、`analytics`、`etf-calendar`、`tts-env`、`repos/impact-radar`。完整必要路徑以 `video/tools/dir_guard.py` 的 `REQUIRED` 為準（涵蓋前三個目錄；2026-12-29 實跑 18 項齊全）。
+- **清理前查證**（任一步有命中就不刪；名字像試點／暫存不算依據）：
+  1. timer／service：`systemctl --user list-timers --all`，再 `grep -rn "<目錄名>" ~/.config/systemd/user/`
+  2. cron：`crontab -l | grep "<目錄名>"`
+  3. 程式互相引用：`grep -rn "<目錄名>" ~/work/repos/impact-radar/video ~/.local/lib/impact-radar`
+  4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
+  5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
+
+## 2026-12-29 Codex 複審殘餘兩項（task_d4f7cb30c811，已部署 hermes、24 檔 SYNC）
+- **部署守門**：建置／commit／push 任一步失敗 → 寫 `<當日目錄>/deploy_failed_{main,deep}.txt`、告警、不發文；發文前另比對「線上頁內容＝本次建置檔」（取代 HEAD 200）。`publish_fb` 06:30 遇部署失敗或內容不符會重建重推一次。新趨勢頁同改內容比對。
+- **防重複發文**：發主文前寫 `<marker>.intent`；marker 寫入失敗回失敗並告警；重跑先回查粉專貼文，已發就認領（補 marker／留言）不重發，確定沒發才重發，回查失敗不發。
+- **人工處理**：深度版部署失敗 → 重跑 `deep_analyzer.py`（成功即清旗標）；晨報 → 重跑 `publish_fb.py DATE`。
+- 測試 `python3 video/tools/test_link_gate.py`（14 項）。備份：claude-a1 `~/work/backups/codex-residual-20261229/`、hermes `~/.hermes/deploy_backup/20261229-113430/`。
+- 待驗：部署後首次真實排程（當日深度版、12-30 03:00／06:30 晨報）。影音線（FB Reels／IG／Threads／YouTube）的「發布後 marker 寫不進」未改。
+
 ## 2026-12-29 後續：TLS 收尾與晨報首格版型（task_500ffd80f996）
 - `deep_analyzer.py`、兩份 `new_trend_collector.py` 恢復 TLS 驗證（`0fb31a1b`，已部署 hermes、24 檔 SYNC）；repo 內 py／sh／js 已無停用寫法。hermes 實測 GitHub／HN／arXiv／NIM 通過；`openclaw01/02` tailscale 網址 DNS 解析不到（正式排程的 collector `OPENCLAW_ENABLED=False`）。
 - `gh_trending_page`、`arxiv_cs` 回 0 筆：新舊 TLS 設定結果相同，屬既有解析問題，未修。
