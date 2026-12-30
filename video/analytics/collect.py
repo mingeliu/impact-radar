@@ -138,10 +138,13 @@ def posts_table(K, snap, fbig):
         p = snap['videos'].get(k, {})
         try: vj = json.load(open(f"{v['base']}/state/{k}.video.json")); layout, arm = TC.layout_of(vj), TC.layout_arm(vj)
         except Exception: layout = arm = ''
+        try: mj = json.load(open(f"{v['base']}/out/{k}/meta.json", encoding='utf-8'))
+        except Exception: mj = None
+        fv = '' if mj is None else mj.get('follow_variant', 'none')   # 追蹤句 A/B：none＝上線前的片；空白＝meta 讀不到
         def add(plat, typ, link, actual, ai, cid=None, cl=None, **ig):
             a = _iso8(actual) if actual else None
             sched, sched_at, dly, basis = TC.schedule(k, a)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', '')))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', ''), follow_variant=fv))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -187,7 +190,8 @@ def experiment(k, v, yt):
     title = (yt or {}).get('title', meta.get('title', ''))
     return dict(key=k, kind='trend' if k.endswith('-trend') else 'morning', recorded=TODAY, hook_type=meta.get('hook_type'), hook=(meta.get('lines') or [''])[0][:40],
                 title_type=('impact+stocks' if meta.get('hook_type') == 'impact' else ('topic_cn' if k.endswith('-trend') else 'event+stocks')), title_len=len(title),
-                style=vm.get('style'), renderer=vm.get('renderer'), voice=TC.voice_of(f"{base}/out/{k}"), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'))
+                style=vm.get('style'), renderer=vm.get('renderer'), voice=TC.voice_of(f"{base}/out/{k}"), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'),
+                follow_variant=meta.get('follow_variant', 'none'), follow_line=meta.get('follow', ''))
 def posts_only():
     K = keys(); snap = dict(videos={})
     ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K)
@@ -269,6 +273,13 @@ def main():
             os.makedirs(f'{A}/reports', exist_ok=True)
             open(out, 'w', encoding='utf-8').write(AB.report(AB.collect('2026-12-28', '2027-01-03'), '2026-12-28', '2027-01-03')); print('A/B 對照報告', out)
     except Exception as e: print('A/B 對照失敗', type(e).__name__, str(e)[:120])
+    try:   # 2026-12-30 追蹤句：上線滿 7 天自動產一次追蹤增量報告
+        out = f'{A}/reports/follow-hook-2027-01-07.md'
+        if TODAY >= '2027-01-07' and not os.path.exists(out):
+            import follow_review as FR
+            os.makedirs(f'{A}/reports', exist_ok=True)
+            open(out, 'w', encoding='utf-8').write(FR.report()); print('追蹤增量報告', out)
+    except Exception as e: print('追蹤增量報告失敗', type(e).__name__, str(e)[:120])
     if '--no-wiki' not in sys.argv:
         import sync_wiki; sync_wiki.sync_or_alert(A)
 if __name__ == '__main__': main()

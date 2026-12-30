@@ -93,7 +93,8 @@ def feed_post(d, meta, vid):
         print('動態貼文上次已發出，認領不重發', found); save_marker(fm, f'{found}|{vid}\n', '動態貼文'); comment_once(found, meta.get('fb_comment'), f'{d}/fb_feed_comment.txt', check=True); return True
     if not meta.get('yt_url'): print('動態貼文跳過：無 YouTube 連結'); return False
     cmt = meta.get('fb_comment')
-    msg = (f"{meta['title'].replace(' #Shorts', '')}\n\n影片與完整報告連結在首則留言 👇\n【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#新趨勢 #全球衝擊雷達" if cmt else None) or f"{meta['title'].replace(' #Shorts', '')}\n\n完整報告：{meta['link']}\n【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#新趨勢 #全球衝擊雷達"
+    follow = f"{meta['follow']}\n" if meta.get('follow') else ''   # 與旁白／字幕同一句追蹤理由
+    msg = (f"{meta['title'].replace(' #Shorts', '')}\n\n影片與完整報告連結在首則留言 👇\n{follow}【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#新趨勢 #全球衝擊雷達" if cmt else None) or f"{meta['title'].replace(' #Shorts', '')}\n\n完整報告：{meta['link']}\n{follow}【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#新趨勢 #全球衝擊雷達"
     if not write_intent(fm, '動態貼文', message=msg): return False
     try:
         r = call('POST', f'{G}/{PAGE}/feed', urllib.parse.urlencode(dict(message=msg, access_token=TOKEN) if cmt else dict(message=msg, link=meta['yt_url'], access_token=TOKEN)).encode())

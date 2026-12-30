@@ -25,17 +25,21 @@ def build(L, R, meta, wav_dir, outdir, date):
         for k in range(a, b + 1): chap_of[k] = ci
     tl = []; T = tl.append; subs = ''; stage = ''; nseg = 0; bi = 0
     for k, l in enumerate(L):
-        segs = RD.seg_text(l); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = st[k]; avail = durs[k] - GAP; off = 0
+        head, tail = RD.follow_split(l) if k == disc else (l, '')
+        segs = RD.seg_text(head) + (RD.seg_text(tail) if tail else []); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = st[k]; avail = durs[k] - GAP; off = 0
         for s in segs:
             txt = ''.join(s); share = len(txt) / tot * avail
-            subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(RD.esc(x) for x in s)}</p></div>'
+            last = bool(tail) and s is segs[-1]; shown = TOTAL - t0 if last else share   # 追蹤句停到片尾格
+            subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="5"><p>{"<br>".join(RD.esc(x) for x in s)}</p></div>'
             if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
             if k == hook: inner = None
+            elif tail and txt in tail: inner = RD.follow_card(tail)
             elif k == disc: inner = '<div class="kwbig" style="font-size:108px;white-space:nowrap">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
             else: inner = RD.kwbig(kwof(l, txt, off))
             if inner:
-                stage += f'<div class="beat clip" id="b{bi}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="2"><div class="bi" id="b{bi}i">{inner}</div></div>'
-                T(f'tl.fromTo("#b{bi}i",{{opacity:0,x:80}},{{opacity:1,x:0,duration:0.3,ease:"power2.out"}},{t0:.2f});'); T(f'tl.to("#b{bi}i",{{opacity:0,duration:0.15}},{t0 + share - 0.17:.2f});')
+                stage += f'<div class="beat clip" id="b{bi}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi" id="b{bi}i">{inner}</div></div>'
+                T(f'tl.fromTo("#b{bi}i",{{opacity:0,x:80}},{{opacity:1,x:0,duration:0.3,ease:"power2.out"}},{t0:.2f});'); 
+                if not last: T(f'tl.to("#b{bi}i",{{opacity:0,duration:0.15}},{t0 + share - 0.17:.2f});')
                 if share > 3.6: T(f'tl.to("#b{bi}i",{{scale:1.06,duration:{share / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')
                 bi += 1
             t0 += share; nseg += 1; off += len(txt)

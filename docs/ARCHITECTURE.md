@@ -120,6 +120,13 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - **失敗**：產製／上傳／回讀各重試一次 → Telegram（經 hermes `fb_token_tool.tg`，同 cred_watch）＋`logs/alerts.log`；紀錄 `logs/longform.log`。手動重跑：`python3 -I ~/work/impact-radar-video/longform_weekly.py run`。
 - **演練**：`python3 -I tests/test_longform.py`。停用：`systemctl --user disable --now impact-radar-weekly-longform{,-verify}.timer`。
 
+### 3.10 結尾追蹤理由句與標題公式（2026-12-30）
+- `impact-radar-video/follow_hook.py`（規則式、不呼叫 LLM）：依事件標題＋鉤子分類，晨報「下一則{類別}消息牽動誰，追蹤我開盤前先看。」，新趨勢「追蹤我，下一個{類別}新趨勢，下午幫你拆。」；分不出類別用通用句。
+- 併在最後一句聲明之後（句數與版式角色不變）；`meta.json` 記 `follow`／`follow_variant`，各平台文案讀同一欄。版式 A（RA）與新趨勢 RT 版多一張追蹤大字卡並停到片尾格；其他退回版式只有字幕。
+- 只寫產線做得到的事，不寫「明天對答案」「下一支拆某族群」等承諾。
+- YT 標題（`platform_copy.formula_title`）：衝突（FB 鉤子首句）｜主鉤子｜檔數。主鉤子必留，60 字放不下就不加；原稿含「傳／擬／預估」而衝突句沒帶到時補「（未定案）」；族群推論只寫「可能受惠」不寫檔數。新趨勢稿沒有台股名單，只加「4個面向拆解」，不硬套台股。
+- 任何錯誤沿用原結尾／原標題，不擋發布。成效：`analytics/follow_review.py`。
+
 ## 4. 完整每日時間表（台北時間）
 | 時間 | 位置 | 事件 |
 |---|---|---|

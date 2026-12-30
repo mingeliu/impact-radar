@@ -79,9 +79,11 @@ def build(t):
     if None in lines:                 # 重新編號
         keep = [i for i, l in enumerate(lines) if l is not None]; m = {o: n for n, o in enumerate(keep)}
         lines = [lines[i] for i in keep]; chapters = [(m[a], m[a] if a == b else m[b]) for a, b in chapters]
-    disc = len(lines); lines.append(DISC)
+    try: follow, variant = narration.follow_reason('trend', f"{t.get('topic', '')} {lines[0]}")
+    except Exception: follow, variant = '', 'none'   # 生成失敗沿用原結尾
+    disc = len(lines); lines.append(DISC + follow)   # 追蹤句併在聲明句尾；不計入 BUDGET，超時長由 fit_len 處理
     lines = [narration.sanitize(l) for l in lines]
-    return lines, dict(hook=0, chapters=chapters, disc=disc, names=[s[1] for s in secs], roman=[s[0] for s in secs])
+    return lines, dict(hook=0, chapters=chapters, disc=disc, names=[s[1] for s in secs], roman=[s[0] for s in secs], follow=follow, follow_variant=variant)
 
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

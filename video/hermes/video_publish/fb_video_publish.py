@@ -79,16 +79,18 @@ def comment_once(oid, text, marker, check=False):
     print('首則留言已發布', r.get('id')); return save_marker(marker, f"{r.get('id')}\n", '首則留言')
 
 FEED_POST_ENABLED = True  # 2026-12-21 使用者定案：保留（Reels 在一般動態看不到）；07:30 影音發布後發，與 06:30 主文分版
+def follow_line(meta):
+    return f"{meta['follow']}\n" if meta.get('follow') else ''   # 與旁白／字幕同一句追蹤理由
 def feed_msg(meta):
     """影音版動態貼文文案：秒數取成片實際長度（meta.spec.duration），無則不寫秒數；文內明列 YouTube 連結（link 附件另顯示影片卡）。"""
     dur = (meta.get('spec') or {}).get('duration')
     watch = f"▶ {round(dur)} 秒看重點" if dur else "▶ 看重點"
     return (f"🎬【影音版】{meta['title'].replace(' #Shorts', '')}\n\n{watch}（YouTube Shorts）：{meta.get('yt_url', '')}\n"
-            f"完整報告：{meta['link']}\n【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#台股 #全球衝擊雷達 #影音版")
+            f"完整報告：{meta['link']}\n{follow_line(meta)}【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#台股 #全球衝擊雷達 #影音版")
 def feed_msg_nolink(meta):
     dur = (meta.get('spec') or {}).get('duration'); watch = f"▶ {round(dur)} 秒看重點" if dur else "▶ 看重點"
     hook = (meta.get('lines') or [''])[0].rstrip('。') if meta.get('hook_type') == 'impact' else meta['title'].replace(' #Shorts', '')
-    return (f"🎬【影音版】{hook}\n\n{watch}（YouTube Shorts）— 影片與完整報告連結在首則留言 👇\n【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#台股 #全球衝擊雷達 #影音版")
+    return (f"🎬【影音版】{hook}\n\n{watch}（YouTube Shorts）— 影片與完整報告連結在首則留言 👇\n{follow_line(meta)}【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議。\n#台股 #全球衝擊雷達 #影音版")
 def feed_post(d, meta, vid):
     """另發粉專動態貼文連結 YouTube Shorts（標題+網站連結；link=meta.yt_url → 動態牆顯示影片卡；無 yt_url 則不發並回報失敗）。marker: fb_feed_posted.txt 防重複。失敗不影響 Reels（回傳 False）。"""
     if not FEED_POST_ENABLED: print('動態貼文（連 YouTube）已停用（2026-12-21 定案：06:30 發主文、07:30 只發影音，避免重複）'); return True

@@ -23,6 +23,39 @@ def _wcut(t, n):
     c = t[:n]; return (c.rsplit(' ', 1)[0] if ' ' in c else c) + '…'
 def _sent(s, n):
     s = re.split(r'[。？！?!]', s.strip())[0]; return s if len(s) <= n else s[:n].rstrip('，、；') + '…'
+def _follow(meta):
+    """影音結尾追蹤理由句（meta.follow，與旁白／字幕同一句）；舊片沒有就空字串。"""
+    return (meta.get('follow') or '').strip()
+
+HEDGE = re.compile(r'傳(?!導|輸|統|產|承|真)|擬|預估|推估|估(?!值)')
+
+def _conflict(meta):
+    """標題公式的「衝突」段：FB 鉤子的第一個子句（太短就接第二句）。原事件有「傳／擬／估」而子句沒帶到時補標，不把未定案講成定案。"""
+    cl = [c.strip() for c in re.split(r'[，,。？！?!：:]', meta.get('title', '').replace(' #Shorts', '')) if c.strip()]
+    if not cl: return ''
+    c = cl[0] if len(cl[0]) >= 6 or len(cl) < 2 else f'{cl[0]}，{cl[1]}'
+    if not 6 <= len(c) <= 22 or '一次看' in c or '受惠' in c or '承壓' in c: return ''
+    src = f"{meta.get('event_title') or ''} {_body(meta).split(chr(10))[0].split('。')[0]}"
+    return c + ('（未定案）' if HEDGE.search(src) and not HEDGE.search(c) else '')
+
+def _numbers(meta):
+    """「台股傳導＋數字」段：個股給檔數（照名單實數）；族群推論只寫「可能受惠」，不寫檔數。"""
+    g, b = _stocks(meta.get('description', ''))
+    if _group(g + b): return f'{g[0]}可能受惠' if g else ''
+    return '、'.join(x for x in (f'{len(g)}檔受惠' if g else '', f'{len(b)}檔承壓' if b else '') if x)
+
+def formula_title(meta, main, tail, limit=60):
+    """衝突＋台股傳導＋數字：主鉤子必留，衝突段與數字段放得下才加（衝突優先）；任何錯誤退回原標題。"""
+    parts = [main]
+    try:
+        fits = lambda ps: len('｜'.join(ps + [tail])) <= limit
+        c = _conflict(meta)
+        if c and c.split('（')[0] not in main and fits([c] + parts): parts = [c] + parts
+        n = _numbers(meta)
+        if n and n not in main and fits(parts + [n]): parts = parts + [n]
+    except Exception as e: print('標題公式略過:', type(e).__name__, e)
+    return '｜'.join(parts + [tail])
+
 def _fit(parts, tail, limit=100):
     """parts 依重要性由高到低；超長就由尾端丟棄，tail 一定保留"""
     parts = list(parts)
@@ -65,13 +98,14 @@ def yt(meta, key):
         main = (hook if impact else '') or meta['title'].replace(' #Shorts', '').strip()
         room = 60 - len(tail) - 1
         if len(main) > room: main = main[:room - 1].rstrip('，、；') + '…'
-        parts = [et, main] if impact and 6 <= len(et) <= 14 and len(et) + 1 + len(main) <= room else [main]
-        title = _fit(parts, tail, 60)
+        title = formula_title(meta, main, tail)
+        if title == f'{main}｜{tail}' and impact and 6 <= len(et) <= 14 and len(et) + 1 + len(main) <= room: title = f'{et}｜{title}'
         first = f"{meta.get('event_title') or c}：台股受益股、受害股一次看。"
         tags = ['Shorts', '台股', '全球衝擊雷達', '台股分析', '受益股'] + g[:3] + b[:2] + [c[:20]]
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']; c = _wcut(topic, 40)
-        title = _fit([c], '新趨勢 #Shorts', 60)
+        n4 = f'{c}｜4個面向拆解'   # 新趨勢稿沒有台股名單，不硬套台股傳導
+        title = _fit([n4 if len(n4) + len('｜新趨勢 #Shorts') <= 60 else c], '新趨勢 #Shorts', 60)
         first = f'{topic}——是怎麼回事？新趨勢四維度解析：技術根因、應用場景、現實盲點、未來演進。'
         tags = ['Shorts', '新趨勢', '全球衝擊雷達', '科技趨勢', '趨勢解析'] + (['Hacker News'] if 'Hacker' in meta.get('source', '') else [])
     tags = [t[:30] for t in dict.fromkeys(tags)]
@@ -146,7 +180,8 @@ def ig(meta, key):
     if len(tags) < 3:
         tags += ['全球衝擊雷達', '投資筆記'][:3 - len(tags)]
     lm = landing('ig', k, topic_param(meta, key)); lmline = f'\n📊 免費 ETF 除息行事曆＋配息試算表（簡介連結／搜尋「全球衝擊雷達」）：{lm}' if lm else ''
-    cap = f"{first[:125]}\n{send}\n\n{body}\n\n完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）{lmline}\n{AI}\n\n" + ' '.join('#' + t for t in tags)
+    fw = _follow(meta)
+    cap = f"{first[:125]}\n{send}\n\n{body}\n\n{fw + chr(10) * 2 if fw else ''}完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）{lmline}\n{AI}\n\n" + ' '.join('#' + t for t in tags)
     return dict(caption=cap[:2200], cover_text=[ig_cover_title(meta, key), count], hashtags=tags, card=ig_card(meta, key))
 
 def threads(meta, key, yt_url=None):
@@ -163,7 +198,7 @@ def threads(meta, key, yt_url=None):
         tag = '#新趨勢'
     hook = hook.replace('？', '。').replace('?', '.'); line2 = line2.replace('？', '。').replace('?', '.')
     lm = landing('threads', k, topic_param(meta, key))
-    txt = '\n'.join(x for x in (hook, line2, '', utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
+    txt = '\n'.join(x for x in (hook, line2, _follow(meta) or None, '', utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
     return dict(text=txt[:500])
 
 def threads_question(meta, key):
@@ -197,6 +232,7 @@ def fb_caption(meta, key):
         lines += ['', '你怎麼看？歡迎留言分享你的觀點。']
     else:
         lines += ['', '四個維度：技術根因、應用場景、現實盲點、未來演進。完整拆解見首則留言。']
+    if _follow(meta): lines += ['', _follow(meta)]
     lines += ['', '完整報告與 YouTube 版連結放在首則留言 👇', '【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議，投資請自行評估風險。',
               '#台股 #全球衝擊雷達 #Reels' if k == 'morning' else '#新趨勢 #全球衝擊雷達 #Reels']
     return '\n'.join(x for i, x in enumerate(lines) if x or (i and lines[i-1] != '' ))[:2200]

@@ -148,7 +148,18 @@ def build(text):
     h = None if '（族群推論）' in first_event(text) else impact_hook(p)   # 2026-12-27 人工定稿事件（族群推論）：保留原鉤子，不把推論講成結論；2026-12-26：前 3 秒結論衝擊句（受益／承壓名單直接來自報告；字幕與旁白同一行）
     if h: p['hook_q'] = lines[0]; lines[0] = h
     p['hook_type'] = 'impact' if h else 'question'
+    p['follow'], p['follow_variant'] = follow_reason('morning', f"{p['title']} {p['hook']}")
+    lines[-1] += p['follow']   # 併在聲明句尾：句數與版式角色不變
     return p, [sanitize(l) for l in lines]
+
+def follow_reason(kind, text):
+    """結尾追蹤理由句（follow_hook.py）；模組缺失或任何錯誤都沿用原結尾。"""
+    try:
+        if HERE not in sys.path: sys.path.append(HERE)
+        import follow_hook
+        return follow_hook.make(kind, text)
+    except Exception as e:
+        print(f'[narration] 追蹤句略過: {type(e).__name__}: {e}', file=sys.stderr); return '', 'none'
 
 def impact_hook(p, maxc=20):
     """『{受益1}、{受益2}受惠，{承壓1}承壓。』≤maxc 字（約 3 秒內念完）；任一側缺則只寫另一側；兩側都缺回 None（沿用原鉤子）。"""
@@ -172,10 +183,12 @@ def meta(p, date, lines):
     title = f"{hook} #Shorts"
     if len(title) > 100: title = f"{hook[:100-len(' #Shorts')-1]}… #Shorts"
     link = f'{SITE}/{date}'
+    follow = p.get('follow', '')
     desc = (f"{p['summary']}\n\n受益股：{'、'.join(p['benefit'])}\n受害股：{'、'.join(p['harm'])}\n\n完整報告：{link}\n\n"
+            + (f"{follow}\n\n" if follow else '') +
             "【AI 揭露】本影片文稿由 AI 彙整新聞後生成，旁白為 AI 合成語音（BlueMagpie TTS），畫面為程式自動合成。\n"
             "【免責聲明】內容僅供資訊參考，不構成投資建議，投資請自行評估風險。\n\n#Shorts #台股 #全球衝擊雷達")
-    return dict(date=date, event_title=p['title'], title=title, description=desc, link=link, tags=['Shorts', '台股', '全球衝擊雷達'], lines=lines, hook_type=p.get('hook_type', 'question'), hook_q=p.get('hook_q', ''))
+    return dict(date=date, event_title=p['title'], title=title, description=desc, link=link, tags=['Shorts', '台股', '全球衝擊雷達'], lines=lines, hook_type=p.get('hook_type', 'question'), hook_q=p.get('hook_q', ''), follow=follow, follow_variant=p.get('follow_variant', 'none'))
 
 if __name__ == '__main__':
     src, date, out = sys.argv[1:4]

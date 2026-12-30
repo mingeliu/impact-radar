@@ -13,6 +13,15 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 追蹤鉤子＋標題公式（task_b96ec4385f69，使用者核准；claude-a1 已部署、hermes 24 檔 SYNC）
+- 每支影音結尾聲明後加一句追蹤理由（旁白、字幕、結尾卡、YT／IG／Threads／FB 文案同一句）；YT 標題改「衝突＋台股傳導＋數字」。規則見 `ARCHITECTURE.md` §3.10。
+- 句型只採研究筆記（llm-wiki `impact-radar-viral-research.md`）的連載型；對答案／認錯／拆下一族群句型產線沒有後續動作，未採用。
+- 失敗沿用原結尾；關閉：`~/work/impact-radar-video/config.json` 設 `"follow_hook": false`（只關句子，標題公式仍在）。
+- 驗證：`python3 video/tools/test_follow_hook.py` 與既有測試全過；實跑目錄用正式 TTS（只重配結尾句）＋渲染器出樣片（晨報 54.5 秒、新趨勢 59.6 秒），抽結尾格看過，未發布。
+- A/B：`posts.csv` 加 `follow_variant`、`experiments.jsonl` 加 `follow_variant`／`follow_line`；2027-01-07 23:40 收數自動產 `~/work/analytics/reports/follow-hook-2027-01-07.md`。限制：沒有同期對照組、追蹤數個位數、與標題改版分不開。
+- 回復：claude-a1 `~/work/backups/follow-hook-20261230/`（另刪 `follow_hook.py`、`follow_review.py`）、hermes `python3 video/tools/hermes_deploy.py rollback 20261230-120924`。
+- 待驗：今日 14:00 新趨勢影片首次帶句子與新標題（15:05 查核）、12-31 05:30 晨報產製與 07:10 起發布、FB 動態貼文實發文字。
+
 ## 2026-12-30 B 欄歸因補齊（task_5da0d55e68a9，muse-b 審核結論）
 - 導流連結帶 `topic=`，計數 Worker 依題材記數（舊連結、舊資料保留）。
 - `first_comment` 缺 92 列＝非 FB 列（不適用），非漏記；另 30 則 12-26 前 FB 貼文實查未發。

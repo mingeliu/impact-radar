@@ -62,6 +62,16 @@ def kwbig(t):
     size = f' style="font-size:{int(800 / len(t))}px;white-space:nowrap"' if len(t) > 7 and not re.search(r'[A-Za-z0-9]', t) else ''
     return f'<div class="kwbig"{size}>{html.escape(t)}</div>'
 
+def follow_split(line):
+    try:
+        import follow_hook
+        return follow_hook.split(line)
+    except Exception: return line, ''
+
+def follow_card(tail):
+    """片尾追蹤理由大字卡（沿用 kwbig 樣式，縮字、按詞分行）。"""
+    return f'<div class="kwbig" style="font-size:80px;white-space:nowrap">{"<br>".join(map(html.escape, wrap_head(tail.rstrip("。"), ("追蹤我", "開盤前", "新趨勢"), 9)))}</div>'
+
 def is_group(final_text):
     """人工定稿的族群推論事件：名單是族群不是個股，畫面不得寫「檔」。"""
     m = re.search(r'^I\.\s.*?(?=^II\.\s|\Z)', final_text, re.S | re.M)
@@ -136,10 +146,12 @@ def build(variant, wd, date, outdir, lines=None):
     nseg = 0; beats = []   # (start, dur, role, line_idx, seg_text)
     for k, l in enumerate(lines):
         if k == roles['disc'] or True:
-            segs = seg_text(l, keep=ben + harm); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP; off = 0
+            head, tail = follow_split(l) if k == roles['disc'] else (l, '')   # 追蹤句自成字幕段
+            segs = seg_text(head, keep=ben + harm) + (seg_text(tail) if tail else []); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP; off = 0
             for s in segs:
                 share = len(''.join(s)) / tot * avail; txt = ''.join(s)
-                subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
+                shown = TOTAL - t0 if tail and s is segs[-1] else share   # 追蹤句停到片尾格
+                subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
                 if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
                 beats.append((t0, share, k, txt, nseg, off)); t0 += share; nseg += 1; off += len(txt)
     # ---- 舞台：每個 beat 一個視覺（每 3–5 秒變化；超過 4.5 秒的 beat 再拆內部動畫）----
@@ -163,17 +175,20 @@ def build(variant, wd, date, outdir, lines=None):
             body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k]); when = {'短期': '1 週內', '中期': '1–3 個月', '長期': '3 個月以上'}[tag]
             inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{kwbig(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
         elif role == 'disc':
-            inner = '<div class="kwbig" style="font-size:104px;white-space:nowrap">僅供資訊參考<br>不構成投資建議</div>'
+            tail = follow_split(lines[k])[1]
+            inner = follow_card(tail) if tail and txt in tail else '<div class="kwbig" style="font-size:104px;white-space:nowrap">僅供資訊參考<br>不構成投資建議</div>'
         else:
             inner = kwbig(kwof(txt, k, off))
-        return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{dur:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
+        shown = TOTAL - t0 if role == 'disc' and i == nb - 1 and follow_split(lines[k])[1] else dur
+        return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
     def kwof(txt, k=None, off=0):
         return card_word(lines[k] if k is not None else txt, txt, off)
     roles_of = {}
     for i, (t0, dur, k, txt, ns, off) in enumerate(beats):
         h, role = beat_html(i, t0, dur, k, txt, off); stage += h; roles_of[i] = role
         T(f'tl.fromTo("#b{i}i",{{opacity:{0 if i else 1},{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] if i else "x:0" }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')   # 首畫面（鉤子）第 0 格即完整
-        T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
+        if not (role == 'disc' and i == nb - 1 and follow_split(lines[k])[1]):   # 追蹤卡不淡出，片尾格看得到
+            T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
         if dur > 3.6 and roles_of[i] not in ('hook',): T(f'tl.to("#b{i}i",{{scale:1.06,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')   # 長 beat 內部再動一次，避免靜止 >4s
     # 結論條（hook 之後常駐）
     hk = lines[roles['hook']]; hkend = starts[0] + durs[0]

@@ -57,7 +57,7 @@ def fit_len(L, R, limit=87.0):
     R2 = dict(R); R2['chapters'] = [(m[a], m[a] if a == b else m[b]) for a, b in ch]; R2['disc'] = m[R['disc']]; R2['hook'] = m[R['hook']]
     log(f'旁白過長，捨棄 {len(L) - len(keep)} 句第二句，總長 {tot:.1f}s'); return [L[k] for k in keep], R2, f'{WD}/wav_fit', tot
 
-def trend_meta(t, L):
+def trend_meta(t, L, R=None):
     import urllib.request
     link = f'{SITE}/trend/{DATE}'
     try: ok = urllib.request.urlopen(urllib.request.Request(link, headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).status == 200
@@ -69,10 +69,11 @@ def trend_meta(t, L):
     title += ' #Shorts'
     hook = L[0].replace('今日新趨勢：', '', 1).replace('新趨勢：', '', 1)
     src = f'（原題：{topic}）' if topic_zh != topic else ''
-    desc = (f'{hook}{src}\n\n四維度：' + '／'.join(R_NAMES(t)) + f'\n\n完整報告：{link}\n\n'
+    follow = (R or {}).get('follow', '')
+    desc = (f'{hook}{src}\n\n四維度：' + '／'.join(R_NAMES(t)) + f'\n\n完整報告：{link}\n\n' + (f'{follow}\n\n' if follow else '') +
             '【AI 揭露】本影片文稿由 AI 彙整後生成，旁白為 AI 合成語音（BlueMagpie TTS），畫面為程式自動合成。\n'
             '【免責聲明】內容僅供資訊參考，不構成投資建議。\n\n#Shorts #新趨勢 #全球衝擊雷達')
-    return dict(title=title, description=desc, link=link, tags=['Shorts', '新趨勢', '全球衝擊雷達'], event_title=topic_zh, topic_zh=topic_zh, lines=L)
+    return dict(title=title, description=desc, link=link, tags=['Shorts', '新趨勢', '全球衝擊雷達'], event_title=topic_zh, topic_zh=topic_zh, lines=L, follow=follow, follow_variant=(R or {}).get('follow_variant', 'none'))
 def R_NAMES(t): return [s[1] for s in t['sections']]
 
 def pick_style():
@@ -151,7 +152,7 @@ def main():
         sc = trend_gate.score({'name': t['topic'], 'desc': '', 'source': t.get('source', '')}); st(gate=sc); log(f'門檻影子分數 total={sc["total"]} passed={sc["passed"]}（僅記錄）')
     except Exception as e: log(f'門檻略過: {e}')
     open(f'{WD}/lines.txt', 'w', encoding='utf-8').write('\n'.join(L) + '\n')
-    meta = dict(roles=R, topic=t['topic'], date=t['date'], source=t['source'], url=t['url'], **trend_meta(t, L)); json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    meta = dict(roles=R, topic=t['topic'], date=t['date'], source=t['source'], url=t['url'], **trend_meta(t, L, R)); json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     st(stage='lines', lines=len(L)); log(f'旁白 {len(L)} 句')
     if STOP in ('fetch', 'lines'): return 0
     # TTS（A 版固定音色；約 13 分、約 5GB RAM，systemd scope 限額）
