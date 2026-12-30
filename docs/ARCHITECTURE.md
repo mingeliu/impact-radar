@@ -152,7 +152,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 02:30／02:45 | hermes／本機 | FB token 檢查／憑證監看 |
 | 03:20、06:15、07:00、12:55、13:08、14:30 | 本機 | 連結守門 `impact-radar-linkcheck` |
 | 06:20 | 本機 | ETF 行事曆更新 `impact-radar-etf` |
-| 08:10／15:05 | 本機 | 產線查核 `impact-radar-verify@{morning,trend}` |
+| 08:10／15:05 | 本機 | 產線查核 `impact-radar-verify@{morning,trend}`；結束後 `collect.py --posts-only` 寫 `posts.csv`、`threads_posts.csv`、`clicks_long.csv` 並同步 llm-wiki |
 | 08:15 | 本機 | Threads 回覆草稿 `impact-radar-threads-queue`（不自動送出） |
 | 09:20 | 本機 | hermes 鏡像漂移檢查 `impact-radar-hermes-sync` |
 | 每小時 :40／:50 | 本機 | 目錄守門／Threads 提問文判定 |
