@@ -2217,7 +2217,7 @@ def build_static_site_and_deploy(final_report, archive_path, today):
                 subprocess.run(["git", "branch", "--set-upstream-to", f"origin/{target_branch}", target_branch], cwd=repo_dir, check=True, capture_output=True)
     
         # 設定 user
-        subprocess.run(["git", "config", "user.email", "mingeliu@gmail.com"], cwd=repo_dir, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "noreply@example.invalid"], cwd=repo_dir, check=True, capture_output=True)
         subprocess.run(["git", "config", "user.name", "mingeliu"], cwd=repo_dir, check=True, capture_output=True)
 
         # 3. Git commit & push (使用當前分支)

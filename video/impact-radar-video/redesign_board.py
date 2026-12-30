@@ -44,14 +44,14 @@ def keyword(line, txt, off, used=()):
     clauses = [c for c in re.split(r'[，。；：、]', txt) if 2 <= len(c) <= 8]
     words = [t for t in O.tokens(txt) if len(t) >= 3 and not re.search(r'[，。；：、]', t)]
     for cand in here + clauses + sorted(words, key=len, reverse=True) + [w for _, w in spans]:
-        if cand not in STOP and cand not in used:
+        if cand not in STOP and cand not in used and not R.weak_word(cand):
             return cand
     if used: return used[-1]
     head = ''   # 2026-12-28：退路按詞累加（≤8 字），不再 txt[:6] 硬切（曾出現「若資料中心投」）
-    for t in O.tokens(txt):
-        if len(head + t) > 8 or re.search(r'[，。；：、]', t): break
+    for t in O.tokens(re.sub(r'^第[一二三四五六七八九]維度[，：、]?', '', txt) or txt):
+        if len(head + t) > 8 or re.search(r'[，。；：、]', t) or (len(head) >= 2 and t.startswith(R.JOIN)): break
         head += t
-    return head or txt[:6]
+    return head.rstrip('與和及跟的') or txt[:6]
 
 
 RECAP_MIN = 5.0   # 回顧表至少停留秒數（旁白較短就在片尾補靜音）

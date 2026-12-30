@@ -4,7 +4,7 @@
 - 目前：新趨勢=dry；晨報=off（未動 prod 設定，只加了 pipeline.py 的 SOCIAL 步驟，備份 pipeline.py.bak-20261220-social）。
 - 公開網址：影片推到 mingeliu/impact-radar 孤兒分支 `media`（單一 commit、強制覆蓋、發完清空）→ raw.githubusercontent.com/.../media/KEY.mp4。已於 2026-12-20 實測：推送→raw 可抓（Content-Type 為 octet-stream）→Threads container FINISHED（未 publish）→清空分支（清空用 README.md 佔位 commit，空 tree 會被 GitHub 拒）。
 - Threads：token ~/.threads_token（本機 600）。container→等 FINISHED→publish；marker state/KEY.threads.json，已建未發為 KEY.threads.pending.json（重跑沿用同 container，不重複）。
-- IG：IG business id 17841460060940322（@meuliu2001），用 hermes ~/.env 粉專 token，腳本 ig_reel_publish.py 在 hermes 執行；marker hermes staging/KEY/ig_reel_posted.txt＋本機 state/KEY.ig.json。**目前 token 缺 instagram_basic、instagram_content_publish，IG 發不出去**，需使用者重新授權。
+- IG：IG business id 17841460060940322（@<IG帳號>），用 hermes ~/.env 粉專 token，腳本 ig_reel_publish.py 在 hermes 執行；marker hermes staging/KEY/ig_reel_posted.txt＋本機 state/KEY.ig.json。**目前 token 缺 instagram_basic、instagram_content_publish，IG 發不出去**，需使用者重新授權。
 - 失敗：只寫 logs/alerts.log（兩處），不影響 YT/FB 與其他產線；marker 寫入失敗另發 Telegram。
 - 2026-12-29：發布前寫 `<marker>.intent`，重跑先回查平台，查到認領不重發、回查失敗不發。
 - 退路：config.json 改 social_mode=off 即停；要重發單平台刪該 marker 後重跑。

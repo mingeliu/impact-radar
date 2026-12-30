@@ -35,6 +35,28 @@ def wrap_head(head, keep=(), maxn=10):
         if cur: rows.append(cur)
     return rows
 
+JOIN = ('與', '和', '及', '跟')   # 退路選詞遇連接詞就收，避免「技術根因與」
+
+def weak_word(w):
+    """沒有資訊量、不該單獨當大字卡的詞：3 字母以內的裸英文（AI、IC）與段落編號（第四維度）。"""
+    return bool(re.fullmatch(r'[A-Za-z]{1,3}|第[一二三四五六七八九]維度|一點', w.strip()))
+
+def card_word(line, txt, off=0):
+    """關鍵詞（≤6 字）：先以整句 pick_kw（數字單位／英文代號／固定詞組），取落在本段範圍內者；沒有就取該句第一個；再沒有取最短完整子句（不在詞中間截斷）。"""
+    sp = HF.pick_kw(line, limit=3) if line else []
+    sp = [(a, b) for a, b in sp if b - a <= 6 and not weak_word(line[a:b])]
+    inseg = [x for x in sp if off <= x[0] < off + len(txt)]
+    pick = (inseg or sp or [None])[0]
+    if pick: return line[pick[0]:pick[1]]
+    cl = [x for x in re.split(r'[，。；：]', line) if 2 <= len(x) <= 8 and not weak_word(x)]
+    if cl: return min(cl, key=len)
+    body = re.sub(r'^第[一二三四五六七八九]維度[，：、]?', '', txt) or txt
+    out = ''
+    for t in O.tokens(body):
+        if len(out + t) > 6 or (len(out) >= 2 and t.startswith(JOIN)): break
+        out += t
+    return out.rstrip('與和及跟的') or body[:6]
+
 def kwbig(t):
     """關鍵詞大字卡：超過 7 字就縮字，避免折出一兩個字的孤行。"""
     size = f' style="font-size:{int(800 / len(t))}px;white-space:nowrap"' if len(t) > 7 and not re.search(r'[A-Za-z0-9]', t) else ''
@@ -146,20 +168,7 @@ def build(variant, wd, date, outdir, lines=None):
             inner = kwbig(kwof(txt, k, off))
         return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{dur:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
     def kwof(txt, k=None, off=0):
-        """關鍵詞（≤6 字）：先以整句 pick_kw（數字單位／英文代號／固定詞組），取落在本段範圍內者；沒有就取該句第一個；再沒有取最短完整子句（不在詞中間截斷）。"""
-        line = lines[k] if k is not None else txt
-        sp = HF.pick_kw(line, limit=3) if line else []
-        sp = [(a, b) for a, b in sp if b - a <= 6]
-        inseg = [x for x in sp if off <= x[0] < off + len(txt)]
-        pick = (inseg or sp or [None])[0]
-        if pick: return line[pick[0]:pick[1]]
-        cl = [x for x in re.split(r'[，。；：]', line) if 2 <= len(x) <= 8]
-        if cl: return min(cl, key=len)
-        out = ''
-        for t in O.tokens(txt):
-            if len(out + t) > 6: break
-            out += t
-        return out or txt[:6]
+        return card_word(lines[k] if k is not None else txt, txt, off)
     roles_of = {}
     for i, (t0, dur, k, txt, ns, off) in enumerate(beats):
         h, role = beat_html(i, t0, dur, k, txt, off); stage += h; roles_of[i] = role

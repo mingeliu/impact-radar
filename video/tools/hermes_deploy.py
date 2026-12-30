@@ -20,7 +20,7 @@ H = None
 def ssh(cmd, inp=None):
     global H; H = H or host()
     return subprocess.run(['ssh', '-o', 'BatchMode=yes', H, cmd], input=inp, capture_output=True, timeout=120)
-def unsan(b): return b.replace(b'HERMES_USER', b'minge_hermes')
+def unsan(b): return b.replace(b'HERMES_USER', host().split('@')[0].encode())   # 帳號名不入庫
 def sha(b): return hashlib.sha256(b).hexdigest()
 def rpath(sub, f): return f'{BASE}/{MAP[sub]}/{f}'
 def spath(sub, f): return f'{STATE}/{sub}__{f}.sha'

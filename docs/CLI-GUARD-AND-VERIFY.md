@@ -47,7 +47,7 @@
 - 2026-12-27 預期：05:30 晨報 style=RA、14:00 趨勢 style=RT；查核報告 08:10／15:05 產出。真跑前尚未驗證新版式在排程環境的實際表現，以該報告為準。
 
 ## 6. hermes 守門檔版控／同步（2026-12-27）
-- hermes 上已加守門的腳本鏡像到 `video/hermes/{vault-scripts,video_publish,hermes-scripts,fb-publishing}/`（共 17 支，約 400KB），去識別化規則同其他 `video/`（`minge_hermes` / 主機位址換成佔位符）。
+- hermes 上已加守門的腳本鏡像到 `video/hermes/{vault-scripts,video_publish,hermes-scripts,fb-publishing}/`（共 17 支，約 400KB），去識別化規則同其他 `video/`（`<hermes帳號>` / 主機位址換成佔位符）。
 - 同步腳本 `video/tools/hermes_sync.sh`：`check` 唯讀比對（有差異 exit 1）；`pull` hermes→repo 單向覆寫；`--help` 零副作用、未知參數 exit 2。主機從本機 `pipeline.py` 取得，不寫入 repo。
 - 只收含 `cli_guard` 的 `.py`；排除 token／secret／.env／.bak／.json／.log／.db；去識別化後仍含 `ghp_/AIza/gho_/EAA…`、主機名樣式則拒收。
 - 方向：hermes→repo 用 `hermes_sync.sh pull`（成功後自動 `hermes_deploy.py init` 寫基準）；repo→hermes 用 §7 的 `hermes_deploy.py`。

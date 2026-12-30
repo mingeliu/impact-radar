@@ -8,17 +8,7 @@ import redesign as RD, hfvideo as HF, opusvideo as O
 GAP = 0.3; SAFE = RD.SAFE; ZH = '一二三四'
 
 def kwof(line, txt, off):
-    sp = [(a, b) for a, b in (HF.pick_kw(line, limit=3) if line else []) if b - a <= 6]
-    seg = [x for x in sp if off <= x[0] < off + len(txt)]
-    pick = (seg or sp or [None])[0]
-    if pick: return line[pick[0]:pick[1]]
-    cl = [x for x in re.split(r'[，。；：]', line) if 2 <= len(x) <= 8]
-    if cl: return min(cl, key=len)
-    out = ''
-    for t in O.tokens(txt):
-        if len(out + t) > 6: break
-        out += t
-    return out or txt[:6]
+    return RD.card_word(line, txt, off)   # 與晨報同一套選詞（不單獨顯示 AI／IC／第N維度）
 
 def build(L, R, meta, wav_dir, outdir, date):
     os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
@@ -41,8 +31,8 @@ def build(L, R, meta, wav_dir, outdir, date):
             subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="5"><p>{"<br>".join(RD.esc(x) for x in s)}</p></div>'
             if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
             if k == hook: inner = None
-            elif k == disc: inner = '<div class="kwbig">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
-            else: inner = f'<div class="kwbig">{RD.esc(kwof(l, txt, off))}</div>'
+            elif k == disc: inner = '<div class="kwbig" style="font-size:108px;white-space:nowrap">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
+            else: inner = RD.kwbig(kwof(l, txt, off))
             if inner:
                 stage += f'<div class="beat clip" id="b{bi}" data-start="{t0:.3f}" data-duration="{share:.3f}" data-track-index="2"><div class="bi" id="b{bi}i">{inner}</div></div>'
                 T(f'tl.fromTo("#b{bi}i",{{opacity:0,x:80}},{{opacity:1,x:0,duration:0.3,ease:"power2.out"}},{t0:.2f});'); T(f'tl.to("#b{bi}i",{{opacity:0,duration:0.15}},{t0 + share - 0.17:.2f});')

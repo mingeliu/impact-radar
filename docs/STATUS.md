@@ -13,6 +13,15 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 查核後續：排序選題啟用、個資清除、重點卡（task_b443e9fef515，使用者全權授權）
+- **專案例外（定案）**：impact-radar 不限制中國大陸產品／模型，配音口音除外。
+- **新趨勢「評分排序選題＋台灣來源」已啟用**（移除 hermes 兩個 `_off` 檔；上一節「待使用者決定」作廢）。還原：`touch ~/.hermes/gate_pick_off ~/.hermes/tw_sources_off`（原檔與 pool 備份 `~/.hermes/deploy_backup/20261230-gate-enable/`）。
+- 實機 `--dry-run` 11:25：台灣來源 106 則、候選 125、過線 36、選 CES 台廠題（82.5 分）；去重照剔除 3 題；pool 與 12-30 目錄 sha256 前後一致；發佈器與影片取件仍是 DRAM 注入題。
+- **個資**：現行樹移除個人信箱（`CREDENTIALS.md`、`unified.py` 的 git commit 信箱）、hermes 帳號名、Tailscale 位址、IG 代稱；部署工具改由本機 `pipeline.py` 推導主機。hermes 站台 repo 之後以 `noreply@example.invalid` 簽 commit。**歷史未改寫**：仍有約 342 筆 commit 的作者／提交者是個人免費信箱，檔案舊版本亦含上述值；清除需 `git filter-repo`＋強推（不可逆、兩台 clone 要重建），未做。
+- **重點卡**：不再單獨顯示 `AI`／`IC`／`第N維度`／`一點`；新趨勢長卡自動縮字、結尾卡不再折行。測試 `tests/test_card_word.py`；DRAM 稿以正式渲染器出靜音樣片抽幀看過（未發布）。
+- **未驗證**（不等待）：今日 12:45、13:00、14:00（15:05 `verify_run` 查）；12-31 04:00 新版 collector 首跑與台灣新聞題走完分析→發佈（明日查）。
+- 觀察：排序會偏向台股新聞，可能與當天晨報同題（去重只比對前 7 天新趨勢稿，不比晨報）。
+
 ## 2026-12-30 全產線主動查核（task_1a2dfeb2e1f8）
 完整查核表：claude-a1 `~/work/reviews/audit-20261230.md`。
 - **更正下一節（同題去重）與 12-20「影子閘門／台灣來源」**：裝在 `vault-scripts/new_trend_collector.py`，但 04:00 cron 跑的是 `~/.hermes/scripts/` 那份，兩者**從未在正式排程生效**。本次移植到 `hermes-scripts/` 並部署（備份 `deploy_backup/20261230-111806`）：去重＋影子紀錄啟用、`--dry-run` 可用；排序選題與台灣來源以 `gate_pick_off`／`tw_sources_off` 關閉，**待使用者決定**。
@@ -22,7 +31,7 @@
 - llm-wiki 同步增列 `metrics_long.csv`、`experiments.jsonl`、`outcomes_daily.csv`（commit 3dc089dd）。
 - 晨報／深度／新趨勢頁補「內容由 AI 自動整理」頁尾（下次建站生效，**尚未在線上看過**）。
 - LLM：12-30 03:00 主模型 404→DeepSeek 成功；04:00 主模型成功；11:1x 單次探測主 200、第三層 200。屬間歇性。
-- **待使用者決定**：第二層備援 DeepSeek（AMD 中國端點）與「不用中國大陸廠商模型」規則衝突，專案文件沒有明示例外。
+- ~~備援 DeepSeek 與禁中國模型規則衝突~~ **此判定有誤**：impact-radar 是使用者明示「不限制大陸產品」的例外專案（配音口音除外），DeepSeek 第二層備援維持。
 - **未驗證**：12:45／13:00／14:00 今日排程、12-30 三支 B 版欄位（23:40 收數）、12-31 04:00 新版 collector 首跑。
 
 ## 2026-12-30 新趨勢近 7 天同題去重（task_c5f1e8113efb）
@@ -118,7 +127,7 @@
 - 已驗證：dry-run（YT／FB）、Threads container 與 IG container 皆達 FINISHED（**未公開發布**）、`media` 分支 raw 網址可抓（HTTP 206）、影片 81.5 秒符合 FB Reels 上限、新趨勢影片配色經截圖與晨報區分。
 - 三平台文案分版（`platform_copy.py`）：YouTube 搜尋型標題≤100 字結尾 `#Shorts`；IG 前 125 字含關鍵字、5–8 hashtag、封面圖；Threads 短文、1–2 hashtag、問句結尾；FB 不變。四平台 config 皆為發布模式，Threads／IG 從未公開測試發布。
 - 文件與程式入庫：`docs/STATUS.md`、`docs/ARCHITECTURE.md`、`docs/CREDENTIALS.md`（只記位置與鍵名）、`docs/backup/`（暫存腳本）、`video/`（本機影音／social 程式，佔位符版）。
-- 憑證備份（backup-vault，加密 restic，備份帳號 minge.bak）：hermes-vm（minge.hermes，每日 02:50）與 claude-a1（minge.claude，每日 02:30）皆完成首次上傳、consolidate 成功，並還原抽驗 sha256 全數一致（未印值）。細節與還原步驟見 `docs/CREDENTIALS.md`。
+- 憑證備份（backup-vault，加密 restic，備份帳號 <備份帳號>）：hermes-vm（<hermes帳號>，每日 02:50）與 claude-a1（<a1備份帳號>，每日 02:30）皆完成首次上傳、consolidate 成功，並還原抽驗 sha256 全數一致（未印值）。細節與還原步驟見 `docs/CREDENTIALS.md`。
 - 排程現況：hermes 5 個 cron job 皆 enabled；本機 `impact-radar-video.timer`（06:00，只產製）、`impact-radar-video-publish-{1,2,3}.timer`（07:10／07:25／07:40，只發布第 1／2／3 則）與 `trend-video.timer`（14:00，`ENABLED` 檔存在）皆啟用；`social_mode=publish`、`fb_mode=publish`、`yt_privacy=public`。
 
 ## 下一步（2026-12-21 起）

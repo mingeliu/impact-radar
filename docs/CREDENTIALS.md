@@ -1,6 +1,6 @@
 # impact-radar 憑證盤點與備份（只記位置與鍵名，不含任何值）
 
-> 結論：憑證**位置已盤點完成**；**加密備份到 minge.bak 尚未執行**——backup-vault 沒有「單檔加密上傳」入口，必須先把本機／hermes 註冊成 backup-vault 專案（sshca 管理頁＋使用者 OAuth＋一次性 claim script），見「備份現況」。2026-12-20。
+> 結論：憑證**位置已盤點完成**；**加密備份到 <備份帳號> 尚未執行**——backup-vault 沒有「單檔加密上傳」入口，必須先把本機／hermes 註冊成 backup-vault 專案（sshca 管理頁＋使用者 OAuth＋一次性 claim script），見「備份現況」。2026-12-20。
 
 ## 1. 憑證位置
 ### hermes（Tailscale 內網主機，使用者家目錄下；檔案權限皆 600）
@@ -24,8 +24,8 @@
 - 其他無關本專案者（`~/.agent-hub-token`、`~/.nd-secrets/`）不在本文範圍。
 
 ## 2. 備份現況（2026-12-20 21:55）
-- **hermes：已上線並驗證。** 專案 `hermes-vm`（上傳身分 minge.hermes@gmail.com，備份帳戶 minge.bak，restic 格式）。host-agent 以 root 安裝於 hermes（`/opt/backup-vault/core`、`/usr/local/bin/{rclone,restic}`、`backup-vault-host-agent.timer` **每日 02:50**、ExecStartPre 暫存腳本 `/usr/local/sbin/bvault-stage.sh`，內容見 `docs/backup/stage-hermes.sh`）。
-- **claude-a1（本機）：已上線並驗證。** 專案 `claude-a1`（minge.claude@gmail.com，restic）。agent session 的 sudo 被 no-new-privileges 擋住，故由使用者在本機終端執行 `sudo ~/workspace/backup-vault/install-host-agent.sh`（副本在 `docs/backup/`）；timer 每日 02:30，暫存腳本 `/usr/local/sbin/bvault-stage.sh`。
+- **hermes：已上線並驗證。** 專案 `hermes-vm`（上傳身分 noreply@example.invalid，備份帳戶 <備份帳號>，restic 格式）。host-agent 以 root 安裝於 hermes（`/opt/backup-vault/core`、`/usr/local/bin/{rclone,restic}`、`backup-vault-host-agent.timer` **每日 02:50**、ExecStartPre 暫存腳本 `/usr/local/sbin/bvault-stage.sh`，內容見 `docs/backup/stage-hermes.sh`）。
+- **claude-a1（本機）：已上線並驗證。** 專案 `claude-a1`（noreply@example.invalid，restic）。agent session 的 sudo 被 no-new-privileges 擋住，故由使用者在本機終端執行 `sudo ~/workspace/backup-vault/install-host-agent.sh`（副本在 `docs/backup/`）；timer 每日 02:30，暫存腳本 `/usr/local/sbin/bvault-stage.sh`。
 - 來源清單（由 sshca 管理，已縮小，原為 `/etc,/home,/root`＝hermes 11G／本機 50G，不能跑）：
   - hermes-vm：`/etc`、`~/backup-stage`（暫存樹，含 main.env＝`~/.env`、hermes.env＝`~/.hermes/.env`、auth.json、cron、scripts、my_knowledge_vault/scripts、站台 `.git/config`、video_publish、user systemd）。
   - claude-a1：`~/backup-stage`（影音 config、ssh config）、`.threads_token`、`.yt_oauth.json`、`.yt_client.json`、`.hf_token_tmp`、`gh/hosts.yml`、`~/.ssh/id_ed25519_claude_a1(.pub)`、`work/social-publish`、`~/.config/systemd/user`。
@@ -71,7 +71,7 @@
 | 憑證 | 型別 | 到期 | 監看／處置 |
 |---|---|---|---|
 | FB Page token（`FB_ACCESS_TOKEN`／`FB_PAGE_ACCESS_TOKEN`，FB 與 IG 共用） | PAGE，26 scope（含 pages_manage_posts、instagram_content_publish） | `expires_at=0` 不過期；**data access 2027-03-21** | hermes cron 02:30 `fb_token_tool.py check`，剩 14／3 天告警；到期前需使用者重新授權（`install`） |
-| IG 發布 | 同上 Page token（IG 帳號 meuliu2001） | 同上 | 同上 |
+| IG 發布 | 同上 Page token（IG 帳號 <IG帳號>） | 同上 | 同上 |
 | Threads token（`~/.threads_token`，a1） | 長效 60 天 | 2026-12-23 refresh 後 **2027-02-21**（meta：`.threads_token.meta`） | a1 `cred_watch.py` 每日 02:45：剩 <21 天自動 refresh、失敗或 <7 天告警；舊檔 `.threads_token.bak-20261223`、`.bak` |
 | YouTube OAuth（`~/.yt_oauth.json`，a1） | refresh token，應用程式 In production，scope upload＋readonly | 無固定到期（六個月未使用或被撤銷才失效） | `cred_watch.py` 每日實際 refresh，`invalid_grant` 即告警 |
 | GitHub PAT（hermes `~/.env` `Github_API_key`、站台 repo remote） | classic PAT（ghp_） | 無到期日（API 標頭無 expiration） | `cred_probe.py` 每日活性；若日後出現到期標頭會 WARN |

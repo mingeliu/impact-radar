@@ -52,6 +52,8 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 - **深度版 v2**：例外或結構檢查失敗 → `build_deep_html_legacy`；trend 頁建置例外 → 只略過 trend 頁。
 - **新趨勢 raw fallback**：分析檔含「O2 無回應／由系統直接撰寫」或 <3000 bytes → 影音產線不出片（見 §3.4）。
 
+> 模型政策：本專案不限制中國大陸產品／模型（使用者明示例外），配音口音除外。
+
 ## 3. 後來新增（2026-12）
 
 ### 3.1 影音產線（本機 `~/work/impact-radar-video/`）
@@ -69,7 +71,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 - 開關：`~/.hermes/gate_pick_off`、`gate_off`、`tw_sources_off` 檔，或環境變數 `GATE_PICK=0`／`GATE=0`／`TW_SRC=0`。
 - **近 7 天同題去重（2026-12-30）**：排序前先剔除前 7 天已上線的題目（同 GitHub repo、同網址或同標題；不做語意比對），由下一候選補位；沒有候選就不產稿、不重發。歷史讀 `new_trend_analysis/<日期>/01_raw_*.txt`（發佈器與影片各自會選的檔；fallback／不足 3000 bytes 不算）。人工注入檔與 `--analyze-only`／`--kb` 指定題不受限。測試 `python3 -I video/tools/test_trend_dedup.py`。
 - **cron 執行的是 `~/.hermes/scripts/new_trend_collector.py`（repo `hermes-scripts/`）**，經 `new_trend_collector.sh` 呼叫。`my_knowledge_vault/scripts/` 同名檔（repo `vault-scripts/`）沒有任何排程使用（缺 `llm_guard` 備援），不要改它。2026-12-30 前本節寫反，去重與閘門因此從未在正式排程生效。
-- 目前狀態（2026-12-30）：去重與影子紀錄啟用；**排序選題與台灣來源關閉**（hermes `~/.hermes/gate_pick_off`、`tw_sources_off`），仍是隨機挑選。要啟用刪掉對應檔案即可。
+- 目前狀態（2026-12-30）：去重、**排序選題、台灣來源**皆啟用；閘門分數門檻仍是影子模式（只記錄、不擋）。停用：`touch ~/.hermes/gate_pick_off`（回隨機）、`tw_sources_off`（停台灣來源）。
 - 兩支 `.sh` wrapper（collector、publisher）會轉傳參數；乾跑用 `python3 ~/.hermes/scripts/new_trend_collector.py --dry-run`。
 
 ### 3.3 深度版 v2 與新趨勢頁
@@ -125,7 +127,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 05:30 | 本機 | 晨報影片只產製（`pipeline.py --no-publish`）：04_final 事件依 hermes 同規則去重後最多取 3 則，逐則 TTS＋渲染（每則約 20 分，共約 1 小時）。KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；第 n 則事件文字改標成 `I.` 存入 `out/KEY/04_final.txt`，下游程式不用改；單則失敗只 alert，不擋其他則 |
 | 06:30 | hermes | FB 主文（crontab `publish_fb.py`；沿用 03:00 網址、marker `fb_posted_main.txt` 防重複） |
 | 07:10／07:25／07:40 | 本機 | 第 1／2／3 則影音各自發布（`pipeline.py --publish-only --event N`，template `impact-radar-video-publish@N.service`）→ YT → FB Reels → 影音版動態貼文（連 YT）→ Threads → IG；marker 以 KEY 區分，互不影響 |
-| 04:00 | hermes | 新趨勢選題（去重後隨機＋影子紀錄）＋分析 |
+| 04:00 | hermes | 新趨勢選題（去重後依評分排序，含台灣來源）＋分析 |
 | 05:30 | hermes | 影子管線（對照） |
 | 12:45 | hermes | 新趨勢發佈（網頁上線→FB 摘要＋連結） |
 | 13:00 | hermes | 深度報告（v2） |
@@ -147,10 +149,10 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 項目 | 位置 |
 |---|---|
 | FB 粉專（智慧應用情報站）page id、長效 Page token、App secret | hermes `~/.env`（`FB_PAGE_ID`、`FB_ACCESS_TOKEN`、`FB_PAGE_ACCESS_TOKEN`、`FB_APP_SECRET`）；舊值備份 `~/.env.bak-20261220-newtoken`（含舊 token，權限 600） |
-| **憑證加密備份**（backup-vault → minge.bak 的 restic） | hermes 每日 02:50（stage 樹 `~/backup-stage`，`/usr/local/sbin/bvault-stage.sh`）、本機每日 02:30；範圍、還原與驗證紀錄見 `docs/CREDENTIALS.md`，暫存腳本見 `docs/backup/` |
+| **憑證加密備份**（backup-vault → <備份帳號> 的 restic） | hermes 每日 02:50（stage 樹 `~/backup-stage`，`/usr/local/sbin/bvault-stage.sh`）、本機每日 02:30；範圍、還原與驗證紀錄見 `docs/CREDENTIALS.md`，暫存腳本見 `docs/backup/` |
 | 本機暫存來源檔（安裝後建議刪除） | `~/.fb_page_token_new`、`~/.fb_app_secret`（本機 claude-a1，600） |
-| IG（@meuliu2001，已綁粉專） | 無獨立 token，用上列粉專 token；IG business id 以 `GET /{page-id}?fields=instagram_business_account` 查得 |
-| Threads（@meuliu2001） | 本機 `~/.threads_token`（600；2026-12-20 曾因操作失誤印入對話，已建議重發） |
+| IG（@<IG帳號>，已綁粉專） | 無獨立 token，用上列粉專 token；IG business id 以 `GET /{page-id}?fields=instagram_business_account` 查得 |
+| Threads（@<IG帳號>） | 本機 `~/.threads_token`（600；2026-12-20 曾因操作失誤印入對話，已建議重發） |
 | YouTube | 本機 `~/.yt_oauth.json`（600；授權腳本 `yt_auth_url.py`／`yt_auth_exchange.py`） |
 | GitHub（推站台、media 分支） | 本機 `gh auth`（`~/.config/gh/hosts.yml`）；hermes 站台 repo 的 git remote URL 內嵌認證（`site/.git/config`，值不寫） |
 | Telegram 告警 | hermes `~/.env`／`~/.hermes/.env`（`TELEGRAM_*`） |
