@@ -14,4 +14,16 @@ assert P.judge(105, 100, 25, 25) == '平' and P.judge(89, 100, 25, 25) == '提�
 assert '樣本不足（1／15 對）' in P.summary(rows, pend)
 bad = [dict(result='提問負', question_replies='0', video_replies='0')] * 15
 assert '建議停提問文' in P.summary(bad, []) and '續跑' in P.summary([dict(bad[0], result='提問勝')] * 15, [])
+d = tempfile.mkdtemp()
+def w(name, head, lines): open(f'{d}/{name}', 'w', encoding='utf-8').write('\n'.join([head] + lines) + '\n')
+w('posts.csv', 'key,platform,type,permalink', ['2099-02-01,threads,video_post,u/v1', '2099-02-01,threads,question_post,u/q1',
+  '2099-02-01-trend,threads,video_post,u/v2', '2099-02-02,threads,video_post,u/v3', '2099-02-01,youtube,video_post,u/x', '2026-12-01,threads,video_post,u/v0'])
+w('threads_posts.csv', 'post_id,at,media_type,is_question,permalink', ['v1,2099-02-01T07:12:00+08:00,VIDEO,0,u/v1', 'q1,2099-02-01T07:12:15+08:00,TEXT_POST,1,u/q1',
+  'v2,2099-02-01T06:09:41+00:00,VIDEO,0,u/v2', 'q2,2099-02-01T14:09:55+08:00,TEXT_POST,1,u/q2',
+  'v3,2099-02-02T07:12:00+08:00,VIDEO,0,u/v3', 'q3,2099-02-02T09:00:00+08:00,TEXT_POST,1,u/q3',
+  'v0,2026-12-01T07:12:00+08:00,VIDEO,0,u/v0', 'q0,2026-12-01T07:12:05+08:00,TEXT_POST,1,u/q0'])
+got = P.csv_pairs(d)
+assert got == [('2099-02-01', m('q1', '2099-02-01 07:12:15'), m('v1', '2099-02-01 07:12:00')),
+               ('2099-02-01-trend', m('q2', '2099-02-01 14:09:55'), m('v2', '2099-02-01 14:09:41'))], got
+assert P.csv_pairs(tempfile.mkdtemp()) == []
 print('OK')

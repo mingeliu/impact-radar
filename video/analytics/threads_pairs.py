@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Threads 提問文判定（2026-12-28 起，取代「提問／平述 7 天倍率」）：同一 key 的提問文對影片貼文，各在發後滿 24 小時讀一次觀看與回覆。
-每小時跑；只有某一對剛滿 24 小時才呼叫 API；讀到即凍結寫入 threads_pairs.csv。超過 36 小時才第一次讀到的標「逾時」不列入勝負。唯讀。
+每小時跑；只有某一對剛滿 24 小時才呼叫 API；state/ 的 marker 不在時由 posts.csv＋threads_posts.csv 補配對（2026-12-30）；讀到即凍結寫入 threads_pairs.csv。超過 36 小時才第一次讀到的標「逾時」不列入勝負。唯讀。
 判定：提問文觀看比影片高 >10%＝勝、低 >10%＝負、其餘平。滿 15 對後：勝場 <50% 且回覆未多於影片 → 建議停提問文。
 用法: threads_pairs.py"""
 import importlib.util as _iu, os as _os
@@ -12,19 +12,39 @@ A = os.path.dirname(os.path.abspath(__file__))
 BASES = (os.path.expanduser('~/work/impact-radar-video'), os.path.expanduser('~/work/trend-video-sched'))
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 DUE_H, LATE_H, MARGIN, MIN_PAIRS = 24, 36, 0.10, 15
+SINCE, Q_GAP_S = '2026-12-28', 120   # 提問文起用日；posts.csv 缺提問列時，影片貼文後幾秒內的提問文字貼算同一對
 COLS = ['key', 'question_id', 'video_id', 'question_at', 'video_at', 'read_at', 'question_age_h', 'video_age_h',
         'question_views', 'video_views', 'question_replies', 'video_replies', 'result']
 
 
+def csv_pairs(data=None):
+    """state/ 遺失時的第二來源（2026-12-28 晚產線目錄消失，當天 4 對的 marker 沒了）：格式同 markers()。"""
+    data = data or A
+    posts = load(f'{data}/threads_posts.csv'); by_link = {p['permalink']: p for p in posts}
+    rows = [r for r in load(f'{data}/posts.csv') if r['platform'] == 'threads' and r['key'] >= SINCE]
+    asked = {r['key']: by_link.get(r['permalink']) for r in rows if r['type'] == 'question_post'}
+    when = lambda p: datetime.datetime.fromisoformat(p['at']).astimezone(TZ)
+    mark = lambda p: dict(id=p['post_id'], at=f'{when(p):%F %T}')
+    out = []
+    for r in rows:
+        v = by_link.get(r['permalink']) if r['type'] == 'video_post' else None
+        if not v: continue
+        q = asked.get(r['key']) or next((p for p in posts if p['is_question'] == '1' and p['media_type'] == 'TEXT_POST'
+                                         and 0 <= (when(p) - when(v)).total_seconds() <= Q_GAP_S), None)
+        if q: out.append((r['key'], mark(q), mark(v)))
+    return out
+
+
 def markers():
-    """[(key, 提問文 marker, 影片貼文 marker)]；兩者都有才成一對"""
+    """[(key, 提問文 marker, 影片貼文 marker)]；兩者都有才成一對。state/ 優先，缺的 key 由 CSV 補"""
     out = []
     for base in BASES:
         for q in sorted(glob.glob(f'{base}/state/*.threads_q.json')):
             key = os.path.basename(q)[:-len('.threads_q.json')]
             try: out.append((key, json.load(open(q, encoding='utf-8')), json.load(open(f'{base}/state/{key}.threads.json', encoding='utf-8'))))
             except (OSError, ValueError): pass
-    return out
+    have = {k for k, _, _ in out}
+    return out + [x for x in csv_pairs() if x[0] not in have]
 
 
 def age_h(at, now):

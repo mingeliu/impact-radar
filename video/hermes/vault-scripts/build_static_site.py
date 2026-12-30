@@ -319,6 +319,7 @@ def parse_report(text: str, date_str: str) -> dict:
         else:
             # 多行格式解析
             parse_multi_line_format(current_event, lines[1:])
+        drop_cross_listed(current_event)
         
         # 2026-12-10：FB鉤子只給 FB 主文，不進網頁摘要（解析後才移除，避免改變下方 500 字分支）
         current_event['summary'] = re.sub(r'FB鉤子：[^\n]*?(?:\s*摘要：|\n|$)', '', current_event['summary']).strip()
@@ -443,11 +444,27 @@ def parse_multi_line_format(event: dict, lines: list):
                 event['harms'].append(stock)
 
 
+def _section_pattern(marker: str) -> str:
+    """段落標題＝「標記：」或整行只有標記。冒號不可省：2026-12-30 鉤子「受益受害股一次看」被當成受害股段落起點，受害表混入整份受益名單。"""
+    note = r'(?:[（(][^（）()\n]*[）)])?'   # 舊格式「受益股（正面）：」
+    return rf'(?m)(?:{marker}{note}[ \t]*[：:]|^[ \t]*{marker}{note}[ \t]*$)'
+
+
+def drop_cross_listed(event: dict):
+    """同一事件內同一代號不得同時在受益與受害（解析後的最後一道；文字層另有 dedup_cross_listed，取捨規則相同）。"""
+    ben, harm = event.get('benefits', []), event.get('harms', [])
+    for code in sorted({s['code'] for s in ben} & {s['code'] for s in harm}):
+        drop_harm = any(s['code'] != code for s in harm) or not any(s['code'] != code for s in ben)
+        side = harm if drop_harm else ben
+        side[:] = [s for s in side if s['code'] != code]
+        print(f"⚠️ 代號 {code} 同時列受益與受害，已移除{'受害' if drop_harm else '受益'}側：{event.get('title', '')[:30]}")
+
+
 def extract_section(text: str, start_marker: str, end_markers: list) -> str:
     """從文本中提取某個標記之後、下一個標記之前的內容"""
     import re
     # 找開始標記（支援全形/半形冒號）
-    start_pattern = start_marker + r'[：:]?'
+    start_pattern = _section_pattern(start_marker)
     start_match = re.search(start_pattern, text)
     if not start_match:
         return ''
@@ -457,7 +474,7 @@ def extract_section(text: str, start_marker: str, end_markers: list) -> str:
     # 找結束標記
     end_pos = len(text)
     for end_marker in end_markers:
-        end_pattern = end_marker + r'[：:]?'
+        end_pattern = _section_pattern(end_marker)
         end_match = re.search(end_pattern, text[start_pos:])
         if end_match:
             end_pos = min(end_pos, start_pos + end_match.start())
@@ -479,7 +496,7 @@ def parse_stocks(text: str, stock_list: list):
         if not entry:
             continue
         # 也處理數字編號格式：1. 台積電 2330：理由
-        entry = re.sub(r'^\d+\.\s*', '', entry)
+        entry = re.sub(r'^(?:[-*]\s+|\d+\.\s*)', '', entry)   # 段落第一行的「- 」前面沒有換行，上面切不掉
         # 每個 entry 格式：名稱 代號 (現價...)：理由
         m = re.match(r'([\u4e00-\u9fa5A-Za-z0-9\-－]{2,14})\s+(\d{4,5})\s*(?:\(現價\s*NT\s*[:$]?\s*([\d\.]+)\))?\s*[:：]\s*(.+)', entry)
         if m:
