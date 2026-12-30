@@ -16,7 +16,8 @@
 ## 2026-12-30 新趨勢近 7 天同題去重（task_c5f1e8113efb）
 - **根因**：`trending_topics.json` 只留 20 筆，被擠掉的題目失去 `analyzed` 標記，下次收集又當新題（qwen-code 12-26／28、GLM-4.5 12-24／27、Sentinel 12-22／29）。
 - **做法**：`new_trend_collector.py`（`vault-scripts/`）挑題前比對前 7 天定稿檔；規則見 `ARCHITECTURE.md` §3.2。排程、發佈器、影片、注入檔未改。
-- 測試 `python3 -I video/tools/test_trend_dedup.py`（15 項）。部署與備份見下行；還原 `python3 video/tools/hermes_deploy.py rollback <時間戳>`。
+- 測試 `python3 -I video/tools/test_trend_dedup.py`（15 項）。已部署 hermes（24 檔 SYNC），還原 `python3 video/tools/hermes_deploy.py rollback 20261230-094741`。
+- 實機 `--dry-run`（09:48）剔除 GLM-4.5、qwen-code、tabby；pool 與 12-30 定稿檔 sha256 前後一致。
 - 待驗：12-31 04:00 首次真實排程（log 應有 `[去重] 剔除` 或正常選題）。
 - 限制：換標題、換網址的同一事件擋不到。
 
