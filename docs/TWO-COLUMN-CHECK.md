@@ -56,4 +56,5 @@
 - `1` 已發（`first_comment_id` 為憑證）；`0` 流程上線後該發而沒有憑證；`未上線` 12-26 前的 FB 貼文（2026-12-30 Graph 唯讀實查 30 則，皆無本粉專留言，無法回補）；`不適用` 非 FB（產線不發首則留言）；`—` 取不到。
 ### 寫入時點
 - 完整收數仍是 23:40。`impact-radar-verify@.service`（晨報 08:10、新趨勢 15:05）結束後以 `ExecStopPost` 跑 `collect.py --posts-only`：只更新 `posts.csv` 並同步 llm-wiki；失敗會使單元失敗並告警。
+- 2026-12-30 下午起 `--posts-only` 也寫 `threads_posts.csv`、`clicks_long.csv`，並重算 `outcomes_daily.csv` 既有各日的下載數（原本三者只在 23:40 寫）。兩檔每日更新三次：約 08:10、15:05、23:40；不是即時，兩次之間的點擊與觀看看不到。任一來源取不到會保留舊檔、單元失敗並告警。測試 `video/analytics/test_posts_only.py`。
 - 測試：`python3 -I video/tools/test_attribution.py`、`node video/tools/test_click_worker.mjs`。

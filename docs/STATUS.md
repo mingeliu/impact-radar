@@ -13,6 +13,12 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 下午資料同步落後＋大字卡截半（task_68e3cac1158a，全權授權；claude-a1 已部署）
+- **同步根因**：`threads_posts.csv`、`clicks_long.csv` 只在 23:40 完整收數寫入，查核後的 `--posts-only` 只寫 `posts.csv`。現在三檔都寫（08:10／15:05／23:40）；15:18 手動跑一次補齊（threads 今日 8 列、clicks 含下午段），llm-wiki `3786c13b`。
+- **大字卡根因**：退路取字幕段前 6 字（「我判斷這條」「AI智慧」「Mistra」）。改為 pick_kw 詞組，否則整個子句分行縮字；看板版只收完整子句。長子句卡片與字幕內容重疊較多。
+- 驗證：`test_card_word.py`、新增 `test_posts_only.py` 與既有測試全過；線上渲染器用 12-29 趨勢、12-29 e3（看板）、12-30 e2（A）既有配音重出抽幀看過（未發布）。回復：`~/work/backups/sync-fix-20261230/`。
+- **未驗證**：08:10／15:05 單元實際觸發新步驟（明日首次）、12-31 晨報實際產出的大字卡。
+
 ## 2026-12-30 AI 揭露行下移（task_2dae100434f4，使用者截圖指正；claude-a1 已部署）
 - 直式三版型（晨報 A/B、看板、新趨勢 RT）揭露行由 y1420–1478 移到 y1600–1655（下方空白 442→265px），40→38px（390px 寬手機約 13.7px）；常數 `redesign.FOOT`。配音、字幕、其他版面未改。
 - 驗證：`video/tools/test_foot_pos.py`（舊版 4 版面皆 FAIL、新版皆 OK）；線上程式用今日既有配音重出三支片抽幀看過（未發布）；截圖與報告 `~/work/reviews/disclosure-pos-20261230*`。
@@ -32,7 +38,7 @@
 - 上架後檢視 `post_check.py`（晨報／新趨勢／長片發布後自動跑），SOP `POST-PUBLISH-CHECK.md`；紀錄 `~/work/analytics/post-check/`。
 - 驗證：`python3 -B video/tools/test_subtitle_post_check.py` 與既有測試全過；線上程式走正式入口出三支片（未發布）。回復：claude-a1 `~/work/backups/subtitle-rhythm-20261230/`（另移走 `subtext.py`、`post_check.py`）。
 - **未驗證**：今日 14:00 新趨勢首次真實排程（含發布後檢視，15:05 查核會帶出結果）、12-31 晨報三支、週末長片；Telegram 告警沒有實發測試（只確認 hermes 端函式可呼叫，行為測試用替身）。
-- 未處理：中段大字卡仍有既有的詞組截半（如「我判斷這條」「AI智慧」）；片頭大標保留標點。
+- 中段大字卡詞組截半已於同日下午修復（見最上節）；片頭大標保留標點。
 - 今日三支晨報在部署前已發，沒有檢視紀錄（15:05／週報顯示 WARN 屬正常）。
 
 ## 2026-12-30 追蹤鉤子＋標題公式（task_b96ec4385f69，使用者核准；claude-a1 已部署、hermes 24 檔 SYNC）

@@ -45,25 +45,27 @@ def weak_word(w):
     return bool(re.fullmatch(r'[A-Za-z]{1,3}|第[一二三四五六七八九]維度|一點', w.strip()))
 
 def card_word(line, txt, off=0):
-    """關鍵詞（≤6 字）：先以整句 pick_kw（數字單位／英文代號／固定詞組），取落在本段範圍內者；沒有就取該句第一個；再沒有取最短完整子句（不在詞中間截斷）。"""
+    """關鍵詞卡文字：先以整句 pick_kw（數字單位／英文代號／固定詞組，≤6 字），取落在本段範圍內者；沒有就取該句第一個；
+    再沒有就顯示本段所在的完整子句（長的由 kwbig 分行縮字）。不取字幕段開頭幾個字，那會把詞組截半（「我判斷這條」「AI智慧」）。"""
     sp = HF.pick_kw(line, limit=3) if line else []
     sp = [(a, b) for a, b in sp if b - a <= 6 and not weak_word(line[a:b])]
     inseg = [x for x in sp if off <= x[0] < off + len(txt)]
     pick = (inseg or sp or [None])[0]
     if pick: return line[pick[0]:pick[1]]
-    cl = [x for x in re.split(r'[，。；：]', line) if 2 <= len(x) <= 8 and not weak_word(x)]
-    if cl: return min(cl, key=len)
-    body = re.sub(r'^第[一二三四五六七八九]維度[，：、]?', '', txt) or txt
-    out = ''
-    for t in O.tokens(body):
-        if len(out + t) > 6 or (len(out) >= 2 and t.startswith(JOIN)): break
-        out += t
-    return out.rstrip('與和及跟的') or body[:6]
+    best = None
+    for m in re.finditer(r'[^，。；：、？！]+', line or txt):
+        c = m.group(0).strip()
+        if len(c) < 2 or weak_word(c): continue
+        overlap = min(m.end(), off + len(txt)) - max(m.start(), off)   # 與本段重疊最多的子句
+        if best is None or overlap > best[0]: best = (overlap, c)
+    return best[1] if best else txt.strip('，。；：、？！ ')
 
 def kwbig(t):
-    """關鍵詞大字卡：超過 7 字就縮字，避免折出一兩個字的孤行。"""
-    size = f' style="font-size:{int(800 / len(t))}px;white-space:nowrap"' if len(t) > 7 and not re.search(r'[A-Za-z0-9]', t) else ''
-    return f'<div class="kwbig"{size}>{html.escape(t)}</div>'
+    """關鍵詞大字卡：超過 7 字就縮字；超過 9 字按詞分行（不拆詞、不折出一兩個字的孤行）。"""
+    if len(t) <= 7: return f'<div class="kwbig">{html.escape(t)}</div>'
+    rows = ST.wrap(t, 9) if len(t) > 9 else [t]
+    size = min(ST.numsize(r, 800, 114) for r in rows)
+    return f'<div class="kwbig" style="font-size:{size}px;white-space:nowrap">{"<br>".join(map(html.escape, rows))}</div>'
 
 def follow_split(line):
     try:

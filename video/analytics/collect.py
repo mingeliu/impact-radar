@@ -2,7 +2,7 @@
 """每日數據迴圈（2026-12-26）：唯讀抓 YT／FB／IG／Threads 逐支指標 → data/YYYY-MM-DD.json 快照 ＋ metrics_long.csv（長表）＋ experiments.jsonl（每 key 一筆實驗紀錄，只寫一次）。
 來源：YT＝videos.list（state/*.yt.json）；FB／IG＝ssh hermes 執行 ~/video_publish/metrics_fb_ig.py（token 只在 hermes）；Threads＝本機 token。官方 API、不互動他人、不印 token。
 最後把 clicks_long.csv／posts.csv／threads_posts.csv 同步到 llm-wiki（sync_wiki.py）。
---posts-only：只更新 posts.csv（含首則留言憑證）並同步，不寫指標／快照／B 欄；晨報與新趨勢查核單元結束後跑，當批當天就看得到。
+--posts-only：更新 posts.csv（含首則留言憑證）、threads_posts.csv、clicks_long.csv（並重算既有 B 欄下載數）後同步，不寫指標／快照；晨報 08:10 與新趨勢 15:05 查核單元結束後跑，當批當天就看得到。
 用法: collect.py [--no-fbig] [--no-wiki] [--posts-only]"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
@@ -191,6 +191,13 @@ def clicks():
         r = json.load(urllib.request.urlopen(urllib.request.Request('https://impact-radar.mingeliu.workers.dev/_stats?' + urllib.parse.urlencode(dict(t=t)), headers={'User-Agent': 'impact-radar-analytics/1.0'}), timeout=30))
         return r.get('rows', [])
     except Exception as e: print('點擊計數 Worker 未就緒', type(e).__name__); return []
+def write_clicks():
+    """clicks_long.csv 全量重寫；讀不到回 []、保留舊檔。"""
+    ck = clicks()
+    if ck:
+        with open(f'{A}/clicks_long.csv', 'w', newline='') as f:
+            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n', 'topic']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n'], r.get('topic', '')] for r in ck])
+    return ck
 def experiment(k, v, yt):
     base = v['base']; meta = {}
     try: meta = json.load(open(f"{base}/out/{k}/meta.json", encoding='utf-8'))
@@ -212,9 +219,14 @@ def posts_only():
     PROBE = {} if '--no-fbig' in sys.argv else TC.fb_ig_probe()[0]
     n = posts_table(K, snap, fbig)
     print(f'posts.csv {n} 列')
+    th_n = threads_posts(snap); ck = write_clicks()   # 2026-12-30 這兩檔原本只有 23:40 寫，查核時點看不到當天
+    if ck: TC.refresh_downloads()
+    print(f'threads_posts.csv {th_n} 列，clicks_long.csv {len(ck)} 列')
     if '--no-wiki' not in sys.argv:
         import sync_wiki; sync_wiki.sync_or_alert(A)
-    if not (fbig or '--no-fbig' in sys.argv): sys.exit('FB/IG 取不到，當批 FB／IG 列未寫入')   # 讓單元失敗告警
+    bad = [m for m, fail in (('FB/IG 取不到，當批 FB／IG 列未寫入', not (fbig or '--no-fbig' in sys.argv)),
+                             ('Threads 貼文成效取不到，threads_posts.csv 未更新', not th_n), ('點擊計數讀不到，clicks_long.csv 未更新', not ck)) if fail]
+    if bad: sys.exit('；'.join(bad))   # 讓單元失敗告警（能寫的已寫、已同步）
 
 def main():
     if '--posts-only' in sys.argv: return posts_only()
@@ -259,10 +271,7 @@ def main():
         for plat, d in acc.items():
             for m, val in (d or {}).items():
                 if isinstance(val, (int, float)): w.writerow([TODAY, '_account', plat, m, val])
-    ck = clicks()
-    if ck:
-        with open(f'{A}/clicks_long.csv', 'w', newline='') as f:
-            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n', 'topic']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n'], r.get('topic', '')] for r in ck])
+    ck = write_clicks()
     try:   # 兩欄檢核 B 欄：每日入庫 outcomes_daily.csv（唯讀量測；任何一項失敗只標未量測，不影響其他）
         _ok = PROBE_OK; yn = TC.yt_comments(K, TODAY); tn = TC.threads_replies(TODAY)
         row = TC.build_B(TODAY, K, _ok, PROBE, yn, tn)
