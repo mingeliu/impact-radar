@@ -6,8 +6,8 @@
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location("cli_guard", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "cli_guard.py")); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == "__main__": _g.guard(__doc__, flags={"--dry-run", "--analyze-only", "--kb"}, pos=(0, 3))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
-import urllib.request, json, ssl, re, os
-from datetime import datetime
+import urllib.request, json, ssl, re, os, glob
+from datetime import datetime, timedelta
 
 CTX = ssl.create_default_context()  # 2026-12-29：恢復憑證與主機名驗證
 
@@ -242,6 +242,58 @@ def arxiv_cs():
     except:
         pass
     return topics
+
+# ── 近 7 天同題去重（2026-12-30） ────────────────────────────────────────────
+# 歷史以定稿檔為準（pool 只留 20 筆，被擠掉的題目會失去 analyzed 標記而重選）。
+# 只擋自動挑題；人工放進當日目錄的注入檔、--analyze-only／--kb 指定題不經過這裡。
+ARCHIVE_DIR = os.path.expanduser("~/my_knowledge_vault/new_trend_analysis")
+RECENT_DAYS = 7
+
+def topic_keys(name, url):
+    """同題判定鍵：GitHub repo、網址、標題，任一相同即視為同題。不做語意比對。"""
+    keys = set()
+    name = " ".join((name or "").split()).casefold()
+    name = re.sub(r"^show hn:\s*", "", name)
+    if name:
+        keys.add("name:" + name)
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", name):
+        keys.add("gh:" + name)
+    u = re.sub(r"^https?://(www\.)?", "", (url or "").strip().casefold()).split("#")[0].rstrip("/")
+    m = re.match(r"github\.com/([\w.-]+)/([\w.-]+)", u)
+    if m:
+        keys.add("gh:" + m.group(1) + "/" + re.sub(r"\.git$", "", m.group(2)))
+    elif u and not u.startswith("arxiv.org/list/"):   # arXiv 各篇共用同一個清單頁網址
+        keys.add("url:" + u)
+    return keys
+
+def recent_published(today):
+    """前 RECENT_DAYS 天實際會上線的題目 → {鍵: 日期}。
+    每天取發佈器／網頁會選的檔（mtime 最新）與影片會選的檔（檔名最前）；fallback 或過短稿不算已發。"""
+    seen = {}
+    day0 = datetime.strptime(today, "%Y-%m-%d")
+    for n in range(1, RECENT_DAYS + 1):
+        day = (day0 - timedelta(days=n)).strftime("%Y-%m-%d")
+        docs = {}
+        for path in glob.glob(os.path.join(ARCHIVE_DIR, day, "01_raw_*.txt")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                if len(text.encode()) >= 3000 and "O2 無回應" not in text and "由系統直接撰寫" not in text:
+                    docs[path] = (os.path.getmtime(path), text)
+            except (OSError, UnicodeError) as e:
+                print(f"[去重] 歷史檔讀取失敗（略過）: {path}: {e}")
+        if not docs:
+            continue
+        for path in {max(docs, key=lambda p: docs[p][0]), min(docs)}:
+            head = dict(re.findall(r"^# (主題|URL)：(.*)$", docs[path][1], re.M))
+            for k in topic_keys(head.get("主題"), head.get("URL")):
+                seen.setdefault(k, day)
+    return seen
+
+def recent_hit(topic, seen):
+    """回傳該題最近一次上線日期；沒有則 None。"""
+    days = [seen[k] for k in topic_keys(topic.get("name"), topic.get("url")) if k in seen]
+    return max(days) if days else None
 
 # ── 主程式 ───────────────────────────────────────────────────────────────────
 
@@ -510,9 +562,14 @@ def collect():
             t["analyzed_at"] = ""
         existing_pool[key] = t
 
-    # 湊滿 20 個未分析的主題（不斷追加，直到有 20 個 unanalyzed）
+    recent = recent_published(today)
+
+    def eligible(v):
+        return not v.get("analyzed", False) and not recent_hit(v, recent)
+
+    # 湊滿 20 個可選主題（未分析且近 7 天未上線）
     page = 1
-    while sum(1 for v in existing_pool.values() if not v.get("analyzed", False)) < 20:
+    while sum(1 for v in existing_pool.values() if eligible(v)) < 20:
         if page > 5:
             break  # 最多抓 5 頁保護
         # 取 GitHub trending 下一頁
@@ -540,10 +597,14 @@ def collect():
             break
         page += 1
 
-    # 湊滿 20 個後，隨機抽 1 個未分析的主題
-    unanalyzed = [v for v in existing_pool.values() if not v.get("analyzed", False)]
+    # 湊滿 20 個後，挑 1 個可選主題
+    for v in existing_pool.values():
+        hit = not v.get("analyzed", False) and recent_hit(v, recent)
+        if hit:
+            print(f"[去重] 剔除 {v.get('name','')[:60]}（{hit} 已上線，{RECENT_DAYS} 天內不重發）")
+    unanalyzed = [v for v in existing_pool.values() if eligible(v)]
     if not unanalyzed:
-        print("\n[收集器] 所有主題已分析完畢，跳過今日分析。")
+        print(f"\n[收集器] 沒有可選主題（皆已分析或近 {RECENT_DAYS} 天已上線），跳過今日分析，不重發舊題。")
         topics_20 = list(existing_pool.values())[:20]
     else:
         import random
@@ -582,7 +643,7 @@ def collect():
     with open(POOL_FILE, "w") as f:
         json.dump(pool, f, ensure_ascii=False, indent=2)
 
-    print(f"\n完成！Pool 內 {sum(1 for t in topics_20 if not t.get('analyzed', False))} 個未分析")
+    print(f"\n完成！Pool 內 {sum(1 for t in topics_20 if eligible(t))} 個可選")
 
     # 啟動背景分析（chosen 主題）
     if unanalyzed:

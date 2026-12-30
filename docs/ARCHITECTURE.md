@@ -67,6 +67,8 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 - 來源池：HN（存分數）＋台灣來源（`tw_trend_sources.py`：TechNews、iThome、Google News 6 組台灣查詢）。
 - 選題由隨機改為**排序**；`trend_gate.py` 規則式評分 `total = 0.35·台灣相關 + 0.35·鉤子 + 0.30·熱度`，**影子模式**（只記錄 `~/.hermes/gate_log/DATE.jsonl`，不擋發布；通過線 total≥50 且 hook≥30）。
 - 開關：`~/.hermes/gate_pick_off`、`gate_off`、`tw_sources_off` 檔，或環境變數 `GATE_PICK=0`／`GATE=0`／`TW_SRC=0`。
+- **近 7 天同題去重（2026-12-30）**：排序前先剔除前 7 天已上線的題目（同 GitHub repo、同網址或同標題；不做語意比對），由下一候選補位；沒有候選就不產稿、不重發。歷史讀 `new_trend_analysis/<日期>/01_raw_*.txt`（發佈器與影片各自會選的檔；fallback／不足 3000 bytes 不算）。人工注入檔與 `--analyze-only`／`--kb` 指定題不受限。測試 `python3 -I video/tools/test_trend_dedup.py`。
+- cron 執行的是 `my_knowledge_vault/scripts/new_trend_collector.py`（repo `vault-scripts/`）；`hermes-scripts/` 同名檔沒有排程使用，未加去重。
 
 ### 3.3 深度版 v2 與新趨勢頁
 - `deep_layout.py`（30 秒重點／傳導路徑／個股卡片／展開全文）、`trend_page.py`（`/trend/`、`/trend/DATE`，導覽列加「新趨勢」）；`build_static_site.py` 產出。
