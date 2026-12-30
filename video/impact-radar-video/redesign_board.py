@@ -225,7 +225,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .cta{{margin-top:22px;background:#ff8a1f;color:#0a1630;border-radius:20px;text-align:center;padding:10px}}.cta b{{display:block;font-size:72px}}.cta span{{font-size:48px;font-weight:700}}
 .sub{{top:1170px;height:220px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.92);border-top:6px solid #ff8a1f}}
 .sub p{{white-space:nowrap;font-size:64px;font-weight:700;line-height:1.36;text-align:center}}
-#foot{{top:1420px;text-align:center;font-size:40px;color:#e2e8f0}}
+#foot{{top:{R.FOOT['top']}px;text-align:center;font-size:{R.FOOT['size']}px;color:#e2e8f0}}
 '''
     doc = f'''<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>board {date}</title><style>{css}</style></head>

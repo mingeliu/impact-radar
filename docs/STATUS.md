@@ -13,6 +13,12 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 AI 揭露行下移（task_2dae100434f4，使用者截圖指正；claude-a1 已部署）
+- 直式三版型（晨報 A/B、看板、新趨勢 RT）揭露行由 y1420–1478 移到 y1600–1655（下方空白 442→265px），40→38px（390px 寬手機約 13.7px）；常數 `redesign.FOOT`。配音、字幕、其他版面未改。
+- 驗證：`video/tools/test_foot_pos.py`（舊版 4 版面皆 FAIL、新版皆 OK）；線上程式用今日既有配音重出三支片抽幀看過（未發布）；截圖與報告 `~/work/reviews/disclosure-pos-20261230*`。
+- **未驗證**：各平台 App 實機遮擋——新位置低於原假設的內容安全區底線 y1500，標題／說明較長時可能蓋到揭露行（各平台文案另有 AI 揭露）。
+- 今日 14:00 已發的新趨勢片與三支晨報仍是舊位置；自 12-31 05:30 產製起生效。回復：claude-a1 `~/work/backups/disclosure-pos-20261230/`。
+
 ## 2026-12-30 12-31 晨報人工事件注入：矽晶圓漲價鏈（task_437cfbc03755，全權授權；已部署 hermes）
 - 事件 `manual-20261231-silicon-wafer-price`「矽晶圓全尺寸漲價，台積電之後輪到它？」只在 12-31 生效、排第一則；今日 14:00 DRAM 影片未動，未發布、未改排程與程式。
 - hermes `manual_events.json` 與 repo 同雜湊（`eeb70405dff93300`）；備份 `~/.hermes/deploy_backup/20261230-133455-wafer/`。撤除：03:00 前刪掉該條目。

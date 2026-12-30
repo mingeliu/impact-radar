@@ -11,6 +11,9 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import hfvideo as HF, opusvideo as O, subtext as ST
 GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
+# 揭露行（晨報 A/B、看板、新趨勢 RT 共用）：貼近畫面底部、字幕帶（底 1400）之下。刻意低於 y1：原 1420 下方約 440px 全空、看起來浮在中下（使用者 2026-12-30 指正）。
+# 下方留 260px 給平台標題／說明列；各 App 實際遮擋高度未實測。38px 在 390px 寬手機約 13.7px（phone_check 門檻 13）。
+FOOT = dict(top=1600, size=38)
 NUMRX = HF.NUM
 
 def toks(text, keep=()):
@@ -256,7 +259,7 @@ html,body{{width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden;font-f
 .stk{{opacity:0}}
 .sub{{position:absolute;left:{SAFE['x0']}px;top:1150px;width:{SAFE['x1'] - SAFE['x0']}px;height:250px;display:flex;align-items:center;justify-content:center}}
 .sub p{{white-space:nowrap;background:{S['sub_bg']};color:#fff;font-size:64px;font-weight:700;line-height:1.36;padding:12px 20px;border-radius:18px;text-align:center;opacity:1}}
-#foot{{position:absolute;left:{SAFE['x0']}px;top:1420px;width:{SAFE['x1'] - SAFE['x0']}px;text-align:center;font-size:40px;color:{S['fg']};opacity:1}}
+#foot{{position:absolute;left:{SAFE['x0']}px;top:{FOOT['top']}px;width:{SAFE['x1'] - SAFE['x0']}px;text-align:center;font-size:{FOOT['size']}px;color:{S['fg']};opacity:1}}
 {css_variant}
 '''
     mas = f'<div id="mascot">{MASCOT}</div>' if variant == 'C' else ''

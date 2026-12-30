@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """新趨勢（14:00）專用版式 RT（2026-12-27）：沿用晨報 A 版（redesign.py）的大字卡引擎與手機可讀規格，但結構改為「鉤子＋四維度＋結尾」。
-手機 390px：字幕 64px（≥23px）、主標 ≥84px（≥30px）、維度章節 52px、頁尾 40px；字幕每行 ≤11 字；內容全在安全區 x60–940／y250–1500；-16 LUFS。
+手機 390px：字幕 64px（≥23px）、主標 ≥84px（≥30px）、維度章節 52px、頁尾揭露行位置／字級見 redesign.FOOT；字幕每行 ≤11 字；內容全在安全區 x60–940／y250–1500（揭露行例外，貼底）；-16 LUFS。
 介面：make(L, R, meta, wavd, tmp, WD, date) → 旁白總秒數；失敗丟例外（trend_video_daily 退回原版式）。"""
 import os, sys, re, json, wave, html, shutil, subprocess
 PROD = os.path.expanduser('~/work/impact-radar-video'); sys.path.insert(0, PROD)
@@ -90,7 +90,7 @@ html,body{{width:1080px;height:1920px;background:#0b1d3a;overflow:hidden;font-fa
 .kwsub{{font-size:56px;color:#f1f5f9;margin-top:34px;line-height:1.45}}
 .sub{{position:absolute;left:60px;top:1150px;width:880px;height:250px;display:flex;align-items:center;justify-content:center}}
 .sub p{{white-space:nowrap;background:rgba(0,0,0,.92);color:#fff;font-size:64px;font-weight:700;line-height:1.36;padding:12px 20px;border-radius:18px;text-align:center}}
-#foot{{position:absolute;left:60px;top:1420px;width:880px;text-align:center;font-size:40px;color:#fff}}
+#foot{{position:absolute;left:60px;top:{RD.FOOT['top']}px;width:880px;text-align:center;font-size:{RD.FOOT['size']}px;color:#fff}}
 '''
     doc = f'''<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>trend RT {date}</title><style>{CSS}</style></head>
