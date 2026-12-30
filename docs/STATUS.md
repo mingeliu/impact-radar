@@ -13,6 +13,14 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 受害股表誤列受益股＋Threads 配對空白（task_a889dcc79a83，已部署 hermes）
+- **受害股表**：`04_final.txt` 本身正確，錯在建站解析 `build_static_site.extract_section` 把冒號當可省略，FB 鉤子「受益受害股一次看」被當成受害股段落起點。改為標題必須帶冒號或獨立成行；另在 `parse_report` 加同股互斥（`drop_cross_listed`，取捨同 `dedup_cross_listed`）。文字層去重漏掉的原因：重複是建站時才產生的。
+- **歷史頁**：220 份報告新舊解析比對，18 天有變動（受害股混入受益股、同股兩列、舊格式漏列），已隨 12-30 重建一併更正（站台 `783078dd`）。影音／Threads／IG 文案與 FB 主文不受影響，未重發。
+- **手動重建注意**：直接跑 `build_static_site.py` 會把當日新趨勢頁提早生出來；本次推送前已還原 `trend/`、`sitemap.xml`，12:45 排程照常發布（提早生出的檔在 hermes `~/.hermes/deploy_backup/20261230-trend-early/`）。
+- **Threads 配對**：原定 12-29 07:50 首次凍結的是 12-28 的 4 對，但其 `state/` marker 隨目錄事故消失，且 12-28 21:50～12-29 08:50 腳本缺 `cli_guard.py` 崩潰。`threads_pairs.py` 改為 marker 缺的 key 由 `posts.csv`＋`threads_posts.csv` 補。
+- 補跑結果（12-30 09:10）：`threads_pairs.csv` 4 列，皆「逾時」（43～50 小時才讀到，不計勝負）。有效樣本 0；12-29 的對子應在 10:50／14:50 排程凍結（**尚未驗證**）。
+- 測試 `python3 video/tools/test_site_parse.py`（10 項）、`python3 -I video/analytics/test_threads_pairs.py`。備份 claude-a1 `~/work/backups/fix-20261230/`、hermes `~/.hermes/deploy_backup/20261230-091108/`。
+
 ## 2026-12-30 資產預算與當日頁誤報清理（task_5c8d2a5e4fb7，已部署 hermes、24 檔 SYNC）
 - **誤報一**：12-30 一般連動更新 218 檔、2.27MB 觸發 0.9MB 增量預算。預算來自已推翻的假說，已移除；改查整棵樹的三項風險（`.git` 未排除、單檔 ≥20 MiB、檔數 ≥18,000 或合計 ≥200 MiB）。仍只告警不擋 hermes 建站；本機 pre-push 會擋。
 - **誤報二**：「當日頁未更新」03:03:14 告警，Workers Build 03:03:11 才完成（commit 03:02:18）。原重試合計 50 秒，改為 180 秒（`global_impact_radar_unified.py`）。
