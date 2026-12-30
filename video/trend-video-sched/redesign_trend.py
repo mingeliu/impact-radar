@@ -4,18 +4,18 @@
 介面：make(L, R, meta, wavd, tmp, WD, date) → 旁白總秒數；失敗丟例外（trend_video_daily 退回原版式）。"""
 import os, sys, re, json, wave, html, shutil, subprocess
 PROD = os.path.expanduser('~/work/impact-radar-video'); sys.path.insert(0, PROD)
-import redesign as RD, hfvideo as HF, opusvideo as O
+import redesign as RD, hfvideo as HF, opusvideo as O, subtext as ST
 GAP = 0.3; SAFE = RD.SAFE; ZH = '一二三四'
 
 def kwof(line, txt, off):
     return RD.card_word(line, txt, off)   # 與晨報同一套選詞（不單獨顯示 AI／IC／第N維度）
 
-def build(L, R, meta, wav_dir, outdir, date):
+def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
     os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
-    pcm, durs = b'', []
+    pcm, durs, voice, gp = b'', [], [], ST.gaps(L, rhythm)
     for k in range(len(L)):
         w = wave.open(f'{wav_dir}/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
-        d = w.readframes(w.getnframes()); pcm += d + b'\0\0' * int(16000 * GAP); durs.append(len(d) / 2 / 16000 + GAP)
+        d = w.readframes(w.getnframes()); voice.append(d); pcm += d + b'\0\0' * int(16000 * gp[k]); durs.append(len(d) / 2 / 16000 + gp[k])
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
     st = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
@@ -24,25 +24,38 @@ def build(L, R, meta, wav_dir, outdir, date):
     for ci, (a, b) in enumerate(chs):
         for k in range(a, b + 1): chap_of[k] = ci
     tl = []; T = tl.append; subs = ''; stage = ''; nseg = 0; bi = 0
+    cues = []
     for k, l in enumerate(L):
         head, tail = RD.follow_split(l) if k == disc else (l, '')
-        segs = RD.seg_text(head) + (RD.seg_text(tail) if tail else []); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = st[k]; avail = durs[k] - GAP; off = 0
-        for s in segs:
-            txt = ''.join(s); share = len(txt) / tot * avail
-            last = bool(tail) and s is segs[-1]; shown = TOTAL - t0 if last else share   # 追蹤句停到片尾格
-            subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="5"><p>{"<br>".join(RD.esc(x) for x in s)}</p></div>'
+        hs = ST.segments(head, (), rhythm); ts = ST.segments(tail, (), rhythm) if tail else []
+        segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
+        if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
+        for n, (s, (rel, share)) in enumerate(zip(segs, times)):
+            t0 = st[k] + rel
+            shown = TOTAL - t0 if tail and n == len(segs) - 1 else share   # 追蹤句停到片尾格
+            subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="5"><p>{ST.html_rows(s)}</p></div>'
             if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
-            if k == hook: inner = None
-            elif tail and txt in tail: inner = RD.follow_card(tail)
+            cues.append((t0, shown, ST.show(s), k)); nseg += 1
+        if k == hook: continue
+        if rhythm == 'v2':
+            vb = ST.beats(hs, times[:len(hs)], k == disc) + ST.beats(ts, times[len(hs):], True)
+        else:
+            vb = [(rel, share, ''.join(s), None) for s, (rel, share) in zip(segs, times)]
+        off = 0
+        for n, (rel, share, txt, num) in enumerate(vb):
+            t0 = st[k] + rel
+            last = bool(tail) and n == len(vb) - 1; shown = TOTAL - t0 if last else share
+            if tail and txt in tail: inner = RD.follow_card(tail)
             elif k == disc: inner = '<div class="kwbig" style="font-size:108px;white-space:nowrap">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
+            elif num: inner = f'<div class="kwbig num" style="font-size:{ST.numsize(num)}px;white-space:nowrap">{RD.esc(num)}</div>'
             else: inner = RD.kwbig(kwof(l, txt, off))
-            if inner:
-                stage += f'<div class="beat clip" id="b{bi}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi" id="b{bi}i">{inner}</div></div>'
-                T(f'tl.fromTo("#b{bi}i",{{opacity:0,x:80}},{{opacity:1,x:0,duration:0.3,ease:"power2.out"}},{t0:.2f});'); 
-                if not last: T(f'tl.to("#b{bi}i",{{opacity:0,duration:0.15}},{t0 + share - 0.17:.2f});')
-                if share > 3.6: T(f'tl.to("#b{bi}i",{{scale:1.06,duration:{share / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')
-                bi += 1
-            t0 += share; nseg += 1; off += len(txt)
+            stage += f'<div class="beat clip" id="b{bi}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi" id="b{bi}i">{inner}</div></div>'
+            T(f'tl.fromTo("#b{bi}i",{{opacity:0,x:80}},{{opacity:1,x:0,duration:0.3,ease:"power2.out"}},{t0:.2f});')
+            if num: T(f'tl.fromTo("#b{bi} .num",{{scale:1.35}},{{scale:1,duration:0.4,ease:"back.out(2)"}},{t0:.2f});')
+            if not last: T(f'tl.to("#b{bi}i",{{opacity:0,duration:0.15}},{t0 + share - 0.17:.2f});')
+            if share > 3.6: T(f'tl.to("#b{bi}i",{{scale:1.06,duration:{share / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')
+            bi += 1; off += len(txt)
+    ST.write_captions(outdir, L, cues, rhythm, TOTAL)
     # 鉤子（前 3+ 秒大字）：「新趨勢」標籤＋結論句＋「4 個維度」大數字
     h = re.sub(r'^(今日)?新趨勢[：:]', '', L[hook]).rstrip('。')
     fs, ls = O.fit(h, 880, 4 * 72 * 1.25, 84, 72, 1.25)
@@ -98,10 +111,14 @@ window.__timelines["root"] = tl;
     open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc); return TOTAL
 
 def make(L, R, meta, wavd, tmp, WD, date):
-    """build → 渲染 → -16 LUFS → 驗證（1080x1920、音視訊長度）→ 寫入 tmp。回傳旁白總秒數。"""
+    """build → 渲染 → -16 LUFS → 驗證（1080x1920、音視訊長度）→ 寫入 tmp。回傳旁白總秒數。節奏 v2 失敗退 v1。"""
+    return ST.attempt(lambda rhythm: _make(L, R, meta, wavd, tmp, WD, date, rhythm))
+
+def _make(L, R, meta, wavd, tmp, WD, date, rhythm):
     import pipeline as P
     hd = f'{WD}/hf_rt'; shutil.rmtree(hd, ignore_errors=True)
-    total = build(L, R, meta, wavd, hd, date)
+    total = build(L, R, meta, wavd, hd, date, rhythm)
+    if rhythm == 'v2' and total > 89: raise ValueError(f'v2 總長 {total:.1f}s 超過 FB Reels 上限')
     raw = RD.render(WD, date, 'T', hd)   # → WD/video_rdT.mp4
     RD.loud16(raw, tmp); bad = P.hf_validate(tmp, total)
     if bad: raise RuntimeError(f'成品驗證不過: {bad}')

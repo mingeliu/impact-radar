@@ -29,9 +29,11 @@ def build(lines, roles, meta, wav_dir, outdir, src_assets, style='01'):
     nxt = lambda k: ST[k + 1] if k + 1 < len(lines) else TOTAL
     at = lambda k, frac: ST[k] + 0.12 + frac * max(0.1, durs[k] - GAP - 0.2)
 
-    SW = 878; straps = {k: fit(l, SW, 5 * 58 * 1.3, 58, 54, 1.3) for k, l in enumerate(lines)}
-    for k, l in enumerate(lines):
+    import subtext as SUB; shown = [SUB.clean(l) for l in lines]   # 字幕不帶標點
+    SW = 878; straps = {k: fit(l, SW, 5 * 58 * 1.3, 58, 54, 1.3) for k, l in enumerate(shown)}
+    for k, l in enumerate(shown):
         if straps[k][0] < 54 or len(straps[k][1]) > 5 or ''.join(straps[k][1]).replace(' ', '') != re.sub(r'\s+', '', l): straps[k] = fit(l, SW, 400 - 40, 54, 40, 1.3)
+    SUB.write_captions(outdir, lines, [(ST[k], durs[k], straps[k][1], k) for k in range(len(lines))], 'v1', TOTAL)
     SH = max(250, min(400, max(len(v[1]) * round(v[0] * 1.3) for v in straps.values()) + 44))
     STOP = 1636 - SH; TABTOP = STOP - 56; AB = TABTOP - 40
 

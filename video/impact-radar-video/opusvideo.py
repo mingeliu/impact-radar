@@ -33,6 +33,21 @@ TOK = re.compile(NUM.pattern + r"|[A-Za-z0-9][A-Za-z0-9.,%$+/'_#&\-]*|.", re.S)
 _JB = {}
 DOMAIN_WORDS = ['承壓', '受惠', '受益', '受害', '訂單', '結構', '供應鏈', '伺服器', '散熱', '出貨', '營收', '獲利', '毛利', '先進封裝', '晶圓代工', '半導體', '晶片', '管制', '關稅', '貿易戰', '短期', '長期', '中期',
                 '衝擊', '轉型', '模型', '公司', '台廠', '業者', '市場', '預期', '庫存', '客戶', '議價', '算力', '雲端', '龍頭', '代工', '品牌', '設計', '服務', '需求', '拋售', '重挫', '大漲', '大跌', '下修', '上修', '不變', '改變', '轉變', '增加', '減少', '提升', '下滑', '成長', '維持', '持平', '大增', '暴增', '放緩', '加速', '擴大', '縮小', '調整', '壓力', '風險', '機會', '趨勢', '政策', '法案', '消息', '財報', '股價', '市值', '產能', '產業', '企業', '國際', '美國', '中國', '台灣', '全球', '資金', '投資', '成本', '價格', '競爭', '合作', '布局', '擴產', '減產', '受限', '放行', '禁令', '補貼', '重組', '整合', '分歧', '回升', '回落', '美中', '中美', '北京', '華府', '川普', '輝達', '台積電', '聯發科', '日月光', '日月光投控', '聯電', '南亞科', '緯穎', '廣達', '技嘉', '鴻海', '華碩', '宏碁']
+TW_WORDS = ['程式碼', '帳號', '金鑰', '地緣', '協力廠', '複製', '推動', '接下來', '場景', '雷達', '觀望', '合規', '供不應求', '上市櫃', '僅為', '排程', '系統廠', '全球衝擊雷達', '新趨勢', '出貨', '資安', '演進', '落地', '量產', '遞延', '製程']
+_T2S = None
+def simp(text):
+    """逐字繁轉簡（只給斷詞器看，字數不變）：jieba 詞典是簡體，繁體詞會被拆開（金／鑰、地／緣、程式／碼）。
+    對照表＝vendor/opencc/dictionary/TSCharacters.txt（opencc-python-reimplemented 0.1.7）；缺檔就原樣（fail-open）。"""
+    global _T2S
+    if _T2S is None:
+        _T2S = {}
+        try:
+            for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor/opencc/dictionary/TSCharacters.txt'), encoding='utf-8'):
+                k, v = l.rstrip('\n').split('\t')
+                if len(k) == 1: _T2S[ord(k)] = v.split()[0][0]
+        except Exception: pass
+    return text.translate(_T2S)
+
 def _jieba():
     """CJK 斷詞（2026-12-26）：避免『模／型』『伺服／器』『承／壓』被斷行拆開；jieba 在 vendor/，缺少就退回逐字（fail-open）。"""
     if 'j' not in _JB:
@@ -40,7 +55,7 @@ def _jieba():
             import sys as _s; _v = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor')
             if _v not in _s.path: _s.path.insert(0, _v)
             import jieba; jieba.setLogLevel(60)
-            for w in DOMAIN_WORDS: jieba.add_word(w, 3000)
+            for w in DOMAIN_WORDS + TW_WORDS: jieba.add_word(simp(w), 3000)
             _JB['j'] = jieba
         except Exception: _JB['j'] = None
     return _JB['j']
@@ -51,7 +66,11 @@ def tokens(text):
     out, run = [], ''
     def flush():
         nonlocal run
-        if run: out.extend(w for w in jb.cut(run, HMM=False) if w); run = ''
+        if run:
+            i = 0
+            for w in jb.cut(simp(run), HMM=False):   # 切點用簡體找，文字取原文
+                if w: out.append(run[i:i + len(w)]); i += len(w)
+            run = ''
     for t in raw:
         if len(t) == 1 and '\u4e00' <= t <= '\u9fff': run += t
         else: flush(); out.append(t)
@@ -216,9 +235,11 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
     # ---- 字幕條（strap）幾何：全片統一高度，字級目標 >=54px，依最長句決定高度（<=400）
     SW = 878; SFS_HI, SFS_LO = 58, 40
     straps = {}
-    for k, l in enumerate(lines): straps[k] = fit(l, SW, 5 * 58 * 1.3, SFS_HI, 54, 1.3)
-    for k, l in enumerate(lines):             # 54px 放不下（超過 5 行）才降級，仍保證全文（極端才加 …）
+    import subtext as SUB; shown = [SUB.clean(l) for l in lines]   # 字幕不帶標點
+    for k, l in enumerate(shown): straps[k] = fit(l, SW, 5 * 58 * 1.3, SFS_HI, 54, 1.3)
+    for k, l in enumerate(shown):             # 54px 放不下（超過 5 行）才降級，仍保證全文（極端才加 …）
         if straps[k][0] < 54 or len(straps[k][1]) > 5 or ''.join(straps[k][1]).replace(' ', '') != re.sub(r'\s+', '', l): straps[k] = fit(l, SW, 400 - 40, 54, SFS_LO, 1.3)
+    SUB.write_captions(outdir, lines, [(ST[k], durs[k], straps[k][1], k) for k in range(len(lines))], 'v1', TOTAL)
     SH = max(250, min(400, max(len(v[1]) * round(v[0] * 1.3) for v in straps.values()) + 44))
     STOP = 1636 - SH; TABTOP = STOP - 56; AB = TABTOP - 40; AT = 250
 
@@ -243,7 +264,7 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
     harm = names_of(lines[roles['harm']]) if roles['harm'] is not None else []
     jb = _jieba()
     if jb:
-        for _nm in ben + harm: jb.add_word(_nm, 8000)   # 個股名稱整詞不拆（『聯／電』『日月光投／控』）
+        for _nm in ben + harm: jb.add_word(simp(_nm), 8000)   # 個股名稱整詞不拆（『聯／電』『日月光投／控』）
     def kwtxt(k): return '・'.join(t for t, _, _ in kws(lines[k]))
     rd = [('事件', 'EVENT', kwtxt(sums[0]) if sums else trunc(ev['title'] or lines[0], 16))]
     if len(sums) > 1: rd.append(('衝擊', 'IMPACT', kwtxt(sums[1])))

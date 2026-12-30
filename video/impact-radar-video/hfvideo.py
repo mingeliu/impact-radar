@@ -66,6 +66,9 @@ def fit_font(text, width, maxh, lo=54, hi=96, lh=1.5):
     return lo
 
 
+import subtext as SUB
+
+
 def build(lines, wav_dir, date, final_text, outdir, src_assets):
     """寫 outdir/index.html、outdir/assets/*；回傳總秒數。"""
     roles = split_roles(lines)
@@ -85,12 +88,12 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
         out, pos = '', 0
         for kid, (a, b) in enumerate(pick_kw(text, skip=skip)):
             pu = text[b] if b < len(text) and text[b] in '，。、？；：！' else ''
-            out += html.escape(text[pos:a]) + f'<span style="white-space:nowrap"><span class="kw" id="kw{k}_{kid}">{html.escape(text[a:b])}<i class="box" id="bx{k}_{kid}"></i></span>{pu}</span>'
+            out += html.escape(SUB.soft(text[pos:a])) + f'<span style="white-space:nowrap"><span class="kw" id="kw{k}_{kid}">{html.escape(SUB.clean(text[a:b]))}<i class="box" id="bx{k}_{kid}"></i></span></span>{SUB.SP if pu else ""}'
             t = starts[k] + 0.15 + (durs[k] - GAP) * (a / len(text)) * 0.97
             T(f'tl.fromTo("#bx{k}_{kid}",{{opacity:0,scale:1.35}},{{opacity:1,scale:1,duration:0.28,ease:"back.out(2.2)"}},{t:.2f});')
             T(f'tl.to("#kw{k}_{kid}",{{color:"#1d4ed8",duration:0.2}},{t:.2f});')
             pos = b + len(pu)
-        rest = text[pos:]
+        rest = SUB.clean(text[pos:])
         return out + ((html.escape(rest[:-3]) + '<span style="white-space:nowrap">' + html.escape(rest[-3:]) + '</span>') if len(rest) > 3 else html.escape(rest))
 
     scenes = ''
@@ -212,4 +215,5 @@ window.__timelines["root"] = tl;
 </script>
 </body></html>'''
     open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc)
+    SUB.write_captions(outdir, lines, [(starts[k], durs[k], [SUB.clean(l)], k) for k, l in enumerate(lines)], 'v1', TOTAL)
     return TOTAL

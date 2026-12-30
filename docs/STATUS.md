@@ -13,6 +13,15 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 字幕去標點、節奏 v2、上架後逐支檢視（task_3ca4ed6c5d70，使用者指示；claude-a1 已部署）
+- 字幕與結論條不帶標點；旁白稿與配音未改。順帶修掉繁體詞被拆行（金／鑰、地／緣、雷／達）。規則見 `ARCHITECTURE.md` §3.11。
+- 節奏 v2 已啟用（退回：`~/work/impact-radar-video/config.json` 設 `"rhythm": "v1"`）。同素材三支 A／B 總長差 ≤0.2 秒，字幕區空白 4.1～4.2 秒 → 1.5～2.6 秒。**觀看成效沒有量過**。
+- 上架後檢視 `post_check.py`（晨報／新趨勢／長片發布後自動跑），SOP `POST-PUBLISH-CHECK.md`；紀錄 `~/work/analytics/post-check/`。
+- 驗證：`python3 -B video/tools/test_subtitle_post_check.py` 與既有測試全過；線上程式走正式入口出三支片（未發布）。回復：claude-a1 `~/work/backups/subtitle-rhythm-20261230/`（另移走 `subtext.py`、`post_check.py`）。
+- **未驗證**：今日 14:00 新趨勢首次真實排程（含發布後檢視，15:05 查核會帶出結果）、12-31 晨報三支、週末長片；Telegram 告警沒有實發測試（只確認 hermes 端函式可呼叫，行為測試用替身）。
+- 未處理：中段大字卡仍有既有的詞組截半（如「我判斷這條」「AI智慧」）；片頭大標保留標點。
+- 今日三支晨報在部署前已發，沒有檢視紀錄（15:05／週報顯示 WARN 屬正常）。
+
 ## 2026-12-30 追蹤鉤子＋標題公式（task_b96ec4385f69，使用者核准；claude-a1 已部署、hermes 24 檔 SYNC）
 - 每支影音結尾聲明後加一句追蹤理由（旁白、字幕、結尾卡、YT／IG／Threads／FB 文案同一句）；YT 標題改「衝突＋台股傳導＋數字」。規則見 `ARCHITECTURE.md` §3.10。
 - 句型只採研究筆記（llm-wiki `impact-radar-viral-research.md`）的連載型；對答案／認錯／拆下一族群句型產線沒有後續動作，未採用。

@@ -75,6 +75,13 @@ def check_video(kind, key, base):
         cnt = int(re.search(r'不足 (\d+) /', r.stdout).group(1)) if re.search(r'不足 (\d+) /', r.stdout) else -1
         script_only = sum(1 for l in r.stdout.splitlines() if l.startswith('不足 ') is False and '[SCRIPT]' in l)
         add('PASS' if cnt - script_only <= 0 else 'WARN', f'{key} 手機字級', f'390px 下低於 14px 的文字 {cnt - script_only} 種（不含腳本標籤）')
+def check_post(key):
+    """引用上架後檢視紀錄（post_check.py）；沒有紀錄＝發布後沒跑到。"""
+    import post_check
+    r = post_check.summary(re.search(r'\d{4}-\d{2}-\d{2}', key).group(0)).get(key)
+    if not r: add('WARN', f'{key} 上架後檢視', '沒有檢視紀錄'); return
+    bad = [f"{c['item']}：{c['detail']}" for c in r['checks'] if c['status'] != 'PASS']
+    add(r['result'], f'{key} 上架後檢視', '；'.join(bad)[:300] or '抽幀／字幕／響度皆正常')
 def check_yt(keys):
     try:
         import yt_desc; t = yt_desc.tok(); H = {'Authorization': 'Bearer ' + t}; ids = {}
@@ -131,7 +138,7 @@ def main():
     if not keys:
         ok = MODE != 'all' and expected_absent(MODE)
         add('WARN' if ok else 'FAIL', '範圍', f'{DAY} 沒有 {MODE} 的影片 marker' + ('（無事件日／未啟用，屬正常）' if ok else '（該出片卻沒出：產製失敗或排程未跑）'))
-    for kind, k, base in keys: check_video(kind, k, base)
+    for kind, k, base in keys: check_video(kind, k, base); check_post(k)
     al = alerts_since(DAY)
     bad = [l for l in al if re.search(r'改版版式|風格 RT|RT 失敗|失敗', l)]
     add('FAIL' if any(re.search(r'改版版式|風格 RT', l) for l in al) else ('WARN' if bad else 'PASS'), 'alerts.log（04:30 起）', f'{len(al)} 行；' + ('；'.join(bad[:3]) if bad else '無新版型失敗'))

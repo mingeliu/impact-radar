@@ -280,6 +280,10 @@ def run():
         alert(f'{date} 場次失敗（#{item["rank"]}）：{str(e)[:300]}；佇列未標完成。手動重跑：longform_weekly.py run'); check_low(q); return 1
     item.update(status='done' if state == 'public' else 'uploaded', readback=info); item.pop('last_error', None)
     save(q, f'{item["status"]} #{item["rank"]} {vid}'); log(f'完成 {item["status"]} https://youtu.be/{vid} 公開時間 {slot.isoformat()}')
+    if not STUB:   # 2026-12-30 上架後檢視（抽幀／字幕／響度）；異常告警，不影響本場次結果
+        try:
+            import post_check; post_check.after_publish(f'long-weekly-{date}', log, alert)
+        except Exception as e: alert(f'上架後檢視沒跑成 {type(e).__name__}: {e}')
     check_low(q); return 0
 
 def verify():

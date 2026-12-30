@@ -8,7 +8,7 @@ _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impac
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(3, 3), pos_re=[None, r'\d{4}-\d{2}-\d{2}', r'[ABC]'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, re, json, wave, html, shutil, subprocess, time, math
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import hfvideo as HF, opusvideo as O
+import hfvideo as HF, opusvideo as O, subtext as ST
 GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 NUMRX = HF.NUM
@@ -77,25 +77,9 @@ def is_group(final_text):
     m = re.search(r'^I\.\s.*?(?=^II\.\s|\Z)', final_text, re.S | re.M)
     return '（族群推論）' in (m.group(0) if m else '')
 
-def seg_text(text, maxrow=11, keep=()):   # 2026-12-27 手機可讀：14→11 字/行（字級可放大到 64px）
-    """字幕分段：先依 ，。；：切子句，再把相鄰子句湊成最多 2 行、每行 <=14 字；過長子句用斷詞器拆。回傳 [[row1,row2?],...]"""
-    clauses = [c for c in re.findall(r'[^，。；：]+[，。；：]?', text) if c.strip()]
-    cnt = lambda x: len(re.sub(r'[，。；：、\s]', '', x))
-    rows = []
-    for c in clauses:
-        n = cnt(c)
-        if n <= maxrow: rows.append(c); continue
-        pieces = math.ceil(n / maxrow); lim = math.ceil(n / pieces); cur = ''
-        for t in toks(c, keep):
-            if cur and cnt(cur + t) > lim and t not in '，。；：、': rows.append(cur); cur = t
-            else: cur += t
-        if cur: rows.append(cur)
-    out = []
-    for r in rows:
-        if out and cnt(r) <= 2 and cnt(out[-1] + r) <= maxrow: out[-1] += r
-        else: out.append(r)
-    segs = [out[i:i + 2] for i in range(0, len(out), 2)]
-    return segs
+def seg_text(text, keep=()):
+    """v1 字幕分段（每段最多兩行、每行 <=11 字）；斷行規則在 subtext.py。"""
+    return ST.segments(text, keep)
 
 def amp_env(pcm_bytes, step=0.08):
     import array
@@ -128,14 +112,14 @@ def lum(h):
 def contrast(a, b):
     la, lb = lum(a), lum(b); la, lb = max(la, lb), min(la, lb); return (la + 0.05) / (lb + 0.05)
 
-def build(variant, wd, date, outdir, lines=None):
+def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
     S = STYLE[variant]; lines = lines or json.load(open(f'{wd}/meta.json', encoding='utf-8'))['lines']; final_text = open(f'{wd}/04_final.txt', encoding='utf-8').read()
     roles = HF.split_roles(lines); codes = HF.stock_codes(final_text)
     os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
-    pcm, durs = b'', []
+    pcm, durs, voice, gp = b'', [], [], ST.gaps(lines, rhythm)
     for k in range(len(lines)):
         w = wave.open(f'{wd}/wav/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
-        d = w.readframes(w.getnframes()); pcm += d + b'\0\0' * int(16000 * GAP); durs.append(len(d) / 2 / 16000 + GAP)
+        d = w.readframes(w.getnframes()); voice.append(d); pcm += d + b'\0\0' * int(16000 * gp[k]); durs.append(len(d) / 2 / 16000 + gp[k])
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
     starts = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
@@ -143,20 +127,30 @@ def build(variant, wd, date, outdir, lines=None):
     ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
     group = is_group(final_text); unit = '類' if group else '檔'
     # ---- 字幕（所有版共用）----
-    nseg = 0; beats = []   # (start, dur, role, line_idx, seg_text)
+    nseg = 0; beats = []; cues = []   # beats: (start, dur, line_idx, text, sub_idx, offset, number)
     for k, l in enumerate(lines):
-        if k == roles['disc'] or True:
-            head, tail = follow_split(l) if k == roles['disc'] else (l, '')   # 追蹤句自成字幕段
-            segs = seg_text(head, keep=ben + harm) + (seg_text(tail) if tail else []); tot = sum(len(''.join(s)) for s in segs) or 1; t0 = starts[k]; avail = durs[k] - GAP; off = 0
-            for s in segs:
-                share = len(''.join(s)) / tot * avail; txt = ''.join(s)
-                shown = TOTAL - t0 if tail and s is segs[-1] else share   # 追蹤句停到片尾格
-                subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="5"><p>{"<br>".join(esc(x) for x in s)}</p></div>'
-                if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
-                beats.append((t0, share, k, txt, nseg, off)); t0 += share; nseg += 1; off += len(txt)
+        head, tail = follow_split(l) if k == roles['disc'] else (l, '')   # 追蹤句自成字幕段
+        hs = ST.segments(head, ben + harm, rhythm); ts = ST.segments(tail, (), rhythm) if tail else []
+        segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
+        if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
+        for n, (s, (rel, share)) in enumerate(zip(segs, times)):
+            t0 = starts[k] + rel
+            shown = TOTAL - t0 if tail and n == len(segs) - 1 else share   # 追蹤句停到片尾格
+            subs += f'<div class="sub clip" id="u{nseg}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="5"><p>{ST.html_rows(s)}</p></div>'
+            if nseg: T(f'tl.fromTo("#u{nseg}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
+            cues.append((t0, shown, ST.show(s), k)); nseg += 1
+        if rhythm == 'v2':
+            one = k in (roles['hook'], roles['ben'], roles['harm'], roles['disc'])   # 名單／鉤子整句一拍，卡片不重播
+            vb = ST.beats(hs, times[:len(hs)], one) + ST.beats(ts, times[len(hs):], True)
+        else:
+            vb = [(rel, share, ''.join(s), None) for s, (rel, share) in zip(segs, times)]
+        off = 0
+        for rel, share, txt, num in vb:
+            beats.append((starts[k] + rel, share, k, txt, len(beats), off, num)); off += len(txt)
+    ST.write_captions(outdir, lines, cues, rhythm, TOTAL)
     # ---- 舞台：每個 beat 一個視覺（每 3–5 秒變化；超過 4.5 秒的 beat 再拆內部動畫）----
     nb = len(beats)
-    def beat_html(i, t0, dur, k, txt, off):
+    def beat_html(i, t0, dur, k, txt, off, num):
         role = 'hook' if k == roles['hook'] else 'ben' if k == roles['ben'] else 'harm' if k == roles['harm'] else 'disc' if k == roles['disc'] else 'hz' if k in roles['hz'] else 'sum'
         bid = f'b{i}'
         if role == 'hook':
@@ -173,26 +167,29 @@ def build(variant, wd, date, outdir, lines=None):
         elif role == 'hz':
             tag = '短期' if k == roles['hz'][0] else ('中期' if len(roles['hz']) > 2 and k == roles['hz'][1] else '長期')
             body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k]); when = {'短期': '1 週內', '中期': '1–3 個月', '長期': '3 個月以上'}[tag]
-            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{kwbig(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
+            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{numcard(num) if num else kwbig(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
         elif role == 'disc':
             tail = follow_split(lines[k])[1]
             inner = follow_card(tail) if tail and txt in tail else '<div class="kwbig" style="font-size:104px;white-space:nowrap">僅供資訊參考<br>不構成投資建議</div>'
         else:
-            inner = kwbig(kwof(txt, k, off))
+            inner = numcard(num) if num else kwbig(kwof(txt, k, off))
         shown = TOTAL - t0 if role == 'disc' and i == nb - 1 and follow_split(lines[k])[1] else dur
         return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
+    def numcard(num):
+        return f'<div class="kwbig num" style="font-size:{ST.numsize(num)}px;white-space:nowrap">{html.escape(num)}</div>'
     def kwof(txt, k=None, off=0):
         return card_word(lines[k] if k is not None else txt, txt, off)
     roles_of = {}
-    for i, (t0, dur, k, txt, ns, off) in enumerate(beats):
-        h, role = beat_html(i, t0, dur, k, txt, off); stage += h; roles_of[i] = role
+    for i, (t0, dur, k, txt, ns, off, num) in enumerate(beats):
+        h, role = beat_html(i, t0, dur, k, txt, off, num); stage += h; roles_of[i] = role
+        if num and role in ('sum', 'hz'): T(f'tl.fromTo("#b{i} .num",{{scale:1.35}},{{scale:1,duration:0.4,ease:"back.out(2)"}},{t0:.2f});')   # 數字重拍
         T(f'tl.fromTo("#b{i}i",{{opacity:{0 if i else 1},{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] if i else "x:0" }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')   # 首畫面（鉤子）第 0 格即完整
         if not (role == 'disc' and i == nb - 1 and follow_split(lines[k])[1]):   # 追蹤卡不淡出，片尾格看得到
             T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
         if dur > 3.6 and roles_of[i] not in ('hook',): T(f'tl.to("#b{i}i",{{scale:1.06,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')   # 長 beat 內部再動一次，避免靜止 >4s
     # 結論條（hook 之後常駐）
     hk = lines[roles['hook']]; hkend = starts[0] + durs[0]
-    strip = f'<div id="strip" class="clip" data-start="{hkend:.3f}" data-duration="{TOTAL - hkend:.3f}" data-track-index="3"><b>結論</b><span>{esc(hk)}</span></div>'
+    strip = f'<div id="strip" class="clip" data-start="{hkend:.3f}" data-duration="{TOTAL - hkend:.3f}" data-track-index="3"><b>結論</b><span>{ST.html_rows(ST.rows_of(hk, ben + harm, 13))}</span></div>'
     T(f'tl.fromTo("#strip",{{opacity:0,y:-20}},{{opacity:1,y:0,duration:0.35}},{hkend:.2f});')
     # 章節進度
     prog = ''
@@ -304,10 +301,13 @@ def loud16(src, dst):
     return loudness.measure(dst)
 
 def make(wd, lines, date, out, variant='A'):
+    return ST.attempt(lambda rhythm: _make(wd, lines, date, out, variant, rhythm))
+
+def _make(wd, lines, date, out, variant, rhythm):
     """產線入口（pipeline.make_video 在 style='RA'/'RB'/'RC' 時呼叫）：build → render → -16 LUFS → 成品驗證（1080x1920、音視訊長度）→ 原子換入 out。失敗丟例外，由呼叫端退回舊版型。"""
     import pipeline as P
     hd = f'{wd}/rd_{variant}'; shutil.rmtree(hd, ignore_errors=True)
-    total, _ = build(variant, wd, date, hd, lines=lines)
+    total, _ = build(variant, wd, date, hd, lines=lines, rhythm=rhythm)
     raw = render(wd, date, variant, hd); tmp = f'{wd}/video_rd{variant}.final.mp4'
     loud16(raw, tmp); bad = P.hf_validate(tmp, total)
     if bad: raise RuntimeError(f'成品驗證不過: {bad}')

@@ -30,6 +30,13 @@ def two_col():
     timed = [r for r in P if r.get('delay_min')]; lt = [r for r in timed if TC.late(r)]
     print(f"- 排程 vs 實際：可比對 {len(timed)} 則，延遲 {len(lt)} 則（晨報 >{TC.LATE_MIN} 分、新趨勢起跑後 >{TC.LATE_MIN + 30} 分）；無法比對 {len(P) - len(timed)} 則（12-26 前或缺時間）"
           + ''.join(f"\n  - {r['key']} {r['platform']}/{r['type']}：{r['delay_min']} 分" for r in sorted(lt, key=lambda r: (r['key'], r['platform'], r['type']))) + '\n')
+    PC = {r['key']: r['post_check'] for r in P if r.get('post_check')}   # 每支影片一個結果；沒帶欄位的舊平台列不可蓋掉
+    chk = collections.Counter(PC.values())
+    print('## 上架後檢視（抽幀／字幕／響度；紀錄 ~/work/analytics/post-check/）\n')
+    print('- ' + ('、'.join(f'{k} {n} 支' for k, n in sorted(chk.items())) or '尚無紀錄'))
+    for k, v in sorted(PC.items()):
+        if v in ('FAIL', '未檢視'): print(f"  - {k}：{v}")
+    print()
     print('## B 欄：分層結果計數（每日；「未量測」≠0）\n')
     print('| 日期 | 實質留言 | 實質私訊 | ETF 真人下載 | email 確認 | 購買 | 留言涵蓋 |\n|---|---|---|---|---|---|---|')
     for r in B: print(f"| {r['date']} | {r['comments_substantive']} | {r['dms_substantive']} | {r['etf_real_downloads']} | {r['email_confirmed']} | {r['purchases']} | {r['comments_scope']} |")

@@ -127,6 +127,9 @@ def publish():
             log(f'SOCIAL rc={r.returncode} {(r.stdout + r.stderr).strip()[-400:]}')
             if r.returncode: alert(f'SOCIAL(Threads/IG) 步驟失敗 rc={r.returncode}'); bad += 1
     except Exception as e: alert(f'SOCIAL 步驟例外 {type(e).__name__}: {e}'); bad += 1
+    try:   # 2026-12-30 上架後逐支檢視（抽幀／字幕／響度）；異常告警，不影響發布結果
+        sys.path.insert(0, PROD); import post_check; post_check.after_publish(KEY, log, alert)
+    except Exception as e: alert(f'上架後檢視沒跑成 {type(e).__name__}: {e}')
     st(stage='published' if not bad else 'publish_partial', publish_failures=bad)
     return 0
 

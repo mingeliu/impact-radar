@@ -8,6 +8,7 @@ if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(2, 2)) 
 import os, sys, json, wave, html, shutil, subprocess, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 GAP = 0.35
+import subtext
 import opusvideo as O   # 重用 Shorts 的斷詞／落單字重排（jieba＋財經詞表＋balance）
 def sub_html(t, width=1240, height=700):
     """以子句（逗號／頓號／分號後）為斷行單位：子句放得下就不拆，避免「交／期」「依／賴」；過長子句才交給 opusvideo.wrap（含落單字重排）。"""
@@ -24,7 +25,7 @@ def sub_html(t, width=1240, height=700):
             else: cur += c
         if cur: ls.append(cur)
         if len(ls) * fs * 1.5 <= height: break
-    return fs, '<br>'.join(html.escape(l) for l in ls)
+    return fs, '<br>'.join(html.escape(subtext.clean(l)) for l in ls)   # 字幕不帶標點
 def build(wd, date, outdir):
     cfg = json.load(open(f'{wd}/long.json', encoding='utf-8')); lines = [l.rstrip('\n') for l in open(f'{wd}/lines.txt', encoding='utf-8') if l.strip()]
     os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'

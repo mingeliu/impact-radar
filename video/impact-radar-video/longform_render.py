@@ -41,9 +41,10 @@ def build(wd, date, outdir):
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
     starts = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
-    tl = []; T = tl.append; body = ''; e = html.escape
+    tl = []; T = tl.append; body = ''; e = html.escape; cues = []
     for k, l in enumerate(lines):
         fs, lh = L.sub_html(l, width=1080, height=700)
+        cues.append((starts[k], durs[k], [subtext.clean(x) for x in html.unescape(lh).split('<br>')], k))
         body += f'<div class="sub clip" id="s{k}" data-start="{starts[k]:.3f}" data-duration="{durs[k]:.3f}" data-track-index="1"><p style="font-size:{fs}px">{lh}</p></div>'
         if k: T(f'tl.fromTo("#s{k}",{{opacity:0,y:20}},{{opacity:1,y:0,duration:0.25}},{starts[k]:.2f});')   # 第 0 句從第 0 幀就可見
     i = 0
@@ -73,7 +74,8 @@ const tl = gsap.timeline({{paused:true}});
 window.__timelines = window.__timelines || {{}};
 window.__timelines["root"] = tl;
 </script></body></html>'''
-    open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc); return TOTAL
+    open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc)
+    subtext.write_captions(outdir, lines, cues, 'long', TOTAL); return TOTAL
 
 def thumbnail(wd, texts):
     import pipeline as P

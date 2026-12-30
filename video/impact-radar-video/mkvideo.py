@@ -7,6 +7,7 @@ if __name__ == '__main__': _g.guard(__doc__, pos=(5, 5))   # 2026-12-27 入口�
 import sys, wave, time, subprocess, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import imageio_ffmpeg
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import subtext as SUB
 lines_f, wav_d, hero_f, out, wd = sys.argv[1:6]
 os.makedirs(wd, exist_ok=True)
 FF = imageio_ffmpeg.get_ffmpeg_exe()
@@ -54,10 +55,12 @@ for k, t in enumerate(lines):
     cy0, cy1 = 900, 1330
     card = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(card).rounded_rectangle([50, cy0, W - 50, cy1], 36, fill=(10, 8, 30, 175))
     im = Image.alpha_composite(im.convert('RGBA'), card).convert('RGB'); d = ImageDraw.Draw(im)
-    for ln in ls:
+    for ln in map(SUB.clean, ls):
         d.text((W // 2, y), ln, font=fb, fill='white', anchor='ma', stroke_width=1, stroke_fill='white'); y += lh
     d.text((W // 2, 1790), '僅供資訊參考，非投資建議', font=fs, fill=(150, 150, 170), anchor='ma')
     im.save(f'{wd}/f{k:04d}.png')
+_at = [sum(durs[:k]) for k in range(len(durs))]
+SUB.write_captions(os.path.dirname(os.path.abspath(out)), lines, [(_at[k], durs[k], [SUB.clean(x) for x in wrap(ImageDraw.Draw(BG.copy()), t, W - 160)], k) for k, t in enumerate(lines)], 'v1', sum(durs))
 t2 = time.time()
 # 3 編碼
 with open(f'{wd}/list.txt', 'w') as f:

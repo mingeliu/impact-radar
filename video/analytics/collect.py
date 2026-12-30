@@ -129,6 +129,15 @@ def mark_first_comment(rows):
         elif r['key'][:10] < FC_SINCE and str(r['first_comment']) == '0': r['first_comment'] = '未上線'
     return rows
 
+PC_SINCE = '2026-12-31'   # 上架後檢視完整上線日；之前的片沒有紀錄＝不適用
+def _record(key):
+    try: return json.load(open(f'{A}/post-check/{key[:10]}/{key}.json', encoding='utf-8'))
+    except Exception: return None
+def checked(key):
+    """上架後檢視結果（post_check.py 的紀錄）：PASS／WARN／FAIL／未檢視；上線前的片留空白。"""
+    try: return json.load(open(f'{A}/post-check/{key[:10]}/{key}.json', encoding='utf-8'))['result']
+    except Exception: return '未檢視' if key[:10] >= PC_SINCE else ''
+
 def posts_table(K, snap, fbig):
     """每 key×平台一列字串型欄位（permalink／類型／首則留言／AI 標籤／排程 vs 實際／batch）→ posts.csv（每次覆寫為最新狀態）。"""
     rows = []
@@ -144,7 +153,7 @@ def posts_table(K, snap, fbig):
         def add(plat, typ, link, actual, ai, cid=None, cl=None, **ig):
             a = _iso8(actual) if actual else None
             sched, sched_at, dly, basis = TC.schedule(k, a)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', ''), follow_variant=fv))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', ''), follow_variant=fv, post_check=checked(k)))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -170,6 +179,9 @@ def posts_table(K, snap, fbig):
     if rows:
         with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
             w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    snap['post_check'] = {k: dict(result=r['result'], lufs=r.get('lufs'), rhythm=r.get('rhythm'), issues=[c['item'] + '：' + c['detail'] for c in r['checks'] if c['status'] != 'PASS'])
+                          for k in K for r in [_record(k)] if r}
+    print('上架後檢視：' + ('；'.join(f"{k} {v['result']}" for k, v in snap['post_check'].items() if k[:10] == TODAY) or '今日無紀錄'))
     snap['posts'] = rows   # 每日快照一併入庫（posts.csv 只留最新狀態，歷史看 data/日期.json）
     return len(rows)
 def clicks():

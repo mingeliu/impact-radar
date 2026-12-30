@@ -16,6 +16,7 @@ echo "${HERMES_USER}@${HERMES_HOST}" > "$HOME/.local/lib/impact-radar/hermes_hos
 V="$DST/impact-radar-video"; [ -x "$V/venv/bin/python" ] || python3 -m venv --without-pip "$V/venv"
 python3 -m pip install -q --target "$("$V/venv/bin/python" -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" imageio-ffmpeg==0.8.2 pillow==13.0.0
 python3 -m pip install -q --target "$V/vendor" jieba==0.42.1
+python3 -m pip install -q --no-deps --target "$V/vendor" opencc-python-reimplemented==0.1.7   # 只用繁轉簡對照表（字幕斷詞）
 # HyperFrames 執行環境（不含於本腳本）：~/work/impact-radar-video-hyperframes/ ＝ node/（官方 v22.24.0 linux-arm64，驗 SHASUMS256）、
 #   npm install --before=2026-12-20 --save-exact hyperframes@0.10.50 gsap@3.15.1、assets/{gsap.min.js,NotoSansCJKtc-Regular.otf}
 mkdir -p "$HOME/.config/systemd/user"; cp "$SRC"/systemd/* "$HOME/.config/systemd/user/"

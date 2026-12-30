@@ -257,6 +257,9 @@ def publish_all(date):
             log(f'SOCIAL rc={r.returncode} {(r.stdout + r.stderr).strip()[-300:]}')
             if r.returncode: alert(date, f'SOCIAL(Threads/IG) 步驟失敗 rc={r.returncode}')
     except Exception as e: alert(date, f'SOCIAL 步驟例外 {type(e).__name__}: {e}')
+    try:   # 2026-12-30 上架後逐支檢視（抽幀／字幕／響度）；異常告警，不影響發布結果
+        sys.path.insert(0, HERE); import post_check; post_check.after_publish(date, log, lambda m: alert(date, m))
+    except Exception as e: alert(date, f'上架後檢視沒跑成 {type(e).__name__}: {e}')
 
 MAX_EVENTS = 3  # 2026-12-21 使用者定案：晨報最多 3 則事件各做一支影音（事件不足只做實際則數）
 
