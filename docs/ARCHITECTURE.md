@@ -38,6 +38,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 2. **事件挑選** `event-selection/event_selector.py`：台股相關度兩層關鍵字（STRONG 可單獨通過；WEAK 須同時命中事件訊號）、整字比對、嗜好類排除、前 5 天跨日去重、全池排序。**允許 0 則**：寫 `no_event_today`，不生成、不發文（約 38% 的日子為無事件日，依 11/20–12/18 離線模擬）。
 3. **多層分析師** `analyst-o1/fallback_coordinator.py`（呼叫 LLM）→ 產 `04_final.txt`。
    - 人工事件注入（2026-12-27）：`manual_events.json` 當日生效條目排第一則，分析階段原樣採用定稿（不經 LLM），深度版略過；用法見 `video/hermes/event-selection/README.md`。
+   - 新趨勢一次性注入（2026-12-30）：當日分析目錄放定稿 `01_raw_*`，見 `video/hermes/trend-injection/README.md`。
 4. **股價注入** `stock-injection/inject_prices.py`（無匹配時用固定 60 檔權值股）。
 5. **發文前品質閘門** `quality-validation/validate.py --pre`。
 6. **建站＋FB 發文** `fb-publishing/publish_fb.py`；7. **事後驗收**（只記錄）。

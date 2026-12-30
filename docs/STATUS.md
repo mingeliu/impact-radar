@@ -13,6 +13,13 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 新趨勢一次性注入：記憶體漲勢收斂（task_ae93e9279d64，全權授權）
+- hermes `new_trend_analysis/2026-12-30/01_raw_dram_contract_1q27.txt`（09:22 放入，sha256 前 16 碼 `fbad736e82c23cfc`）；只影響 12-30 的 12:45 發佈、網頁與 14:00 影片。原自動檔 `winfunc/deepreasoning` 保留、本日不發。晨報未注入、排程與程式未改。
+- 查證：TrendForce 20261229-13374 與經濟日報 9969316 可讀、數字一致（首季實際 93%～98% 僅見經濟日報轉述）。主題行比指定鉤子多「集邦估」三字，避免讀成已下跌。
+- 驗證：hermes 實機發佈器與 `trend_page` 選到注入檔、門檻通過；影片取件指令回同一檔；旁白組稿與手機版網頁（本機建置）已看過。
+- **待驗**：12:45 真實發佈（`/trend/2026-12-30` 與 FB）、14:00 影片（未實際配音渲染）。
+- 用法與撤除：`video/hermes/trend-injection/README.md`。
+
 ## 2026-12-30 受害股表誤列受益股＋Threads 配對空白（task_a889dcc79a83，已部署 hermes）
 - **受害股表**：`04_final.txt` 本身正確，錯在建站解析 `build_static_site.extract_section` 把冒號當可省略，FB 鉤子「受益受害股一次看」被當成受害股段落起點。改為標題必須帶冒號或獨立成行；另在 `parse_report` 加同股互斥（`drop_cross_listed`，取捨同 `dedup_cross_listed`）。文字層去重漏掉的原因：重複是建站時才產生的。
 - **歷史頁**：220 份報告新舊解析比對，18 天有變動（受害股混入受益股、同股兩列、舊格式漏列），已隨 12-30 重建一併更正（站台 `783078dd`）。影音／Threads／IG 文案與 FB 主文不受影響，未重發。
