@@ -1,4 +1,4 @@
-# impact-radar 目前狀態（最終狀態 2026-12-20）
+# impact-radar 目前狀態（以下各節新到舊；首段摘要是 2026-12-20 舊狀態，現行時程見 ARCHITECTURE §4）
 
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
@@ -12,6 +12,18 @@
   3. 程式互相引用：`grep -rn "<目錄名>" ~/work/repos/impact-radar/video ~/.local/lib/impact-radar`
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
+
+## 2026-12-30 全產線主動查核（task_1a2dfeb2e1f8）
+完整查核表：claude-a1 `~/work/reviews/audit-20261230.md`。
+- **更正下一節（同題去重）與 12-20「影子閘門／台灣來源」**：裝在 `vault-scripts/new_trend_collector.py`，但 04:00 cron 跑的是 `~/.hermes/scripts/` 那份，兩者**從未在正式排程生效**。本次移植到 `hermes-scripts/` 並部署（備份 `deploy_backup/20261230-111806`）：去重＋影子紀錄啟用、`--dry-run` 可用；排序選題與台灣來源以 `gate_pick_off`／`tw_sources_off` 關閉，**待使用者決定**。
+- **施工失誤（已復原）**：11:17 以 `.sh --help` 測試，wrapper 不轉參數而真跑，多出一篇 jwasham 分析稿（多一次 LLM 呼叫、未發布）。已移到 hermes `deploy_backup/20261230-trend-accident/`、pool 標記還原、發佈器實跑仍選 DRAM 注入題；`gate_log/2026-12-30.jsonl` 留有一筆該次紀錄。兩支 wrapper 已改為轉傳參數。
+- **告警缺口已補**：本機單元失敗無外送（12-29 etf／threads-queue／credwatch 靜默失敗）→ `OnFailure` 告警；hermes cron 失敗／逾時 → `health_alert.py`；整天沒出片 → `verify_run.py` 改 FAIL。
+- **誤報已修**：新趨勢 15:05 查核每天把晨報 3 則算成重複；無事件日 health_alert 報「無產出」。
+- llm-wiki 同步增列 `metrics_long.csv`、`experiments.jsonl`、`outcomes_daily.csv`（commit 3dc089dd）。
+- 晨報／深度／新趨勢頁補「內容由 AI 自動整理」頁尾（下次建站生效，**尚未在線上看過**）。
+- LLM：12-30 03:00 主模型 404→DeepSeek 成功；04:00 主模型成功；11:1x 單次探測主 200、第三層 200。屬間歇性。
+- **待使用者決定**：第二層備援 DeepSeek（AMD 中國端點）與「不用中國大陸廠商模型」規則衝突，專案文件沒有明示例外。
+- **未驗證**：12:45／13:00／14:00 今日排程、12-30 三支 B 版欄位（23:40 收數）、12-31 04:00 新版 collector 首跑。
 
 ## 2026-12-30 新趨勢近 7 天同題去重（task_c5f1e8113efb）
 - **根因**：`trending_topics.json` 只留 20 筆，被擠掉的題目失去 `analyzed` 標記，下次收集又當新題（qwen-code 12-26／28、GLM-4.5 12-24／27、Sentinel 12-22／29）。
@@ -291,7 +303,7 @@
 7. 個股代碼／理由正確性未驗（例：2340 台亞）；新趨勢英文題材未翻譯；三平台文案關鍵字未經實際流量驗證。
 8. `media` 分支公開網址依賴 GitHub raw CDN 與 Meta 抓取，清空後 CDN 仍會快取數分鐘。
 9. hermes 資源：總記憶體約 964MB 偏緊、有待重開機、舊 `.bak`／cron 輸出堆積。
-10. 影音端無外送告警（只寫 `logs/alerts.log`）；hermes 才有 Telegram 告警。
+10. ~~影音端無外送告警~~ 2026-12-30 已補（見該日查核節）。
 11. Cloudflare 部署機制（推 main 自動建置）未驗證；本 repo 為 public，`docs/` 可能一併被站台公開服務（內容已確認不含金鑰）。
 12. 無發布成效回收機制（觀看／互動數據）。
 16. **hermes 推站台用 `push -f`**，曾抹掉 origin 的 docs／video（12-21 已補推並在三支腳本加 pull --rebase，詳 ARCHITECTURE §8）；12-22 03:00 build 後需回讀 origin 確認 `docs/`、`video/` 仍在（未驗證）。

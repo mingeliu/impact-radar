@@ -19,5 +19,10 @@ python3 -m pip install -q --target "$V/vendor" jieba==0.42.1
 # HyperFrames 執行環境（不含於本腳本）：~/work/impact-radar-video-hyperframes/ ＝ node/（官方 v22.24.0 linux-arm64，驗 SHASUMS256）、
 #   npm install --before=2026-12-20 --save-exact hyperframes@0.10.50 gsap@3.15.1、assets/{gsap.min.js,NotoSansCJKtc-Regular.otf}
 mkdir -p "$HOME/.config/systemd/user"; cp "$SRC"/systemd/* "$HOME/.config/systemd/user/"
+# 排程失敗告警（2026-12-30）：每個 impact-radar 單元掛 OnFailure
+cp "$SRC/ops/unit_alert.py" "$HOME/.local/lib/impact-radar/"
+for u in impact-radar-{analytics,credwatch,dirguard,etf,hermes-sync,linkcheck,threads-pairs,threads-queue,video,video-publish@,verify@,weekly-longform,weekly-longform-verify} trend-video; do
+  d="$HOME/.config/systemd/user/$u.service.d"; mkdir -p "$d"; printf '[Unit]\nOnFailure=impact-radar-alert@%%n.service\n' > "$d/onfailure.conf"
+done
 echo "完成。接著: systemctl --user daemon-reload && systemctl --user enable --now impact-radar-video.timer impact-radar-video-publish-{1,2,3}.timer impact-radar-dirguard.timer"
 echo "新趨勢另需: touch ~/work/trend-video-sched/ENABLED && systemctl --user enable --now trend-video.timer"

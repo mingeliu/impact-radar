@@ -1,0 +1,6 @@
+[Unit]
+Description=impact-radar ETF 除息行事曆每日更新（有新配息資料才 commit/push）
+[Service]
+Type=oneshot
+ExecStart=/bin/bash %h/work/etf-calendar/etf_refresh.sh
+TimeoutStartSec=10min

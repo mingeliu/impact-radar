@@ -1,0 +1,7 @@
+[Unit]
+Description=Threads 回覆佇列每日 08:15
+[Timer]
+OnCalendar=*-*-* 08:15:00
+Persistent=true
+[Install]
+WantedBy=timers.target

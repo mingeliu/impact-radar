@@ -1002,7 +1002,7 @@ def build_tag_page(tag: str, dates: list, all_reports: dict) -> str:
         {links_html}
         
         <footer>
-            <p>資料來源：HackerNews、Google News、Last30Days · 僅供參考非投資建議</p>
+            <p>資料來源：HackerNews、Google News、Last30Days · 內容由 AI 自動整理，可能有誤 · 僅供參考非投資建議</p>
             <p><a href="/">返回首頁</a></p>
         </footer>
     </div>
@@ -1073,7 +1073,7 @@ def build_stock_page(code: str, dates: list, all_reports: dict, stock_name_map: 
         {links_html}
         
         <footer>
-            <p>資料來源：HackerNews、Google News、Last30Days · 僅供參考非投資建議</p>
+            <p>資料來源：HackerNews、Google News、Last30Days · 內容由 AI 自動整理，可能有誤 · 僅供參考非投資建議</p>
             <p><a href="/">返回首頁</a></p>
         </footer>
     </div>
@@ -1315,7 +1315,7 @@ def build_daily_page(date_str: str, report_text: str, all_reports: dict) -> str:
         {related_html}
 
         <footer>
-            <p>資料來源：HackerNews、Google News、Last30Days · 僅供參考非投資建議</p>
+            <p>資料來源：HackerNews、Google News、Last30Days · 內容由 AI 自動整理，可能有誤 · 僅供參考非投資建議</p>
             <p><a href="/">返回首頁</a></p>
         </footer>
     </div>
@@ -1429,7 +1429,7 @@ def build_index_page(dates: list, all_reports: dict, tag_pages: dict, deep_dates
         </div>
 
         <footer>
-            <p>資料來源：HackerNews、Google News、Last30Days · 僅供參考非投資建議</p>
+            <p>資料來源：HackerNews、Google News、Last30Days · 內容由 AI 自動整理，可能有誤 · 僅供參考非投資建議</p>
         </footer>
     </div>
 
@@ -1478,7 +1478,7 @@ def clean_deep_titles(html: str, events: list) -> str:
 def unify_deep_page(html: str) -> str:
     """深度版改用主站 style.css、同一版心與頁尾；導覽列由 add_site_nav 統一加。"""
     html = re.sub(r'<style>.*?</style>', '<link rel="stylesheet" href="/assets/style.css">', html, count=1, flags=re.S)
-    footer = ('    <footer>\n            <p>資料來源：HackerNews、Google News、Last30Days · 僅供參考非投資建議</p>\n'
+    footer = ('    <footer>\n            <p>資料來源：HackerNews、Google News、Last30Days · 內容由 AI 自動整理，可能有誤 · 僅供參考非投資建議</p>\n'
               '            <p><a href="/">返回首頁</a></p>\n        </footer>\n    </div>\n</body>')
     html = html.replace('<body>', '<body>\n    <div class="container deep">', 1)
     return html.replace('</body>', footer, 1)

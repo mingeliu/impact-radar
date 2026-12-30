@@ -2,20 +2,20 @@
 
 > 本 repo 是**網站的建置輸出**（靜態頁，由 hermes 每日 build 後 push；`main` 推上來後由 Cloudflare Workers 靜態資產對外服務，部署觸發方式未驗證）。
 > 產線程式不在本 repo：晨間分析產線在 hermes 主機，影音／社群發布在本機（claude-a1 使用者）。本文件是兩邊的共同說明。
-> 本文件不含任何金鑰值，只寫存放位置。最後更新 2026-12-26；現況與待辦見 `STATUS.md`。
+> 本文件不含任何金鑰值，只寫存放位置。最後更新 2026-12-30；現況與待辦見 `STATUS.md`。
 
 ## 1. 全貌
 
 ```
 hermes 主機（Tailscale 內網）           本機（claude-a1）
   hermes cron 排程 ──► 選題→分析→閘門→建站（06:30 發 FB 主文）          systemd --user timers
-        │                     │                                  ├─ 06:00 產製最多 3 則／07:10,07:25,07:40 逐則發布 → YT / FB Reels+動態 / Threads / IG
+        │                     │                                  ├─ 05:30 產製最多 3 則／07:10,07:25,07:40 逐則發布 → YT / FB Reels+動態 / Threads / IG
         │ 建站 commit/push     └─ 04_final.txt、01_raw_*.txt ──► ├─ 14:00 新趨勢影片（同上四平台）
         ▼                                                         └─ 影片素材經 ssh/scp 唯讀取自 hermes
   GitHub mingeliu/impact-radar (main) ──► Cloudflare Workers ──► https://impact-radar.mingeliu.workers.dev
 ```
 
-- 站台：`/`（晨報快訊）、`/YYYY-MM-DD`（單日）、`/deep/`（深度版 v2）、`/trend/`（新趨勢頁）、`/stock/`、`/tag/`、`sitemap.xml`。
+- 站台：`/`（晨報快訊）、`/YYYY-MM-DD`（單日）、`/deep/YYYY-MM-DD`（深度版 v2；沒有 `/deep/` 索引頁，導覽走 `/#deep`）、`/trend/`（新趨勢頁）、`/stock/`、`/tag/`、`sitemap.xml`。
 - FB 粉專、IG、Threads、YouTube 皆由程式發布；Page／IG token 只放 hermes，FB/IG 呼叫都在 hermes 端執行。
 
 ## 2. 原有產線（hermes，2026-12 前即存在）
@@ -55,7 +55,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 ## 3. 後來新增（2026-12）
 
 ### 3.1 影音產線（本機 `~/work/impact-radar-video/`）
-- `impact-radar-video.timer` 每日 06:00（Asia/Taipei）→ `pipeline.py --no-publish`（只產製最多 3 則；07:10／07:25／07:40 `impact-radar-video-publish-{1,2,3}.timer` → `pipeline.py --publish-only --event N` 發布）：唯讀 ssh 取當日 `04_final` → 旁白稿 → **BlueMagpie TTS（A 版固定音色）** → 渲染 → 驗證 → 發布。無事件日跳過。
+- `impact-radar-video.timer` 每日 05:30（Asia/Taipei）→ `pipeline.py --no-publish`（只產製最多 3 則；07:10／07:25／07:40 `impact-radar-video-publish-{1,2,3}.timer` → `pipeline.py --publish-only --event N` 發布）：唯讀 ssh 取當日 `04_final` → 旁白稿 → **BlueMagpie TTS（A 版固定音色）** → 渲染 → 驗證 → 發布。無事件日跳過。
 - **BlueMagpie A 版**（2026-12-20 使用者核准）：固定 voice 向量＋rate 1.0＋響度正規化＋去股票代碼；由 `synth_fixed.py` 在 systemd scope 內執行（MemoryMax≈6.5G，約 5GB RAM；RTF≈20+，50–80 秒片需約 14 分鐘）。失敗退回舊配音並寫 alert。
 - **配音引擎切換（2026-12-24）**：`voice_engine.json`＋`voice_engine.py` 決定引擎；2026-12-25 起預設 **BertVITS2pp 男聲克隆**（`synth_bv2.py`，MIT 權重、length_scale 0.67、−24 LUFS、`tts_qc` 異常重合成），失敗自動退回上一條的 BlueMagpie；回滾改 json。詳見 `docs/STATUS.md`「換男聲」。
 - **一稿四包裝與數據迴圈（2026-12-26）**：旁白首句＝受益／承壓結論句（`narration.impact_hook`）；`social-publish/platform_copy.py` 依平台產 YT 搜尋短標題／IG 轉傳／Threads 提問／FB 長說明＋首則留言（連結放留言，含 UTM）；IG `is_ai_generated` 標籤；`analytics/collect.py`（每日 23:40）＋`experiments.jsonl`＋`weekly_review.py` 構成數據與實驗迴圈。詳見 `docs/STATUS.md`「全自動營運 P0」。
@@ -68,7 +68,9 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 - 選題由隨機改為**排序**；`trend_gate.py` 規則式評分 `total = 0.35·台灣相關 + 0.35·鉤子 + 0.30·熱度`，**影子模式**（只記錄 `~/.hermes/gate_log/DATE.jsonl`，不擋發布；通過線 total≥50 且 hook≥30）。
 - 開關：`~/.hermes/gate_pick_off`、`gate_off`、`tw_sources_off` 檔，或環境變數 `GATE_PICK=0`／`GATE=0`／`TW_SRC=0`。
 - **近 7 天同題去重（2026-12-30）**：排序前先剔除前 7 天已上線的題目（同 GitHub repo、同網址或同標題；不做語意比對），由下一候選補位；沒有候選就不產稿、不重發。歷史讀 `new_trend_analysis/<日期>/01_raw_*.txt`（發佈器與影片各自會選的檔；fallback／不足 3000 bytes 不算）。人工注入檔與 `--analyze-only`／`--kb` 指定題不受限。測試 `python3 -I video/tools/test_trend_dedup.py`。
-- cron 執行的是 `my_knowledge_vault/scripts/new_trend_collector.py`（repo `vault-scripts/`）；`hermes-scripts/` 同名檔沒有排程使用，未加去重。
+- **cron 執行的是 `~/.hermes/scripts/new_trend_collector.py`（repo `hermes-scripts/`）**，經 `new_trend_collector.sh` 呼叫。`my_knowledge_vault/scripts/` 同名檔（repo `vault-scripts/`）沒有任何排程使用（缺 `llm_guard` 備援），不要改它。2026-12-30 前本節寫反，去重與閘門因此從未在正式排程生效。
+- 目前狀態（2026-12-30）：去重與影子紀錄啟用；**排序選題與台灣來源關閉**（hermes `~/.hermes/gate_pick_off`、`tw_sources_off`），仍是隨機挑選。要啟用刪掉對應檔案即可。
+- 兩支 `.sh` wrapper（collector、publisher）會轉傳參數；乾跑用 `python3 ~/.hermes/scripts/new_trend_collector.py --dry-run`。
 
 ### 3.3 深度版 v2 與新趨勢頁
 - `deep_layout.py`（30 秒重點／傳導路徑／個股卡片／展開全文）、`trend_page.py`（`/trend/`、`/trend/DATE`，導覽列加「新趨勢」）；`build_static_site.py` 產出。
@@ -120,16 +122,25 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | 時間 | 位置 | 事件 |
 |---|---|---|
 | 03:00 | hermes | 晨間快報主產線（選題→分析→閘門→股價→建站；**不發 FB 主文**（`publish_fb.py --defer-post`，建站網址存 `fb_main_deferred.json`）；約 5–15 分） |
-| 06:00 | 本機 | 晨報影片只產製（`pipeline.py --no-publish`）：04_final 事件依 hermes 同規則去重後最多取 3 則，逐則 TTS＋渲染（每則約 20 分，共約 1 小時）。KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；第 n 則事件文字改標成 `I.` 存入 `out/KEY/04_final.txt`，下游程式不用改；單則失敗只 alert，不擋其他則 |
+| 05:30 | 本機 | 晨報影片只產製（`pipeline.py --no-publish`）：04_final 事件依 hermes 同規則去重後最多取 3 則，逐則 TTS＋渲染（每則約 20 分，共約 1 小時）。KEY：第 1 則 `DATE`、第 2／3 則 `DATE-e2`／`DATE-e3`；第 n 則事件文字改標成 `I.` 存入 `out/KEY/04_final.txt`，下游程式不用改；單則失敗只 alert，不擋其他則 |
 | 06:30 | hermes | FB 主文（crontab `publish_fb.py`；沿用 03:00 網址、marker `fb_posted_main.txt` 防重複） |
 | 07:10／07:25／07:40 | 本機 | 第 1／2／3 則影音各自發布（`pipeline.py --publish-only --event N`，template `impact-radar-video-publish@N.service`）→ YT → FB Reels → 影音版動態貼文（連 YT）→ Threads → IG；marker 以 KEY 區分，互不影響 |
-| 04:00 | hermes | 新趨勢選題（排序＋影子閘門）＋分析 |
+| 04:00 | hermes | 新趨勢選題（去重後隨機＋影子紀錄）＋分析 |
 | 05:30 | hermes | 影子管線（對照） |
 | 12:45 | hermes | 新趨勢發佈（網頁上線→FB 摘要＋連結） |
 | 13:00 | hermes | 深度報告（v2） |
 | 13:15 | hermes | 深度版 FB 發文 |
 | 14:00 | 本機 | 新趨勢影片（約 14:20 完成）→ YT → FB → Threads → IG |
-| 每 30 分 | hermes | health_alert |
+| 每 30 分 | hermes | health_alert（重啟、當日無產出〔無事件日除外〕、kanban、**cron 失敗或逾時 1 小時未跑**） |
+| 02:30／02:45 | hermes／本機 | FB token 檢查／憑證監看 |
+| 03:20、06:15、07:00、12:55、13:08、14:30 | 本機 | 連結守門 `impact-radar-linkcheck` |
+| 06:20 | 本機 | ETF 行事曆更新 `impact-radar-etf` |
+| 08:10／15:05 | 本機 | 產線查核 `impact-radar-verify@{morning,trend}` |
+| 08:15 | 本機 | Threads 回覆草稿 `impact-radar-threads-queue`（不自動送出） |
+| 09:20 | 本機 | hermes 鏡像漂移檢查 `impact-radar-hermes-sync` |
+| 每小時 :40／:50 | 本機 | 目錄守門／Threads 提問文判定 |
+| 23:40 | 本機 | 收數 `impact-radar-analytics`（週日另出週報）→ 同步 llm-wiki |
+| 週六 17:00；週日 10:00、19:20 | 本機 | 週長片產製；驗證 |
 2026-12-21 起 08:00／11:00 文字貼文停用，FB 每日＝06:30 主文一則＋每則影音專屬動態貼文（最多 3）。
 
 ## 5. 帳號與憑證位置（**只寫位置，不寫值**）
@@ -155,7 +166,7 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 | Threads／IG | `state/KEY.threads.json`、`KEY.threads.pending.json`、`KEY.ig.json`；hermes `staging/KEY/ig_container.txt` |
 | 無事件日 | `no_event_today` |
 | 新趨勢影子閘門 | `~/.hermes/gate_log/DATE.jsonl` |
-告警：`logs/alerts.log`（晨報影片、新趨勢、social-publish 三處，新趨勢與 social 也寫入晨報那份）；外送通知只有 hermes 的 Telegram，影音端目前沒有外送告警。
+告警：`logs/alerts.log`（晨報影片、新趨勢、social-publish 三處）。外送通知走 hermes Telegram：linkcheck／verify／cred_watch／dir_guard 自行發送；**所有本機 impact-radar 單元另掛 `OnFailure=impact-radar-alert@`**（`video/ops/unit_alert.py`，裝在 `~/.local/lib/impact-radar/`，同單元一天一次）。
 
 ## 7. 檢討機制
 - 每日產出自帶檢查：發文前閘門、事後驗收、影音 ffprobe 驗證、各步驟 alert。

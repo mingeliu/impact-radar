@@ -6,8 +6,12 @@
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location("cli_guard", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "cli_guard.py")); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == "__main__": _g.guard(__doc__, flags={"--dry-run", "--analyze-only", "--kb"}, pos=(0, 3))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
-import urllib.request, json, ssl, re, os, sys
-from datetime import datetime
+import urllib.request, json, ssl, re, os, sys, glob
+from datetime import datetime, timedelta
+
+DRY = "--dry-run" in sys.argv   # 乾跑：不寫 pool、不啟動分析、略過 last30days（2026-12-30 前本檔收了旗標卻照常真跑）
+# 評分閘門 trend_gate 與台灣來源 tw_trend_sources 放在 vault scripts 目錄
+VAULT_SCRIPTS = "/home/HERMES_USER/my_knowledge_vault/scripts"
 
 CTX = ssl.create_default_context()  # 2026-12-29：恢復憑證與主機名驗證
 
@@ -234,7 +238,9 @@ def hn_top():
                         "name": title[:100],
                         "desc": "",
                         "url": url,
-                        "hn_id": sid
+                        "hn_id": sid,
+                        "points": item.get("score", 0),
+                        "comments": item.get("descendants", 0)
                     })
             except:
                 pass
@@ -401,6 +407,58 @@ URL：{topic.get('url','')}
 
 # ── 主程式 ───────────────────────────────────────────────────────────────────
 
+# ── 近 7 天同題去重（2026-12-30） ────────────────────────────────────────────
+# 歷史以定稿檔為準（pool 只留 20 筆，被擠掉的題目會失去 analyzed 標記而重選）。
+# 只擋自動挑題；人工放進當日目錄的注入檔、--analyze-only／--kb 指定題不經過這裡。
+ARCHIVE_DIR = os.path.expanduser("~/my_knowledge_vault/new_trend_analysis")
+RECENT_DAYS = 7
+
+def topic_keys(name, url):
+    """同題判定鍵：GitHub repo、網址、標題，任一相同即視為同題。不做語意比對。"""
+    keys = set()
+    name = " ".join((name or "").split()).casefold()
+    name = re.sub(r"^show hn:\s*", "", name)
+    if name:
+        keys.add("name:" + name)
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", name):
+        keys.add("gh:" + name)
+    u = re.sub(r"^https?://(www\.)?", "", (url or "").strip().casefold()).split("#")[0].rstrip("/")
+    m = re.match(r"github\.com/([\w.-]+)/([\w.-]+)", u)
+    if m:
+        keys.add("gh:" + m.group(1) + "/" + re.sub(r"\.git$", "", m.group(2)))
+    elif u and not u.startswith("arxiv.org/list/"):   # arXiv 各篇共用同一個清單頁網址
+        keys.add("url:" + u)
+    return keys
+
+def recent_published(today):
+    """前 RECENT_DAYS 天實際會上線的題目 → {鍵: 日期}。
+    每天取發佈器／網頁會選的檔（mtime 最新）與影片會選的檔（檔名最前）；fallback 或過短稿不算已發。"""
+    seen = {}
+    day0 = datetime.strptime(today, "%Y-%m-%d")
+    for n in range(1, RECENT_DAYS + 1):
+        day = (day0 - timedelta(days=n)).strftime("%Y-%m-%d")
+        docs = {}
+        for path in glob.glob(os.path.join(ARCHIVE_DIR, day, "01_raw_*.txt")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                if len(text.encode()) >= 3000 and "O2 無回應" not in text and "由系統直接撰寫" not in text:
+                    docs[path] = (os.path.getmtime(path), text)
+            except (OSError, UnicodeError) as e:
+                print(f"[去重] 歷史檔讀取失敗（略過）: {path}: {e}")
+        if not docs:
+            continue
+        for path in {max(docs, key=lambda p: docs[p][0]), min(docs)}:
+            head = dict(re.findall(r"^# (主題|URL)：(.*)$", docs[path][1], re.M))
+            for k in topic_keys(head.get("主題"), head.get("URL")):
+                seen.setdefault(k, day)
+    return seen
+
+def recent_hit(topic, seen):
+    """回傳該題最近一次上線日期；沒有則 None。"""
+    days = [seen[k] for k in topic_keys(topic.get("name"), topic.get("url")) if k in seen]
+    return max(days) if days else None
+
 def collect():
     import sys
     today = datetime.now().strftime("%Y-%m-%d")
@@ -413,6 +471,7 @@ def collect():
     print("  [0/5] last30days 深度研究...")
     try:
         import subprocess
+        if DRY: raise RuntimeError("dry-run 略過")
         result = subprocess.run([
             "python3", "/home/HERMES_USER/my_knowledge_vault/scripts/last30days_collector.py", today
         ], capture_output=True, text=True, timeout=300)
@@ -483,6 +542,19 @@ def collect():
     print(f"       取得 {len(bursting)} 個")
     all_topics.extend(bursting)
 
+    # 5. 台灣科技／半導體／AI 來源（~/.hermes/tw_sources_off 停用）
+    if VAULT_SCRIPTS not in sys.path:
+        sys.path.append(VAULT_SCRIPTS)
+    try:
+        import tw_trend_sources
+        if tw_trend_sources.enabled():
+            print("  [5/5] 台灣科技／半導體／AI 來源...")
+            tw = tw_trend_sources.collect()
+            print(f"       取得 {len(tw)} 個")
+            all_topics.extend(tw)
+    except Exception as e:
+        print(f"       台灣來源失敗（略過）: {e}")
+
 # 去重（以 name 為 key）
     seen = set()
     unique = []
@@ -515,9 +587,14 @@ def collect():
             t["analyzed_at"] = ""
         existing_pool[key] = t
 
-    # 湊滿 20 個未分析的主題（不斷追加，直到有 20 個 unanalyzed）
+    recent = recent_published(today)
+
+    def eligible(x):
+        return not x.get("analyzed", False) and not recent_hit(x, recent)
+
+    # 湊滿 20 個可選主題（未分析且近 7 天未上線）
     page = 1
-    while sum(1 for v in existing_pool.values() if not v.get("analyzed", False)) < 20:
+    while sum(1 for v in existing_pool.values() if eligible(v)) < 20:
         if page > 5:
             break  # 最多抓 5 頁保護
         # 取 GitHub trending 下一頁
@@ -545,15 +622,37 @@ def collect():
             break
         page += 1
 
-    # 湊滿 20 個後，隨機抽 1 個未分析的主題
-    unanalyzed = [v for v in existing_pool.values() if not v.get("analyzed", False)]
+    # 湊滿 20 個後，挑 1 個可選主題
+    for v in existing_pool.values():
+        hit = not v.get("analyzed", False) and recent_hit(v, recent)
+        if hit:
+            print(f"[去重] 剔除 {v.get('name','')[:60]}（{hit} 已上線，{RECENT_DAYS} 天內不重發）")
+    unanalyzed = [v for v in existing_pool.values() if eligible(v)]
     if not unanalyzed:
-        print("\n[收集器] 所有主題已分析完畢，跳過今日分析。")
+        print(f"\n[收集器] 沒有可選主題（皆已分析或近 {RECENT_DAYS} 天已上線），跳過今日分析，不重發舊題。")
         topics_20 = list(existing_pool.values())[:20]
     else:
         import random
-        chosen = random.choice(unanalyzed)
-        print(f"\n[收集器] 隨機挑選分析對象：{chosen['name']}")
+        ranked = None
+        try:
+            import trend_gate
+            if not trend_gate.off("gate"):
+                ranked = trend_gate.rank(unanalyzed)   # [(score_dict, topic)] 由高到低
+        except Exception as e:
+            print(f"[gate] 評分失敗，退回隨機: {e}")
+        if ranked and not trend_gate.off("gate_pick"):
+            chosen = ranked[0][1]
+            sc = ranked[0][0]
+            print(f"\n[收集器] 評分選題：{chosen['name']}（total={sc['total']} tw={sc['tw']} hook={sc['hook']} heat={sc['heat']} 門檻{'過' if sc['passed'] else '未過'}[影子模式，不擋]）")
+        else:
+            chosen = random.choice(unanalyzed)
+            print(f"\n[收集器] 隨機挑選分析對象：{chosen['name']}")
+        if ranked:
+            trend_gate.shadow_log(ranked, chosen["name"], dry=DRY)
+        if DRY:
+            print("\n[dry-run] 前 10 名：")
+            for sc, t in (ranked or [])[:10]:
+                print(f"  {sc['total']:5.1f} tw{sc['tw']:3d} h{sc['hook']:3d} heat={sc['heat']} {'PASS' if sc['passed'] else 'low '} [{t.get('source','')[:14]}] {t['name'][:50]}")
         # 確保 chosen 一定在 pool 內（動態擴展的主題可能不在前20筆）
         all_vals = list(existing_pool.values())
         topics_20 = all_vals[:20]
@@ -561,13 +660,17 @@ def collect():
         if not any(t.get("name", "")[:60] == chosen_key for t in topics_20):
             topics_20[0] = chosen  # 替換第一筆為 chosen（已標記 analyzed）
 
+    if DRY:
+        print(f"[dry-run] 候選 {len(unanalyzed)}；未寫 pool、未啟動分析")
+        return
+
     # 寫入 pool
     os.makedirs(os.path.dirname(POOL_FILE), exist_ok=True)
     pool = {"updated": today, "topics": topics_20}
     with open(POOL_FILE, "w") as f:
         json.dump(pool, f, ensure_ascii=False, indent=2)
 
-    print(f"\n完成！Pool 內 {sum(1 for t in topics_20 if not t.get('analyzed', False))} 個未分析")
+    print(f"\n完成！Pool 內 {sum(1 for t in topics_20 if eligible(t))} 個可選")
 
     # 啟動背景分析（chosen 主題）
     if unanalyzed:

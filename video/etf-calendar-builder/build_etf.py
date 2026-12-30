@@ -2,6 +2,9 @@
 """免費名單磁鐵『台股高股息 ETF 除息行事曆＋配息試算表』產生器（2026-12-26）。
 資料：FinMind TaiwanStockDividend（經 hermes 取，token 不離開 hermes）→ 歷史配息；輸出到 repo 的 etf-calendar/：index.html、etf-dividend-calendar.xlsx、etf-dividend-history.csv、data.json。
 只用歷史與已公告資料，不預測、不給投資建議；未公告的下次除息只標「依歷史月份推估」。用法: build_etf.py [--out DIR]"""
+import importlib.util as _iu, os as _os
+_sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
+if __name__ == '__main__': _g.guard(__doc__, value_flags={'--out'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, subprocess, re, csv, datetime, html
 H = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.expanduser('~/work/repos/impact-radar/etf-calendar')
 if '--out' in sys.argv: OUT = sys.argv[sys.argv.index('--out') + 1]

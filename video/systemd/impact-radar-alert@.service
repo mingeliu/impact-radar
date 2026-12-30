@@ -1,0 +1,7 @@
+[Unit]
+Description=impact-radar 排程失敗告警（%i）
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.local/lib/impact-radar/unit_alert.py %i
+TimeoutStartSec=3min

@@ -97,11 +97,11 @@ def check_yt(keys):
         exp = len(ids) + (0)   # 長片等手動上傳不計入預期，只看同標題重複
         add('FAIL' if dup else 'PASS', 'YT 當日上傳', f'uploads 清單當日 {len(todays)} 支（含手動上傳的長片）、Shorts 同標題重複 {dup}；已知 key {len(ids)} 支')
     except Exception as e: add('WARN', 'YT 查核', f'無法查核 {type(e).__name__}: {str(e)[:80]}')
-def check_fbig(keys):
+def check_fbig(keys, day_total):
     try:
         host = re.search(r"host='([^']+)'", open(f'{PROD}/pipeline.py', encoding='utf-8').read()).group(1)
         r = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, f'python3 ~/video_publish/verify_fb_ig.py {DAY}'], capture_output=True, text=True, timeout=120)
-        d = json.loads(r.stdout); n = len(keys)
+        d = json.loads(r.stdout); n = day_total
         for nm, lst in (('FB Reels', d['fb_reels']), ('IG 媒體', d['ig'])):
             add('PASS' if len(lst) == n else ('FAIL' if len(lst) > n else 'WARN'), f'{nm} 當日數量', f'{len(lst)} 則（應有 {n}）' + ('' if len(lst) <= n else ' ← 多於應有，疑似重複'))
         for k in [k for _, k, _ in keys]:
@@ -111,21 +111,33 @@ def check_fbig(keys):
             add('PASS' if s.get('fb_reel_comment_exists') and s.get('fb_feed_comment_exists') else 'FAIL', f'{k} FB 首則留言', f'reel={s.get("fb_reel_comment_exists")} feed={s.get("fb_feed_comment_exists")}')
         add('PASS', 'FB 動態貼文當日數', f'{len(d["fb_feed"])} 則（含日報／深度文等非影片貼文，僅供參考）')
     except Exception as e: add('WARN', 'FB/IG 查核', f'無法查核 {type(e).__name__}: {str(e)[:80]}')
-def check_threads(keys):
+def check_threads(day_total):
     try:
         T = open(os.path.expanduser('~/.threads_token')).read().strip()
         d = json.load(urllib.request.urlopen('https://graph.threads.net/v1.0/me/threads?' + urllib.parse.urlencode(dict(fields='id,timestamp,media_type', limit=25, access_token=T)), timeout=30))['data']
         n = sum(1 for x in d if x.get('media_type') == 'VIDEO' and datetime.datetime.strptime(x['timestamp'], '%Y-%m-%dT%H:%M:%S%z').astimezone(TZ).strftime('%F') == DAY)
-        exp = len(keys); add('PASS' if n == exp else ('FAIL' if n > exp else 'WARN'), 'Threads 當日影片貼文', f'{n} 則（應有 {exp}）')
+        exp = day_total; add('PASS' if n == exp else ('FAIL' if n > exp else 'WARN'), 'Threads 當日影片貼文', f'{n} 則（應有 {exp}）')
     except Exception as e: add('WARN', 'Threads 查核', f'無法查核 {type(e).__name__}')
+def expected_absent(mode):
+    """沒有任何影片 marker 時是否屬正常：晨報＝hermes 當日 no_event_today；新趨勢＝ENABLED 不存在。查不到一律當不正常。"""
+    if mode == 'trend': return not os.path.exists(f'{TR}/ENABLED')
+    try:
+        src = open(f'{PROD}/pipeline.py', encoding='utf-8').read()
+        host = re.search(r"host='([^']+)'", src).group(1); vault = re.search(r"vault='([^']+)'", src).group(1)
+        return subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, f'test -f {vault}/{DAY}/no_event_today'], timeout=60).returncode == 0
+    except Exception: return False
 def main():
     keys = keys_for(MODE)
-    if not keys: add('WARN', '範圍', f'{DAY} 沒有 {MODE} 的影片 marker（尚未產出、事件不足或產製失敗）')
+    if not keys:
+        ok = MODE != 'all' and expected_absent(MODE)
+        add('WARN' if ok else 'FAIL', '範圍', f'{DAY} 沒有 {MODE} 的影片 marker' + ('（無事件日／未啟用，屬正常）' if ok else '（該出片卻沒出：產製失敗或排程未跑）'))
     for kind, k, base in keys: check_video(kind, k, base)
     al = alerts_since(DAY)
     bad = [l for l in al if re.search(r'改版版式|風格 RT|RT 失敗|失敗', l)]
     add('FAIL' if any(re.search(r'改版版式|風格 RT', l) for l in al) else ('WARN' if bad else 'PASS'), 'alerts.log（04:30 起）', f'{len(al)} 行；' + ('；'.join(bad[:3]) if bad else '無新版型失敗'))
-    if keys: check_yt(keys); check_fbig(keys); check_threads(keys)
+    # 平台「當日數量」是晨報＋新趨勢合計，應有數要用當天全部 key（只用本模式的 key 會把晨報 3 則算成重複）
+    total = len(keys_for('all'))
+    if keys: check_yt(keys); check_fbig(keys, total); check_threads(total)
     fails = [r for r in R if r[0] == 'FAIL']; warns = [r for r in R if r[0] == 'WARN']
     lines = [f'# 產線真跑唯讀查核 {DAY}（{MODE}）｜{datetime.datetime.now(TZ):%F %T}', f'結果：PASS {sum(1 for r in R if r[0] == "PASS")}／WARN {len(warns)}／FAIL {len(fails)}', '']
     lines += [f'- {s} **{k}**：{m}' for s, k, m in R]

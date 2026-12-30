@@ -1,0 +1,6 @@
+[Unit]
+Description=impact-radar Threads 回覆草稿佇列（只抓留言＋擬稿，絕不送出；送出須人工核准）
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/work/social-publish/threads_reply_queue.py daily
+TimeoutStartSec=5min

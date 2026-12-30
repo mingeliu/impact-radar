@@ -21,6 +21,31 @@ def send(msg):
         return True
     except Exception:
         return False
+def cron_alerts(state, now):
+    """hermes cron 失敗或逾時未跑（deliver=local 的 job 本身不會通知）。同一次失敗只報一次。2026-12-30。"""
+    try:
+        data = json.loads((HOME / ".hermes/cron/jobs.json").read_text())
+        jobs = data.get("jobs", data) if isinstance(data, dict) else data
+    except Exception as e:
+        return [f"⚠️ hermes cron jobs.json 讀取失敗（{type(e).__name__}）"]
+    out, seen = [], state.get("cron_alerted", {})
+    for j in jobs:
+        if not j.get("enabled", True):
+            continue
+        name, last = j.get("name", "?"), j.get("last_run_at")
+        if j.get("last_status") not in (None, "ok") and seen.get(name) != last:
+            out.append(f"⚠️ hermes 排程失敗：{name}（{last}）{str(j.get('last_error') or '')[:200]}")
+            seen[name] = last
+        nxt = j.get("next_run_at")
+        try:
+            late = nxt and now.astimezone() - datetime.datetime.fromisoformat(nxt) > datetime.timedelta(hours=1)
+        except Exception:
+            late = False
+        if late and seen.get(name + "/late") != nxt:
+            out.append(f"⚠️ hermes 排程逾時未跑：{name}（應於 {nxt}）")
+            seen[name + "/late"] = nxt
+    state["cron_alerted"] = seen
+    return out
 def main():
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     alerts = []
@@ -31,7 +56,8 @@ def main():
     now = datetime.datetime.now()
     today = now.strftime("%Y-%m-%d")
     report = HOME / f"my_knowledge_vault/global_impact_radar/{today}/04_final.txt"
-    if now.hour >= 5 and not report.exists() and state.get("no_output_date") != today:
+    # 無事件日（no_event_today）本來就不出報告，不算異常
+    if now.hour >= 5 and not report.exists() and not report.with_name("no_event_today").exists() and state.get("no_output_date") != today:
         alerts.append(f"⚠️ hermes 今日（{today}）尚無產出報告")
         state["no_output_date"] = today
     err = HOME / ".hermes/logs/errors.log"
@@ -43,6 +69,7 @@ def main():
             if any(today in l and marker in l for l in tail.splitlines()):
                 alerts.append("⚠️ hermes kanban.db 損壞錯誤重現")
                 state["kanban_alerted"] = today
+    alerts += cron_alerts(state, now)
     for a in alerts: send(a)
     STATE.write_text(json.dumps(state))
     print("alerts:", len(alerts))

@@ -130,7 +130,7 @@ def _article_html(t, site_dir, prev_d, next_d):
         links.append(f'<a href="/trend/{next_d}.html">後一篇 →</a>')
     h.append('<div class="card"><h2>延伸閱讀</h2><div class="links">' + ''.join(links) + '</div></div>')
     h.append('<div class="disclaimer"><strong>免責聲明</strong><br>本內容為技術與產業趨勢分析，僅供參考，不構成投資建議。</div>')
-    h.append('<footer><p>資料來源：HackerNews 等公開資訊 · 僅供參考非投資建議</p><p><a href="/">返回首頁</a></p></footer>\n</div>\n</body>\n</html>')
+    h.append('<footer><p>資料來源：HackerNews 等公開資訊 · 內容由 AI 自動整理，可能有誤 · 僅供參考非投資建議</p><p><a href="/">返回首頁</a></p></footer>\n</div>\n</body>\n</html>')
     return '\n'.join(h)
 
 

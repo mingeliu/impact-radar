@@ -17,7 +17,7 @@ def repo(n, name, **kw): return raw(n, f'01_raw_{name.replace("/", "_")}.txt', n
 sys.modules['trend_gate'] = types.SimpleNamespace(off=lambda f: False, shadow_log=lambda *a, **k: None,
     rank=lambda ts: [(dict(total=1, tw=0, hook=0, heat=0, passed=True), t) for t in ts])   # 依 pool 順序排名
 sys.modules['tw_trend_sources'] = types.SimpleNamespace(enabled=lambda: False)
-spec = importlib.util.spec_from_file_location('ntc', f'{ROOT}/hermes/vault-scripts/new_trend_collector.py')
+spec = importlib.util.spec_from_file_location('ntc', f'{ROOT}/hermes/hermes-scripts/new_trend_collector.py')   # cron 實際執行的那份
 M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
 M.gh_api = lambda *a, **k: {'items': []}; M.hn_top = lambda: []; M.arxiv_cs = lambda: []
 spawned = []
@@ -79,6 +79,14 @@ try:
     # 模擬本次事故：pool 把舊題擠掉後又當新題收回來
     reset(); repo(2, 'QwenLM/qwen-code')
     check(run([gh('QwenLM/qwen-code')] + [gh(f'x/{i}') for i in range(25)])[0] == 'x/0', 'pool 沒有 analyzed 標記仍由歷史檔擋下')
+    # 開關與乾跑
+    reset(); seen = []
+    sys.modules['trend_gate'].off = lambda f: f == 'gate_pick'
+    sys.modules['trend_gate'].shadow_log = lambda *a, **k: seen.append(a[1])
+    pick, log = run([gh('a/b')])
+    check(pick == 'a/b' and '隨機挑選' in log and seen == ['a/b'], '排序選題關閉 → 隨機挑、仍寫影子紀錄')
+    reset(); M.DRY = True; pick, log = run([gh('a/b')]); M.DRY = False
+    check(pick is None and not os.path.exists(POOL) and '[dry-run]' in log, '--dry-run 不寫 pool、不啟動分析')
     print(f'全部通過（{n_ok} 項）')
 finally:
     shutil.rmtree(HOME, ignore_errors=True)

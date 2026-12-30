@@ -1,0 +1,7 @@
+[Unit]
+Description=ETF 行事曆每日更新 06:20
+[Timer]
+OnCalendar=*-*-* 06:20:00
+Persistent=true
+[Install]
+WantedBy=timers.target

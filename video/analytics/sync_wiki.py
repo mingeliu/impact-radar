@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""把 clicks_long.csv／posts.csv／threads_posts.csv／threads_pairs.csv 同步到私有 llm-wiki（notes/impact-radar-data/），讓其他台讀得到。
-只複製這四個檔（不含任何憑證）；內容沒變就不 commit；push 後回讀遠端 HEAD；失敗寫 alerts.log 並經 hermes 發 Telegram。
+"""把 clicks_long.csv／posts.csv／threads_posts.csv／threads_pairs.csv／metrics_long.csv／experiments.jsonl／outcomes_daily.csv 同步到私有 llm-wiki（notes/impact-radar-data/），讓其他台讀得到。
+只複製這七個檔（不含任何憑證）；內容沒變就不 commit；push 後回讀遠端 HEAD；失敗寫 alerts.log 並經 hermes 發 Telegram。
 用法: sync_wiki.py [來源目錄=本檔所在目錄]"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, pos=(0, 1))
 import os, sys, re, shutil, subprocess, time
 
-FILES = ('clicks_long.csv', 'posts.csv', 'threads_posts.csv', 'threads_pairs.csv')
+FILES = ('clicks_long.csv', 'posts.csv', 'threads_posts.csv', 'threads_pairs.csv',
+         'metrics_long.csv', 'experiments.jsonl', 'outcomes_daily.csv')
 REPO = os.environ.get('WIKI_DIR') or os.path.expanduser('~/work/llm-wiki')
 URL = 'https://github.com/mingeliu/llm-wiki.git'
 SUB = 'notes/impact-radar-data'
@@ -34,7 +35,7 @@ def sync(src):
         shutil.copyfile(f'{src}/{f}', f'{dst}/{f}')
     git('add', '--', *[f'{SUB}/{f}' for f in present])
     if git('diff', '--cached', '--name-only'):
-        git('commit', '-q', '-m', f"[claude-a1] notes: impact-radar 點擊與發布憑證同步 {time.strftime('%F %H:%M')}")
+        git('commit', '-q', '-m', f"[claude-a1] notes: impact-radar 數據同步 {time.strftime('%F %H:%M')}")
     elif git('rev-list', '--count', '@{u}..HEAD') == '0':
         return 'unchanged'
     for attempt in range(3):
