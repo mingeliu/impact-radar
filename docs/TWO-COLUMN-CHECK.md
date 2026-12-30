@@ -12,7 +12,7 @@
 |---|---|---|
 | comments_substantive | 當日新增、非本帳號、去空白 ≥8 字、非純連結的留言／回覆；來源 YT commentThreads、Threads replies、FB／IG 經 hermes `outcome_probe.py`（唯讀 Graph GET）；`comments_scope` 欄記錄實際涵蓋的平台與未量測平台 | 已量測（12-26＝0，涵蓋 fb,ig,threads,yt） |
 | dms_substantive | 實質私訊 | **未量測**（無官方可自動化的唯讀路徑；且紅線不自動互動他人） |
-| etf_real_downloads | 點擊計數 Worker 的 `xlsx` 事件且 `bot=0`（`clicks_long.csv`）；bot 旗標為 Worker 端的 UA 判斷，屬啟發式，非實名真人 | 已量測（12-26＝3） |
+| etf_real_downloads | 見下方「ETF 真人下載的定義」 | 已量測（12-26＝2） |
 | email_confirmed | email 確認數 | **未量測**（email 收集未安裝，見 docs/EMAIL-CAPTURE-SPEC.md；使用者決策前不啟用） |
 | purchases | 購買 | **未量測**（無購買管道，只走廣告變現） |
 - 規則：「未量測」是文字，不是 0；週合計只加總有量測的天並註明未量測天數；某平台查詢失敗只把該平台列入 `comments_scope` 的未量測清單，不影響其他欄。email 上線後只需在 `two_column.build_B` 換成實際來源，欄位不變。
@@ -27,7 +27,7 @@
 
 ## A 欄診斷欄（2026-12-27）
 - `posts.csv` 欄位：`layout`（版式版本＝影片 marker 的 `renderer:style`，如 `redesign:RA`、`theme:21`）、`code_noise`（`clean`／`title`／`narration`／`title+narration`／`未檢查`；用產線 `narration.CODE_NOISE` 查實際配音稿 `lines.txt` 與標題）、`code_noise_hit`、`scheduled`（原欄）、`scheduled_at`、`actual_at`（原欄）、`delay_min`、`sched_basis`（晨報 `publish`＝發布時刻；新趨勢 `job_start`＝起跑時刻，含約 20 分產製）。
-- `voice_engine`＝實際配音引擎，只取 `out/KEY/voice_used.json`（12-26 起才有），缺＝`—`，不依日期推測。`first_comment`：FB 列 `1`／`0`＝hermes 留言 marker 有無（12-26 前流程未上線為 `0`），取不到＝`—`，非 FB 列空白。其他欄位空白＝不適用或取不到。`experiments.jsonl` 的 `voice`／`hook_type` 來源缺值為 `null`。
+- `voice_engine`＝實際配音引擎，只取 `out/KEY/voice_used.json`（12-26 起才有），缺＝`—`，不依日期推測。`first_comment` 見下方「首則留言欄」。其他欄位空白＝不適用或取不到。`experiments.jsonl` 的 `voice`／`hook_type` 來源缺值為 `null`。
 - 每日入庫：`collect.py` 寫 `posts.csv`（最新狀態）並把同一批列存進 `data/<日期>.json` 的 `posts`（歷史）。
 - 週報：A 欄表格加版式／旁白引擎／FB首留／排程／延遲／殘碼，表後列診斷摘要（版式支數、殘碼命中、延遲清單：晨報 >10 分、新趨勢起跑後 >40 分）。B 欄不變，不新增第三欄。
 - 限制：12-26 前排程不同，不推算延遲；版式版本只分到版型代號，同代號內的改版（例如手機字級調整）不區分；長片（週末）不在此表。補發的貼文以實際送出時間計延遲（12-27 晨報 FB／IG 因故障補發，顯示約 68–83 分屬實）。
@@ -41,3 +41,19 @@
 
 ## Threads 提問文判定（2026-12-28）
 `threads_pairs.py`：同一 key 的提問文對影片貼文，各在發後滿 24 小時讀一次觀看與回覆，寫 `threads_pairs.csv`（同步到 llm-wiki）。配對以 `state/` 的 marker 為主；marker 不在的 key 由 `posts.csv`＋`threads_posts.csv` 補（2026-12-30，12-28 目錄事故後）。超過 36 小時才讀到標「逾時」不列勝負；觀看差 >10% 才分勝負；滿 15 對且勝場不到一半、回覆未增 → 建議停。
+
+## 題材歸因、首則留言、即時入庫（2026-12-30）
+### 導流連結題材參數
+- 影音文案（YT 說明、IG、Threads、FB 首則留言）的落地頁連結帶 `topic=`：晨報 `M<MMDD>-E<事件序>`（同 `posts.csv` `topic_code`）、新趨勢 `T<MMDD>`（對 `topic_code` 前綴 `T<MMDD>-`）。
+- 計數 Worker 取題材順序：網址 `topic` → 同站 Referer 的 `topic`（落地頁點下載）→ Referer 為晨報／深度／新趨勢頁路徑（通路記 `site`）。格式不符丟棄；舊連結照常計數、`topic` 空白。
+- `clicks_long.csv` 新增末欄 `topic`。下載的 `channel` 改為：`utm_source` → 落地頁通路／`site` → Referer 主機 → `direct`（舊資料仍是主機名）。
+- 限制：已發布貼文的連結不回改；站內導覽列進主落地頁不計 `landing`；週長片連結沒有題材代號；參數由網址帶入，可被任意人偽造。
+### ETF 真人下載的定義
+- `clicks_long.csv` 中 `event=xlsx`、`bot=0`、`channel≠test` 的次數加總（台北日期）。不含 csv、不含落地頁進站；是請求次數，不是不重複人數。
+- `outcomes_daily.csv` 每次收數後依此定義重算過去各日；本次沒讀到計數器，當日記「未量測」。
+- 舊落差原因：12-26 列（3）在排除 `test` 之前算好，之後沒重算；正確值 2。
+### 首則留言欄（`posts.csv` `first_comment`）
+- `1` 已發（`first_comment_id` 為憑證）；`0` 流程上線後該發而沒有憑證；`未上線` 12-26 前的 FB 貼文（2026-12-30 Graph 唯讀實查 30 則，皆無本粉專留言，無法回補）；`不適用` 非 FB（產線不發首則留言）；`—` 取不到。
+### 寫入時點
+- 完整收數仍是 23:40。`impact-radar-verify@.service`（晨報 08:10、新趨勢 15:05）結束後以 `ExecStopPost` 跑 `collect.py --posts-only`：只更新 `posts.csv` 並同步 llm-wiki；失敗會使單元失敗並告警。
+- 測試：`python3 -I video/tools/test_attribution.py`、`node video/tools/test_click_worker.mjs`。

@@ -39,13 +39,20 @@ def utm(link, source, medium, campaign):
 
 LANDING = 'https://impact-radar.mingeliu.workers.dev/etf-calendar/'
 _LIVE = {}
-def landing(ch, campaign):
-    """免費名單磁鐵落地頁連結（各通路專屬路徑＋UTM）。落地頁未上線（HTTP≠200）就回空字串，呼叫端不放連結。"""
+def topic_param(meta, key):
+    """點擊歸因用題材代號：晨報 M<MMDD>-E<事件序>（同 posts.csv topic_code）；新趨勢 T<MMDD>（一天一題，對 topic_code 前綴）。key 不是日期開頭就回空字串。"""
+    m = re.match(r'\d{4}-(\d\d)-(\d\d)(?:-e(\d+))?', str(key))
+    if not m: return ''
+    if kind_of(key) == 'trend': return f'T{m[1]}{m[2]}'
+    return f"M{m[1]}{m[2]}-E{meta.get('event_no') or m[3] or 1}"
+
+def landing(ch, campaign, topic=''):
+    """免費名單磁鐵落地頁連結（各通路專屬路徑＋UTM＋題材代號）。落地頁未上線（HTTP≠200）就回空字串，呼叫端不放連結。"""
     if 'ok' not in _LIVE:
         try:
             import urllib.request; _LIVE['ok'] = urllib.request.urlopen(urllib.request.Request(LANDING, headers={'User-Agent': 'Mozilla/5.0'}), timeout=6).status == 200
         except Exception: _LIVE['ok'] = False
-    return utm(f'{LANDING}go/{ch}/', ch, 'lead_magnet', campaign) if _LIVE['ok'] else ''
+    return utm(f'{LANDING}go/{ch}/', ch, 'lead_magnet', campaign) + (f'&topic={topic}' if topic else '') if _LIVE['ok'] else ''
 
 def yt(meta, key):
     """2026-12-26 一稿四包裝：YT＝搜尋型短標題（結論句＋台股受益股關鍵字，≤55 字）；說明首句含關鍵字；舊版長標題退場。"""
@@ -70,7 +77,7 @@ def yt(meta, key):
     tags = [t[:30] for t in dict.fromkeys(tags)]
     while len(','.join(tags)) > 450: tags.pop()
     desc = first + '\n\n' + meta['description']
-    lm = landing('yt', k)
+    lm = landing('yt', k, topic_param(meta, key))
     if lm: desc += f'\n\n📊 免費下載：台股高股息 ETF 除息行事曆＋配息試算表（0056／00878／00919／0050／00918）\n{lm}\n（歷史資料整理，非投資建議）'
     return dict(title=title, description=desc, tags=tags)
 
@@ -138,7 +145,7 @@ def ig(meta, key):
     tags = [t for t in dict.fromkeys(tags) if t][:5]
     if len(tags) < 3:
         tags += ['全球衝擊雷達', '投資筆記'][:3 - len(tags)]
-    lm = landing('ig', k); lmline = f'\n📊 免費 ETF 除息行事曆＋配息試算表（簡介連結／搜尋「全球衝擊雷達」）：{lm}' if lm else ''
+    lm = landing('ig', k, topic_param(meta, key)); lmline = f'\n📊 免費 ETF 除息行事曆＋配息試算表（簡介連結／搜尋「全球衝擊雷達」）：{lm}' if lm else ''
     cap = f"{first[:125]}\n{send}\n\n{body}\n\n完整報告：{utm(link, 'ig', 'reel_caption', k)}（連結見粉專／簡介）{lmline}\n{AI}\n\n" + ' '.join('#' + t for t in tags)
     return dict(caption=cap[:2200], cover_text=[ig_cover_title(meta, key), count], hashtags=tags, card=ig_card(meta, key))
 
@@ -155,7 +162,7 @@ def threads(meta, key, yt_url=None):
         line2 = _sent(_body(meta), 60)
         tag = '#新趨勢'
     hook = hook.replace('？', '。').replace('?', '.'); line2 = line2.replace('？', '。').replace('?', '.')
-    lm = landing('threads', k)
+    lm = landing('threads', k, topic_param(meta, key))
     txt = '\n'.join(x for x in (hook, line2, '', utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
     return dict(text=txt[:500])
 
@@ -198,7 +205,7 @@ def fb_comment(meta, key, yt_url=None):
     """首則留言：完整報告（UTM）＋ YouTube 連結。"""
     k = kind_of(key); L = [f"完整報告：{utm(meta['link'], 'fb', 'first_comment', k)}"]
     if yt_url: L.append(f"▶ YouTube Shorts：{yt_url}")
-    lm = landing('fb', k)
+    lm = landing('fb', k, topic_param(meta, key))
     if lm: L.append(f'📊 免費下載｜台股高股息 ETF 除息行事曆＋配息試算表：{lm}')
     L.append('※AI 生成，非投資建議。')
     return '\n'.join(L)

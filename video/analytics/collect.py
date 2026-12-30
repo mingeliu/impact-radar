@@ -2,10 +2,11 @@
 """每日數據迴圈（2026-12-26）：唯讀抓 YT／FB／IG／Threads 逐支指標 → data/YYYY-MM-DD.json 快照 ＋ metrics_long.csv（長表）＋ experiments.jsonl（每 key 一筆實驗紀錄，只寫一次）。
 來源：YT＝videos.list（state/*.yt.json）；FB／IG＝ssh hermes 執行 ~/video_publish/metrics_fb_ig.py（token 只在 hermes）；Threads＝本機 token。官方 API、不互動他人、不印 token。
 最後把 clicks_long.csv／posts.csv／threads_posts.csv 同步到 llm-wiki（sync_wiki.py）。
-用法: collect.py [--no-fbig] [--no-wiki]"""
+--posts-only：只更新 posts.csv（含首則留言憑證）並同步，不寫指標／快照／B 欄；晨報與新趨勢查核單元結束後跑，當批當天就看得到。
+用法: collect.py [--no-fbig] [--no-wiki] [--posts-only]"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
-if __name__ == '__main__': _g.guard(__doc__, flags={'--no-fbig', '--no-wiki'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
+if __name__ == '__main__': _g.guard(__doc__, flags={'--no-fbig', '--no-wiki', '--posts-only'}, pos=(0, 0))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, json, glob, csv, re, time, datetime, subprocess, urllib.request, urllib.parse, urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import two_column as TC   # 2026-12-27 兩欄檢核（A 憑證欄位／B 分層計數）
@@ -120,6 +121,14 @@ def keep_history(rows, path):
     return sorted(out, key=lambda r: r['key'])   # 穩定排序：同 key 維持原順序
 
 
+FC_SINCE = '2026-12-26'   # FB 首則留言流程上線日；此前的貼文實查（2026-12-30 Graph 唯讀）皆無本粉專留言
+def mark_first_comment(rows):
+    """首則留言欄不留空白：1＝已發（有 ID）；0＝流程上線後該發而沒有憑證；未上線＝上線前沒發；不適用＝非 FB（產線不發首則留言）；—＝取不到。"""
+    for r in rows:
+        if r['platform'] != 'fb': r['first_comment'] = '不適用'
+        elif r['key'][:10] < FC_SINCE and str(r['first_comment']) == '0': r['first_comment'] = '未上線'
+    return rows
+
 def posts_table(K, snap, fbig):
     """每 key×平台一列字串型欄位（permalink／類型／首則留言／AI 標籤／排程 vs 實際／batch）→ posts.csv（每次覆寫為最新狀態）。"""
     rows = []
@@ -154,7 +163,7 @@ def posts_table(K, snap, fbig):
             link = TH_LINK.get(q['id'])
             add('threads', 'question_post', link, q['at'].replace(' ', 'T') + '+08:00', 'text_disclosure_only')
             if not link: rows[-1]['post_id'] = q['id']
-    rows = keep_history(rows, f'{A}/posts.csv')
+    rows = mark_first_comment(keep_history(rows, f'{A}/posts.csv'))
     if rows:
         with open(f'{A}/posts.csv', 'w', newline='', encoding='utf-8') as fo:
             w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
@@ -179,7 +188,20 @@ def experiment(k, v, yt):
     return dict(key=k, kind='trend' if k.endswith('-trend') else 'morning', recorded=TODAY, hook_type=meta.get('hook_type'), hook=(meta.get('lines') or [''])[0][:40],
                 title_type=('impact+stocks' if meta.get('hook_type') == 'impact' else ('topic_cn' if k.endswith('-trend') else 'event+stocks')), title_len=len(title),
                 style=vm.get('style'), renderer=vm.get('renderer'), voice=TC.voice_of(f"{base}/out/{k}"), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'))
+def posts_only():
+    K = keys(); snap = dict(videos={})
+    ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K)
+    for k in K: snap['videos'][k] = dict(yt=ytm.get(k), **{p: x for p, x in (fbig.get(k) or {}).items()}, threads=th.get(k))
+    global PROBE
+    PROBE = {} if '--no-fbig' in sys.argv else TC.fb_ig_probe()[0]
+    n = posts_table(K, snap, fbig)
+    print(f'posts.csv {n} 列')
+    if '--no-wiki' not in sys.argv:
+        import sync_wiki; sync_wiki.sync_or_alert(A)
+    if not (fbig or '--no-fbig' in sys.argv): sys.exit('FB/IG 取不到，當批 FB／IG 列未寫入')   # 讓單元失敗告警
+
 def main():
+    if '--posts-only' in sys.argv: return posts_only()
     K = keys(); snap = dict(date=TODAY, collected_at=time.strftime('%FT%T+08:00'), checked_at=time.strftime('%FT%T+08:00'), videos={},
                 gaps=dict(yt_viewed_vs_swiped='未驗證:YT Analytics API 目前未啟用(403),啟用後才能確認是否有此指標;Studio 介面有', fb_ai_label='FB video_reels 無可讀的 AI 標籤欄位', yt_ai_label='containsSyntheticMedia 可寫不可讀'))
     ytm = yt_metrics(K); fbig = {} if '--no-fbig' in sys.argv else fb_ig(); th = threads(K); yan = yt_analytics(K)
@@ -224,10 +246,14 @@ def main():
     ck = clicks()
     if ck:
         with open(f'{A}/clicks_long.csv', 'w', newline='') as f:
-            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n']] for r in ck])
+            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n', 'topic']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n'], r.get('topic', '')] for r in ck])
     try:   # 兩欄檢核 B 欄：每日入庫 outcomes_daily.csv（唯讀量測；任何一項失敗只標未量測，不影響其他）
         _ok = PROBE_OK; yn = TC.yt_comments(K, TODAY); tn = TC.threads_replies(TODAY)
-        row = TC.build_B(TODAY, K, _ok, PROBE, yn, tn); TC.write_B(row); print('B欄', {k: row[k] for k in ('comments_substantive', 'comments_scope', 'etf_real_downloads')})
+        row = TC.build_B(TODAY, K, _ok, PROBE, yn, tn)
+        if not ck: row['etf_real_downloads'] = TC.UNM   # 本次沒讀到計數器，舊檔不能代表今天
+        TC.write_B(row)
+        if ck: TC.refresh_downloads()   # 過去各日依同一定義重算
+        print('B欄', {k: row[k] for k in ('comments_substantive', 'comments_scope', 'etf_real_downloads')})
     except Exception as e: print('B欄失敗', type(e).__name__, str(e)[:120])
     have = set()
     if os.path.exists(f'{A}/experiments.jsonl'): have = {json.loads(l)['key'] for l in open(f'{A}/experiments.jsonl') if l.strip()}

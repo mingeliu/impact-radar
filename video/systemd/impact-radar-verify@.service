@@ -5,3 +5,6 @@ Type=oneshot
 ExecStart=/usr/bin/python3 -I %h/work/impact-radar-video/verify_run.py %i --notify
 TimeoutStartSec=10min
 SuccessExitStatus=0 1
+# 查核後（成敗都跑）把當批寫進 posts.csv，不必等 23:40
+ExecStopPost=/usr/bin/python3 -I %h/work/analytics/collect.py --posts-only
+TimeoutStopSec=15min

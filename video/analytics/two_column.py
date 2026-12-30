@@ -121,6 +121,15 @@ def etf_real_downloads(day):
     f = f'{A}/clicks_long.csv'
     if not os.path.exists(f): return UNM
     return sum(int(r['n']) for r in csv.DictReader(open(f, encoding='utf-8')) if r['date'] == day and r['event'] == 'xlsx' and r['bot'] == '0' and r['channel'] != 'test')   # test＝自家驗證用通道
+def refresh_downloads():
+    """outcomes_daily 各日的 ETF 真人下載依現行定義從 clicks_long 重算（定義改版後舊列不再落差）；未量測的列、早於計數器第一筆的列不動。"""
+    f = f'{A}/outcomes_daily.csv'; c = f'{A}/clicks_long.csv'
+    if not (os.path.exists(f) and os.path.exists(c)): return
+    first = min((r['date'] for r in csv.DictReader(open(c, encoding='utf-8'))), default=None)
+    rows = list(csv.DictReader(open(f, encoding='utf-8')))
+    for r in rows:
+        if first and r['date'] >= first and r['etf_real_downloads'] != UNM: r['etf_real_downloads'] = etf_real_downloads(r['date'])
+    with open(f, 'w', newline='', encoding='utf-8') as fo: w = csv.DictWriter(fo, fieldnames=B_COLS); w.writeheader(); w.writerows(rows)
 def build_B(day, K, probe_ok, fb_cm, yt_n, th_n):
     parts = {'yt': yt_n, 'threads': th_n, 'fb': None, 'ig': None}
     if probe_ok.get('fb'): parts['fb'] = sum(v.get('fb_comments') or 0 for v in fb_cm.values())

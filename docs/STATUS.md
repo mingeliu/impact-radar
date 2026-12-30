@@ -13,6 +13,14 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-30 B 欄歸因補齊（task_5da0d55e68a9，muse-b 審核結論）
+- 導流連結帶 `topic=`，計數 Worker 依題材記數（舊連結、舊資料保留）。
+- `first_comment` 缺 92 列＝非 FB 列（不適用），非漏記；另 30 則 12-26 前 FB 貼文實查未發。
+- `posts.csv` 原本只有 23:40 寫，晨批最長晚 16.5 小時；改為晨報／新趨勢查核後即寫（排程時間未改）。
+- 下載差 1：12-26 舊列未排除 `test`，改為每次重算。
+- 定義與限制：`TWO-COLUMN-CHECK.md`「題材歸因、首則留言、即時入庫」。備份 claude-a1 `~/work/backups/attribution-20261230/`。
+- 待驗：今日 14:00 影片帶 `topic`、15:05 與明日 08:10 的即時入庫。
+
 ## 2026-12-30 查核後續：排序選題啟用、個資清除、重點卡（task_b443e9fef515，使用者全權授權）
 - **專案例外（定案）**：impact-radar 不限制中國大陸產品／模型，配音口音除外。
 - **新趨勢「評分排序選題＋台灣來源」已啟用**（移除 hermes 兩個 `_off` 檔；上一節「待使用者決定」作廢）。還原：`touch ~/.hermes/gate_pick_off ~/.hermes/tw_sources_off`（原檔與 pool 備份 `~/.hermes/deploy_backup/20261230-gate-enable/`）。
