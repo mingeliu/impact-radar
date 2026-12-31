@@ -61,11 +61,17 @@ def build(t):
     try: tt = (trend_title(t, 22) or trend_title(t, 28) or '').strip().rstrip('。')   # 2026-12-27：22 字抽不到時放寬到 28（12-26 因此退回舊鉤子）
        # 2026-12-26：前 3 秒鉤子＝『新趨勢：』＋中文題目（與 YT 標題同源，≤22 字，是一句有立場的論斷）
     except Exception: tt = ''
+    R = getattr(narration, "_retention", lambda: None)()
     lines = ['新趨勢：' + tt + '。'] if 6 <= len(tt) <= 28 else ['今日新趨勢：' + hk.rstrip('。') + '。']
+    core = ''
+    if R:   # 開頭先給結果：不先唸欄目名（畫面已有「新趨勢」標籤），問句式題目只唸結果那半
+        core = R.lead_with_result(tt) if 6 <= len(tt) <= 28 else hk.rstrip('。')
+        lines = [core + '。']
     chapters = []
     for i, (rm, name, paras) in enumerate(secs):
         a = len(lines)
         s0 = sents(paras[0]); pool = [x for p in paras[1:] for x in sents(p)] + s0[1:]
+        if core: s0 = [x for x in s0 if core not in x] or s0   # 第一維度不把鉤子再唸一次
         lines.append(f'第{"一二三四"[i]}維度，{name}。' + (first_clip(s0, MAXC - len(name) - 5 + 6) or ''))
         pk = first_clip([x for x in pool if 18 <= len(x) <= 70 and not x.startswith(('我', '筆者')) and x[:10] not in lines[-1]], 46)
         if pk: lines.append(pk)
@@ -81,6 +87,10 @@ def build(t):
         lines = [lines[i] for i in keep]; chapters = [(m[a], m[a] if a == b else m[b]) for a, b in chapters]
     try: follow, variant = narration.follow_reason('trend', f"{t.get('topic', '')} {lines[0]}")
     except Exception: follow, variant = '', 'none'   # 生成失敗沿用原結尾
+    if R:   # 中段問題併在第二章首句尾（超時裁剪不會裁到首句），答案＝第四章
+        q, a = R.trend_loop(secs[3][1])
+        if q:
+            lines[chapters[1][0]] += q; k4 = chapters[3][0]; lines[k4] = a.rstrip('：') + '。' + lines[k4]
     disc = len(lines); lines.append(DISC + follow)   # 追蹤句併在聲明句尾；不計入 BUDGET，超時長由 fit_len 處理
     lines = [narration.sanitize(l) for l in lines]
     return lines, dict(hook=0, chapters=chapters, disc=disc, names=[s[1] for s in secs], roman=[s[0] for s in secs], follow=follow, follow_variant=variant)

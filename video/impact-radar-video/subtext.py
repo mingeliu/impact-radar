@@ -195,8 +195,10 @@ def gaps(lines, rhythm='v1'):
 
 def numbers(text):
     """本段要放大停留的數字（第一個）；沒有回 None。"""
-    m = NUMCARD.search(text)
-    return m.group(0).strip() if m and len(m.group(0)) <= 14 else None
+    for m in NUMCARD.finditer(text):   # 單獨的年份不當重點數字
+        w = m.group(0).strip()
+        if len(w) <= 14 and not re.fullmatch(r'(19|20)\d{2}年', w): return w
+    return None
 
 
 def beats(segs, times, one=False):

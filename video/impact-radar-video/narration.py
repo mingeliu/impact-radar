@@ -112,7 +112,9 @@ def parse(text):
         if m:
             pre = next(p for rx, p in HORIZON if re.match(rx, m.group(1)))
             hz.append(pre + m.group(2).strip().rstrip('。') + '。')
-    impact = zh(grab(r'^核心影響：(.+?)$'))   # 傳導路徑（事件→產業→台廠訂單/營收/毛利）
+    impact = grab(r'^核心影響：(.+?)$')
+    if _retention(): impact = re.sub(r'(?<=[一-鿿])[ \u3000]{2,}(?=[一-鿿])', '，', impact)   # 上游偶以連續空格代替標點，清理後會整句黏成一串
+    impact = zh(impact)   # 傳導路徑（事件→產業→台廠訂單/營收/毛利）
     path, acc = [], ''
     for x in [s + '。' for s in re.split(r'。', impact) if s.strip()]:
         if not is_complete(x) or len(acc) + len(x) > 120: break
@@ -141,16 +143,30 @@ def scrub_noise(p):
 
 def build(text):
     p = scrub_noise(parse(text))
+    R = _retention()
+    if R: p['summary_sents'] = R.one_topic(p['summary_sents'], text, p['benefit'] + p['harm'])
     if not p['hook'] or not p['summary_sents'] or not p['benefit'] or not p['harm'] or len(p['horizons']) < 3:
         raise ValueError(f"事件欄位不完整: hook={bool(p['hook'])} sum={len(p['summary_sents'])} ben={len(p['benefit'])} harm={len(p['harm'])} hz={len(p['horizons'])}")
     lines = [p['hook'].rstrip('。') + '？' if not p['hook'].endswith(('？', '。')) else p['hook']] + p['summary_sents'] \
-        + ['受益股：' + '、'.join(p['benefit']) + '。', '受害股：' + '、'.join(p['harm']) + '。'] + p['horizons'] + [DISCLAIMER]
+        + ['受益股：' + '、'.join(p['benefit']) + '。', '受害股：' + '、'.join(p['harm']) + '。']
+    q, a, hz = R.morning_loop(p['horizons']) if R else ('', '', p['horizons'])
+    if q: lines[len(p['summary_sents'])] += q   # 中段問題併在最後一句摘要尾：句數與版式角色不變
+    lines += hz + [a + DISCLAIMER]
     h = None if '（族群推論）' in first_event(text) else impact_hook(p)   # 2026-12-27 人工定稿事件（族群推論）：保留原鉤子，不把推論講成結論；2026-12-26：前 3 秒結論衝擊句（受益／承壓名單直接來自報告；字幕與旁白同一行）
     if h: p['hook_q'] = lines[0]; lines[0] = h
     p['hook_type'] = 'impact' if h else 'question'
     p['follow'], p['follow_variant'] = follow_reason('morning', f"{p['title']} {p['hook']}")
     lines[-1] += p['follow']   # 併在聲明句尾：句數與版式角色不變
     return p, [sanitize(l) for l in lines]
+
+def _retention():
+    """完播率規則（retention.py）；關閉或任何錯誤回 None＝沿用原旁白。"""
+    try:
+        if HERE not in sys.path: sys.path.append(HERE)
+        import retention
+        return retention if retention.enabled() else None
+    except Exception as e:
+        print(f'[narration] 完播率規則略過: {type(e).__name__}: {e}', file=sys.stderr); return None
 
 def follow_reason(kind, text):
     """結尾追蹤理由句（follow_hook.py）；模組缺失或任何錯誤都沿用原結尾。"""

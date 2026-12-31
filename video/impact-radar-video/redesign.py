@@ -8,7 +8,7 @@ _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impac
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(3, 3), pos_re=[None, r'\d{4}-\d{2}-\d{2}', r'[ABC]'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, re, json, wave, html, shutil, subprocess, time, math
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import hfvideo as HF, opusvideo as O, subtext as ST
+import hfvideo as HF, opusvideo as O, subtext as ST, retention as RT
 GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 # 揭露行（晨報 A/B、看板、新趨勢 RT 共用）：貼近畫面底部、字幕帶（底 1400）之下。刻意低於 y1：原 1420 下方約 440px 全空、看起來浮在中下（使用者 2026-12-30 指正）。
@@ -62,7 +62,8 @@ def card_word(line, txt, off=0):
 
 def kwbig(t):
     """關鍵詞大字卡：超過 7 字就縮字；超過 9 字按詞分行（不拆詞、不折出一兩個字的孤行）。"""
-    if len(t) <= 7: return f'<div class="kwbig">{html.escape(t)}</div>'
+    if ST.NUMCARD.fullmatch(t): return f'<div class="kwbig" style="font-size:{ST.numsize(t)}px;white-space:nowrap">{html.escape(t)}</div>'   # 數字與單位不分行
+    if len(t) <= 6: return f'<div class="kwbig">{html.escape(t)}</div>'
     rows = ST.wrap(t, 9) if len(t) > 9 else [t]
     size = min(ST.numsize(r, 800, 114) for r in rows)
     return f'<div class="kwbig" style="font-size:{size}px;white-space:nowrap">{"<br>".join(map(html.escape, rows))}</div>'
@@ -81,6 +82,12 @@ def is_group(final_text):
     """人工定稿的族群推論事件：名單是族群不是個股，畫面不得寫「檔」。"""
     m = re.search(r'^I\.\s.*?(?=^II\.\s|\Z)', final_text, re.S | re.M)
     return '（族群推論）' in (m.group(0) if m else '')
+
+def hz_tag(lines, hz, k):
+    """時序標籤看句首（中期句可能移到結尾當答案，不能用序號推）。"""
+    for p, t in (('短期', '短期'), ('一到三個月', '中期'), ('三個月以上', '長期')):
+        if lines[k].startswith(p): return t
+    return '短期' if k == hz[0] else ('中期' if len(hz) > 2 and k == hz[1] else '長期')
 
 def seg_text(text, keep=()):
     """v1 字幕分段（每段最多兩行、每行 <=11 字）；斷行規則在 subtext.py。"""
@@ -132,10 +139,11 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
     ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
     group = is_group(final_text); unit = '類' if group else '檔'
     # ---- 字幕（所有版共用）----
-    nseg = 0; beats = []; cues = []   # beats: (start, dur, line_idx, text, sub_idx, offset, number)
+    nseg = 0; beats = []; cues = []; tags_of = {}   # beats: (start, dur, line_idx, text, sub_idx, offset, number)
     for k, l in enumerate(lines):
         head, tail = follow_split(l) if k == roles['disc'] else (l, '')   # 追蹤句自成字幕段
-        hs = ST.segments(head, ben + harm, rhythm); ts = ST.segments(tail, (), rhythm) if tail else []
+        parts = [(p, ST.segments(p, ben + harm, rhythm)) for p in (RT.split_a(head) if k == roles['disc'] else RT.split_q(head)) if p]
+        hs = [x for _, s in parts for x in s]; ts = ST.segments(tail, (), rhythm) if tail else []
         segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
         if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
         for n, (s, (rel, share)) in enumerate(zip(segs, times)):
@@ -146,16 +154,41 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
             cues.append((t0, shown, ST.show(s), k)); nseg += 1
         if rhythm == 'v2':
             one = k in (roles['hook'], roles['ben'], roles['harm'], roles['disc'])   # 名單／鉤子整句一拍，卡片不重播
-            vb = ST.beats(hs, times[:len(hs)], one) + ST.beats(ts, times[len(hs):], True)
+            vb, at = [], 0
+            for part, ps in parts:   # 問題／答案各自成拍
+                tag = 'q' if part.startswith(RT.Q_MARK) else 'a' if part.startswith(RT.A_MARK) else ''
+                vb += [b + (tag,) for b in ST.beats(ps, times[at:at + len(ps)], one or bool(tag))]; at += len(ps)
+            vb += [b + ('',) for b in ST.beats(ts, times[len(hs):], True)]
         else:
-            vb = [(rel, share, ''.join(s), None) for s, (rel, share) in zip(segs, times)]
+            tags = ['q' if p.startswith(RT.Q_MARK) else 'a' if p.startswith(RT.A_MARK) else '' for p, ps in parts for _ in ps] + [''] * len(ts)
+            vb = [(rel, share, ''.join(s), None, tg) for s, (rel, share), tg in zip(segs, times, tags)]
         off = 0
-        for rel, share, txt, num in vb:
-            beats.append((starts[k] + rel, share, k, txt, len(beats), off, num)); off += len(txt)
+        for rel, share, txt, num, tag in vb:
+            beats.append((starts[k] + rel, share, k, txt, len(beats), off, num)); tags_of[len(beats) - 1] = tag; off += len(txt)
     ST.write_captions(outdir, lines, cues, rhythm, TOTAL)
     # ---- 舞台：每個 beat 一個視覺（每 3–5 秒變化；超過 4.5 秒的 beat 再拆內部動畫）----
+    pace = RT.enabled()
+    if pace:   # 同一句裡挑不出沒用過的字卡 → 併進前一拍（用節拍取代重複換卡）
+        used, merged = [], []
+        for t0, dur, k, txt, ns, off, num in beats:
+            fixed = k in (roles['hook'], roles['ben'], roles['harm'])
+            card = None
+            if not fixed:
+                if tags_of[ns]: card = (tags_of[ns],)
+                elif k == roles['disc']: card = ('tail',) if txt in follow_split(lines[k])[1] and follow_split(lines[k])[1] else ('disc',)
+                elif num and not any(num in u for u in used): used.append(num); card = ('num', num)
+                else:
+                    body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_q(lines[k])[0]); cut = len(RT.split_q(lines[k])[0]) - len(body)
+                    w = RT.next_card(body, txt, max(0, off - cut), used); card = ('kw', w) if w else None
+            prev = merged[-1] if merged else None
+            if prev and prev[2] == k and not fixed and (card is None or card == prev[6]):
+                prev[1] = t0 + dur - prev[0]; continue
+            merged.append([t0, dur, k, txt, off, num, card or ('kw', card_word(RT.split_q(lines[k])[0], txt, off))])
+        beats = [(t0, dur, k, txt, i, off, card) for i, (t0, dur, k, txt, off, num, card) in enumerate(merged)]
     nb = len(beats)
     def beat_html(i, t0, dur, k, txt, off, num):
+        card = num if pace else None
+        if pace: num = card[1] if card and card[0] == 'num' else None
         role = 'hook' if k == roles['hook'] else 'ben' if k == roles['ben'] else 'harm' if k == roles['harm'] else 'disc' if k == roles['disc'] else 'hz' if k in roles['hz'] else 'sum'
         bid = f'b{i}'
         if role == 'hook':
@@ -164,21 +197,45 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
             hfs = max(72, min(96, int(880 / (1.04 * (max([len(x) for x in ra + rb] or [1]))))))   # 手機 390px 下主標 ≥30px（畫布 ≥84px 為目標）
             inner = f'''<style>.hk1,.hk2{{font-size:{hfs}px !important}}</style><div class="hk1">{"<br>".join(map(esc, ra))}</div><div class="hk2">{"<br>".join(map(esc, rb))}</div>
 <div class="nums"><div class="n ben"><b>{len(ben)}</b><span>{unit}受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>'''
+            hero = ST.numbers(lines[k]) if pace else None
+            if hero:   # 開頭先給結果：鉤子有重點數字就放大當第 0 格主角，取代檔數框
+                inner = inner.split('<div class="nums">')[0] + f'<div class="nums"><div class="hero" style="font-size:{ST.numsize(hero, 820, 230)}px">{esc(hero)}</div></div>'
         elif role in ('ben', 'harm'):
             names = HF.names_of(lines[k]); cls = role
             cards = ''.join(f'<div class="stk {cls}" id="{bid}c{j}"><span class="mk">{"▲" if role == "ben" else "▼"}</span><span class="nm">{esc(n)}</span><span class="cd">{esc(codes.get(n, ""))}</span></div>' for j, n in enumerate(names))
-            inner = f'<div class="lt {cls}">{("受益族群" if group else "受益股") if role == "ben" else ("承壓風險" if group else "受害股")}</div><div class="stks">{cards}</div>'
+            inner = f'<div class="lt {cls}">{("受益族群" if group else "受益股") if role == "ben" else ("承壓風險" if group else "受害股")}</div><div class="stks{" tight" if len(names) > 3 else ""}">{cards}</div>'
             for j in range(len(names)): T(f'tl.fromTo("#{bid}c{j}",{{opacity:0,x:{-60 if variant != "C" else 0},scale:{1 if variant != "C" else 0.7}}},{{opacity:1,x:0,scale:1,duration:0.32,ease:"back.out(1.6)"}},{t0 + 0.15 + j * min(1.0, dur / (len(names) + 1)):.2f});')
         elif role == 'hz':
-            tag = '短期' if k == roles['hz'][0] else ('中期' if len(roles['hz']) > 2 and k == roles['hz'][1] else '長期')
+            tag = hz_tag(lines, roles['hz'], k)
             body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k]); when = {'短期': '1 週內', '中期': '1–3 個月', '長期': '3 個月以上'}[tag]
-            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{numcard(num) if num else kwbig(kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
+            word = card[1] if card and card[0] == 'kw' else None
+            inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{numcard(num) if num else kwbig(word or kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
+        elif card and card[0] == 'q':
+            inner = '<div class="ask"><b>？</b><span>' + '<br>'.join(map(esc, wrap_head(RT.split_q(lines[k])[1].split('：', 1)[1].split('？')[0] + '？', (), 8))) + '</span><em>答案最後揭曉</em></div>'
+        elif card and card[0] == 'a':
+            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_a(lines[k])[0][len(RT.A_MARK):]).rstrip('。')
+            rows = wrap_head(body, (), 11)
+            inner = f'<div class="ans"><em>答案揭曉</em><div style="font-size:{min(80, int(560 / max(len(rows), 1) / 1.3))}px">{"<br>".join(map(esc, rows))}</div></div>'
         elif role == 'disc':
             tail = follow_split(lines[k])[1]
             inner = follow_card(tail) if tail and txt in tail else '<div class="kwbig" style="font-size:104px;white-space:nowrap">僅供資訊參考<br>不構成投資建議</div>'
         else:
-            inner = numcard(num) if num else kwbig(kwof(txt, k, off))
+            inner = numcard(num) if num else kwbig(card[1] if card else kwof(txt, k, off))
         shown = TOTAL - t0 if role == 'disc' and i == nb - 1 and follow_split(lines[k])[1] else dur
+        if pace:
+            span = (beats[i + 1][0] if i + 1 < nb else TOTAL) - t0   # 到下一拍為止（含句間停頓、片尾定格）
+            if role in ('ben', 'harm') and names:
+                tl.extend(RT.spotlight([f'{bid}c{j}' for j in range(len(names))], t0, span, S['acc']))
+            else:
+                if role == 'hook':
+                    tl.extend(RT.flip(f'#{bid} .hk2', t0, span, (S['acc'], S['bg']), ('transparent', {'A': '#ffd400', 'B': '#fbbf24', 'C': '#f97316'}[variant])))   # 鉤子後半反白／還原交替
+                elif 'class="kwbig' in inner:
+                    base = {'A': ('#ffd400', '#0b1d3a'), 'B': ('#0a1424', '#34d399'), 'C': ('transparent', '#1f2937')}[variant]
+                    tl.extend(RT.flip(f'#{bid} .kwbig', t0, span, ('#ffffff', '#0b1d3a'), base))
+                else:
+                    tl.extend(RT.flip(f'#{bid}i', t0, span, ('rgba(127,127,127,.35)', S['fg']), ('transparent', S['fg'])))
+                if role not in ('hook', 'ben', 'harm'):   # 鉤子與名單高度已滿，不加進度點
+                    html_dots, tw = RT.dots(bid, t0, span); inner += html_dots; tl.extend(tw)
         return f'<div class="beat clip" id="{bid}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi {role}" id="{bid}i">{inner}</div></div>', role
     def numcard(num):
         return f'<div class="kwbig num" style="font-size:{ST.numsize(num)}px;white-space:nowrap">{html.escape(num)}</div>'
@@ -187,14 +244,16 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
     roles_of = {}
     for i, (t0, dur, k, txt, ns, off, num) in enumerate(beats):
         h, role = beat_html(i, t0, dur, k, txt, off, num); stage += h; roles_of[i] = role
-        if num and role in ('sum', 'hz'): T(f'tl.fromTo("#b{i} .num",{{scale:1.35}},{{scale:1,duration:0.4,ease:"back.out(2)"}},{t0:.2f});')   # 數字重拍
+        if (num and num[0] == 'num' if pace else num) and role in ('sum', 'hz'): T(f'tl.fromTo("#b{i} .num",{{scale:1.35}},{{scale:1,duration:0.4,ease:"back.out(2)"}},{t0:.2f});')   # 數字重拍
         T(f'tl.fromTo("#b{i}i",{{opacity:{0 if i else 1},{ {"A":"x:80","B":"y:40","C":"scale:.85"}[variant] if i else "x:0" }}},{{opacity:1,x:0,y:0,scale:1,duration:0.3,ease:"power2.out"}},{t0:.2f});')   # 首畫面（鉤子）第 0 格即完整
         if not (role == 'disc' and i == nb - 1 and follow_split(lines[k])[1]):   # 追蹤卡不淡出，片尾格看得到
             T(f'tl.to("#b{i}i",{{opacity:0,duration:0.15}},{t0 + dur - 0.17:.2f});')
         if dur > 3.6 and roles_of[i] not in ('hook',): T(f'tl.to("#b{i}i",{{scale:1.06,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')   # 長 beat 內部再動一次，避免靜止 >4s
     # 結論條（hook 之後常駐）
     hk = lines[roles['hook']]; hkend = starts[0] + durs[0]
-    strip = f'<div id="strip" class="clip" data-start="{hkend:.3f}" data-duration="{TOTAL - hkend:.3f}" data-track-index="3"><b>結論</b><span>{ST.html_rows(ST.rows_of(hk, ben + harm, 13))}</span></div>'
+    srows = ST.rows_of(hk, ben + harm, 13); small = ''
+    if pace and len(srows) > 3: srows, small = RT.pack(srows), ' style="font-size:40px"'
+    strip = f'<div id="strip" class="clip" data-start="{hkend:.3f}" data-duration="{TOTAL - hkend:.3f}" data-track-index="3"><b>結論</b><span{small}>{ST.html_rows(srows)}</span></div>'
     T(f'tl.fromTo("#strip",{{opacity:0,y:-20}},{{opacity:1,y:0,duration:0.35}},{hkend:.2f});')
     # 章節進度
     prog = ''
@@ -241,6 +300,9 @@ body:after{content:"";position:absolute;inset:0;background:repeating-linear-grad
 .bi.ben .nm,.bi.harm .nm{font-size:56px}.bi.ben .cd,.bi.harm .cd{font-size:34px}.bi.ben .lt,.bi.harm .lt{font-size:72px}.bi.ben .stk,.bi.harm .stk{padding:14px 20px;gap:16px}
 .bi.hook .nums{position:absolute;left:380px;top:400px;width:480px;flex-direction:column;gap:14px;margin:0}.bi.hook .n{padding:4px 22px}.bi.hook .n b{font-size:120px}.bi.hook .n span{font-size:44px}
 '''}[variant]
+    css_variant += RT.DOTS_CSS + f'''.hero{{font-weight:700;color:{S['acc']};line-height:1.1;text-shadow:0 8px 0 #000;white-space:nowrap}}
+.ask b{{display:block;font-size:120px;line-height:1;color:{S['acc']}}}.ask span{{display:block;font-size:88px;font-weight:700;line-height:1.25}}.ask em,.ans em{{display:inline-block;font-style:normal;font-size:56px;font-weight:700;background:{S['acc']};color:{S['bg']};border-radius:12px;padding:4px 24px;margin-top:20px}}
+.ans div{{font-weight:700;line-height:1.3;margin-top:24px;white-space:nowrap}}.bi.hook .pd{{margin-top:22px}}'''
     stage_left = 400 if variant == 'C' else 0   # C：左側留給吉祥物
     CSS = f'''
 @font-face{{font-family:"NotoTC";src:url("assets/NotoSansCJKtc-Regular.otf");}}
@@ -259,6 +321,7 @@ html,body{{width:{W}px;height:{HT}px;background:{S['bg']};overflow:hidden;font-f
 .lt{{font-size:76px;font-weight:700;margin-bottom:16px}}.lt.ben{{color:{S['ben']}}}.lt.harm{{color:{S['harm']}}}
 .stk{{white-space:nowrap}}.stk .mk{{font-size:60px;font-weight:700}}.stk.ben .mk{{color:{S['ben']}}}.stk.harm .mk{{color:{S['harm']}}}.stk .nm{{font-size:72px;font-weight:700}}.stk .cd{{font-size:52px;opacity:.85}}
 .stk{{opacity:0}}
+.stks.tight .stk{{padding:6px 30px;margin-bottom:10px}}.stks.tight .stk .nm{{font-size:60px}}.stks.tight .stk .cd{{font-size:46px}}
 .sub{{position:absolute;left:{SAFE['x0']}px;top:1150px;width:{SAFE['x1'] - SAFE['x0']}px;height:250px;display:flex;align-items:center;justify-content:center}}
 .sub p{{white-space:nowrap;background:{S['sub_bg']};color:#fff;font-size:64px;font-weight:700;line-height:1.36;padding:12px 20px;border-radius:18px;text-align:center;opacity:1}}
 #foot{{position:absolute;left:{SAFE['x0']}px;top:{FOOT['top']}px;width:{SAFE['x1'] - SAFE['x0']}px;text-align:center;font-size:{FOOT['size']}px;color:{S['fg']};opacity:1}}

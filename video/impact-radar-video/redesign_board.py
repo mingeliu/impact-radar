@@ -7,7 +7,7 @@ _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impac
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(2, 2), pos_re=[None, r'\d{4}-\d{2}-\d{2}(-e\d)?'])
 import os, sys, re, json, wave, shutil, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import hfvideo as HF, redesign as R, opusvideo as O, subtext as ST
+import hfvideo as HF, redesign as R, opusvideo as O, subtext as ST, retention as RT
 
 ASSETS = os.path.expanduser('~/work/impact-radar-video-hyperframes/assets')
 GAP, W, HT, X0, WIDE = R.GAP, 1080, 1920, 60, 880
@@ -74,22 +74,26 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
     tl = []; T = tl.append; stage = ''; subs = ''; used = []
     clip = lambda i, t0, dur, track, cls, body: f'<div class="{cls} clip" id="{i}" data-start="{t0:.3f}" data-duration="{dur:.3f}" data-track-index="{track}">{body}</div>'
 
-    beats = []; cues = []; n = 0
+    beats = []; cues = []; n = 0; tags = []
     for k, line in enumerate(lines):
-        segs = R.ST.segments(line, ben + harm, rhythm); times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
+        parts = [(p, R.ST.segments(p, ben + harm, rhythm)) for p in (RT.split_a(line) if k == roles['disc'] else RT.split_q(line)) if p]   # 問題／答案各自成段
+        segs = [x for _, s in parts for x in s]; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
         if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
         for s, (rel, share) in zip(segs, times):
             t0 = starts[k] + rel
             subs += clip(f'u{n}', t0, share, 5, 'sub', f'<p>{ST.html_rows(s)}</p>')
             if n: T(f'tl.fromTo("#u{n}",{{opacity:0,y:14}},{{opacity:1,y:0,duration:0.18}},{t0:.2f});')   # 第 0 格要完整可讀
             cues.append((t0, share, ST.show(s), k)); n += 1
-        if rhythm == 'v2':
-            vb = ST.beats(segs, times, k in (roles['hook'], roles['ben'], roles['harm'], roles['disc']))
-        else:
-            vb = [(rel, share, ''.join(s), None) for s, (rel, share) in zip(segs, times)]
+        vb, at = [], 0
+        for part, ps in parts:
+            tag = 'q' if part.startswith(RT.Q_MARK) else 'a' if part.startswith(RT.A_MARK) else ''
+            one = bool(tag) or k in (roles['hook'], roles['ben'], roles['harm'], roles['disc'])
+            sub_t = times[at:at + len(ps)]; at += len(ps)
+            got = ST.beats(ps, sub_t, one) if rhythm == 'v2' else [(rel, share, ''.join(s), None) for s, (rel, share) in zip(ps, sub_t)]
+            vb += [b + (tag,) for b in got]
         off = 0
-        for rel, share, txt, num in vb:
-            beats.append((starts[k] + rel, share, k, txt, off, num)); off += len(txt)
+        for rel, share, txt, num, tag in vb:
+            beats.append((starts[k] + rel, share, k, txt, off, num)); tags.append(tag); off += len(txt)
     ST.write_captions(outdir, lines, cues, rhythm, total)
 
     def cards(names, role, bid, t0, dur):
@@ -114,19 +118,25 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
     disc_at = starts[roles['disc']]
     # 舞台畫面：相鄰字幕段內容相同就併成一個畫面（避免同一張卡反覆淡入淡出）
     scenes = []
-    for t0, dur, k, txt, off, num in beats:
+    for (t0, dur, k, txt, off, num), tag in zip(beats, tags):
         kw = None
-        if k != roles['hook'] and k in roles['sums']:
-            kw = num or keyword(lines[k], txt, off, used); used.append(kw)
-        key = ('line', k) if not kw or (rank and k == roles['sums'][0]) else ('kw', kw)
+        if not tag and k != roles['hook'] and k in roles['sums']:
+            kw = num or keyword(RT.split_q(lines[k])[0], txt, off, used); used.append(kw)
+        key = (tag, k) if tag else ('line', k) if not kw or (rank and k == roles['sums'][0]) else ('kw', kw)
         if scenes and scenes[-1]['key'] == key:
             scenes[-1]['dur'] = t0 + dur - scenes[-1]['t0']
         else:
             scenes.append(dict(key=key, t0=t0, dur=dur, k=k, kw=kw, num=num))
+    pace = RT.enabled()
     for i, sc in enumerate(scenes):
         t0, dur, k = sc['t0'], sc['dur'], sc['k']
         bid = f'b{i}'
-        if k == roles['hook']:
+        if sc['key'][0] == 'q':
+            role, inner = 'sum', f'<div class="proj"><div class="tag">先留一個問題</div><div class="ask">{"<br>".join(map(esc, R.wrap_head(RT.split_q(lines[k])[1][len(RT.Q_MARK):].split("？")[0] + "？", (), 9)))}</div><div class="note2">答案最後揭曉</div></div>'
+        elif sc['key'][0] == 'a':
+            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_a(lines[k])[0][len(RT.A_MARK):]).rstrip('。')
+            role, inner = 'sum', f'<div class="proj"><div class="tag">答案揭曉</div><div class="ask">{"<br>".join(map(esc, R.wrap_head(body, (), 11)))}</div></div>'
+        elif k == roles['hook']:
             a, b = (lines[k].split('，', 1) + [''])[:2]
             fs = max(84, min(100, int(WIDE / (1.04 * max([len(x) for x in R.wrap_head(a + '，', ben + harm) + R.wrap_head(b, ben + harm)] or [1])))))
             head_html = '<br>'.join(map(esc, R.wrap_head(a + ('，' if b else ''), ben + harm)))
@@ -144,6 +154,7 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
             role, cur = 'hz', roles['hz'].index(k)
             body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', lines[k])
             nodes = [('短期', '1 週內'), ('中期', '1–3 個月'), ('長期', '3 個月以上')]
+            cur = {'短期': 0, '中期': 1, '長期': 2}[R.hz_tag(lines, roles['hz'], k)]
             inner = ''.join(f'<div class="node{" on" if j == cur else ""}"><div class="when"><b>{a}</b><span>{b}</span></div>'
                             + (f'<div class="nkw">{esc((rhythm == "v2" and ST.numbers(body)) or keyword(body, body, 0))}</div>' if j == cur else '') + '</div>' for j, (a, b) in enumerate(nodes))
         elif k == roles['disc']:
@@ -156,6 +167,18 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
                 role, inner = 'many' if many else 'sum', f'<div class="rank"><div class="tag">{esc(rank["title"])}</div>{rows}<div class="note">{esc(rank["note"])}</div></div>'
             else:
                 role, inner = 'sum', f'<div class="proj"><div class="tag">事件重點</div><div class="kwbig{" num" if sc["num"] else ""}" style="font-size:{ST.numsize(sc["kw"], 780)}px;white-space:nowrap">{esc(sc["kw"])}</div></div>'
+        if pace:
+            if role in ('ben', 'harm'):
+                tl.extend(RT.spotlight([f'{bid}c{j}' for j in range(len(HF.names_of(lines[k])))], t0, dur, '#ff8a1f'))
+            else:
+                sel, on, off = {'hook': (f'#{bid} .hk2', ('#ff8a1f', '#0a1630'), ('transparent', '#ff8a1f')),
+                                'hz': (f'#{bid} .node.on', ('#2b4683', '#ffffff'), ('#10214a', '#ffffff')),
+                                'recap': (f'#{bid} .cta', ('#ffffff', '#0a1630'), ('#ff8a1f', '#0a1630')),
+                                'sum': (f'#{bid} .proj', ('#2b4683', '#ffffff'), ('#10214a', '#ffffff')),
+                                'many': (f'#{bid} .rank', ('#2b4683', '#ffffff'), ('transparent', '#ffffff'))}[role]
+                tl.extend(RT.flip(sel, t0, dur, on, off))
+                if role in ('sum', 'hz'):
+                    html_dots, tw = RT.dots(bid, t0, dur); inner += html_dots; tl.extend(tw)
         stage += clip(bid, t0, dur, 2, f'beat {role}', f'<div class="bi" id="{bid}i">{inner}</div>')
         if role != 'hook':
             T(f'tl.set("#strip",{{opacity:{1 if role in ("sum", "hz") else 0}}},{t0:.2f});')
@@ -178,7 +201,7 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
     strip = clip('strip', hk_end, max(0.1, disc_at - hk_end), 3, 'strip', f'<b>結論</b><span>{ST.html_rows(ST.rows_of(lines[roles["hook"]], ben + harm, 13))}</span>')
     T(f'tl.fromTo("#bar",{{width:"0%"}},{{width:"100%",duration:{total:.2f},ease:"none"}},0);')
 
-    css = f'''
+    css = RT.DOTS_CSS + f'''
 @font-face{{font-family:"NotoTC";src:url("assets/NotoSansCJKtc-Regular.otf");}}
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#fff;font-family:"NotoTC","Noto Sans CJK TC",sans-serif}}
@@ -209,6 +232,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .proj{{background:#10214a;border:3px solid #2b4683;border-radius:24px;padding:30px 36px 44px;text-align:center}}
 .tag{{display:inline-block;font-size:48px;font-weight:700;color:#0a1630;background:#ff8a1f;border-radius:10px;padding:2px 24px;margin-bottom:18px}}
 .kwbig{{font-size:132px;font-weight:700;color:#ff8a1f;line-height:1.25}}
+.ask{{font-size:72px;font-weight:700;line-height:1.3;white-space:nowrap}}.note2{{font-size:52px;color:#ff8a1f;margin-top:18px}}
 .rank{{text-align:center}}.rk{{display:flex;align-items:center;gap:20px;background:#10214a;border:3px solid #2b4683;border-radius:18px;padding:14px 24px;margin-bottom:14px;white-space:nowrap}}.rk.top{{border-color:#ff8a1f}}
 .rk i{{font-style:normal;width:84px;height:84px;border-radius:42px;background:#2b4683;color:#fff;font-size:56px;font-weight:700;display:flex;align-items:center;justify-content:center}}.rk.top i{{background:#ff8a1f;color:#0a1630}}
 .rk .nm{{font-size:64px;font-weight:700}}.rk b{{flex:1;text-align:right;font-size:76px;color:#ff8a1f}}.rank .note{{font-size:46px;color:#c7d2e8}}

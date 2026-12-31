@@ -18,9 +18,9 @@ for kind, table in (('morning', FH.MORNING), ('trend', FH.TREND)):
 # 晨報：旁白尾句、meta、各平台文案同一句
 text = open(f'{V}/impact-radar-video/tests/sample_04_20261228_e2.txt', encoding='utf-8').read()
 p, lines = N.build(text); m = N.meta(p, '2026-12-31', lines); f = m['follow']
-ok('晨報尾句＝聲明＋追蹤句', f and lines[-1] == N.DISCLAIMER + f, lines[-1])
+ok('晨報尾句＝聲明＋追蹤句', f and lines[-1].endswith(N.DISCLAIMER + f), lines[-1])
 ok('版式角色不變', HF.split_roles(lines)['disc'] == len(lines) - 1)
-ok('split 可拆回', FH.split(lines[-1]) == (N.DISCLAIMER, f))
+ok('split 可拆回', FH.split(lines[-1])[1] == f and FH.split(lines[-1])[0].endswith(N.DISCLAIMER))
 ok('字幕分段含整句', ''.join(x for s in RD.seg_text(f) for x in s) == f)
 for name, t in (('YT', PC.yt(m, '2026-12-31')['description']), ('IG', PC.ig(m, '2026-12-31')['caption']), ('Threads', PC.threads(m, '2026-12-31')['text']), ('FB', PC.fb_caption(m, '2026-12-31'))):
     ok(f'{name} 文案同句且只出現一次', t.count(f) == 1)
@@ -33,12 +33,12 @@ for pub in ('impact-radar-video/fb_video_publish.py', 'hermes/video_publish/fb_v
 # 失敗退路
 real = FH.make
 FH.make = lambda *a: 1 / 0
-p2, l2 = N.build(text); ok('生成丟例外 → 原結尾', l2[-1] == N.DISCLAIMER and N.meta(p2, '2026-12-31', l2)['follow'] == '')
+p2, l2 = N.build(text); ok('生成丟例外 → 原結尾', l2[-1].endswith(N.DISCLAIMER) and N.meta(p2, '2026-12-31', l2)['follow'] == '')
 FH.make = real
 FH.TEMPLATE['morning'], keep = ('{x}', '{x}'), FH.TEMPLATE['morning']
 ok('模板壞掉 → 原結尾', FH.make('morning', '台積電') == ('', 'none')); FH.TEMPLATE['morning'] = keep
 real_enabled = FH.enabled; FH.enabled = lambda: False
-ok('config 關閉 → 原結尾', N.build(text)[1][-1] == N.DISCLAIMER); FH.enabled = real_enabled
+ok('config 關閉 → 原結尾', N.build(text)[1][-1].endswith(N.DISCLAIMER)); FH.enabled = real_enabled
 old = {k: v for k, v in m.items() if k not in ('follow', 'follow_variant')}; old['description'] = old['description'].replace(f + '\n\n', '')
 ok('舊片（無 follow）文案不含追蹤', '追蹤我' not in PC.threads(old, '2026-12-31')['text'] + PC.ig(old, '2026-12-31')['caption'] + PC.fb_caption(old, '2026-12-31'))
 

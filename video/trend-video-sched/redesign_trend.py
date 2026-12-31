@@ -4,7 +4,7 @@
 介面：make(L, R, meta, wavd, tmp, WD, date) → 旁白總秒數；失敗丟例外（trend_video_daily 退回原版式）。"""
 import os, sys, re, json, wave, html, shutil, subprocess
 PROD = os.path.expanduser('~/work/impact-radar-video'); sys.path.insert(0, PROD)
-import redesign as RD, hfvideo as HF, opusvideo as O, subtext as ST
+import redesign as RD, hfvideo as HF, opusvideo as O, subtext as ST, retention as RT
 GAP = 0.3; SAFE = RD.SAFE; ZH = '一二三四'
 
 def kwof(line, txt, off):
@@ -24,10 +24,11 @@ def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
     for ci, (a, b) in enumerate(chs):
         for k in range(a, b + 1): chap_of[k] = ci
     tl = []; T = tl.append; subs = ''; stage = ''; nseg = 0; bi = 0
-    cues = []
+    cues = []; pace = RT.enabled(); used = []
     for k, l in enumerate(L):
         head, tail = RD.follow_split(l) if k == disc else (l, '')
-        hs = ST.segments(head, (), rhythm); ts = ST.segments(tail, (), rhythm) if tail else []
+        parts = [(p, ST.segments(p, (), rhythm)) for p in RT.split_q(head) if p]
+        hs = [x for _, s in parts for x in s]; ts = ST.segments(tail, (), rhythm) if tail else []
         segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
         if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
         for n, (s, (rel, share)) in enumerate(zip(segs, times)):
@@ -38,17 +39,40 @@ def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
             cues.append((t0, shown, ST.show(s), k)); nseg += 1
         if k == hook: continue
         if rhythm == 'v2':
-            vb = ST.beats(hs, times[:len(hs)], k == disc) + ST.beats(ts, times[len(hs):], True)
+            vb, at = [], 0
+            for part, ps in parts:
+                ask = part.startswith(RT.Q_MARK)
+                vb += [b + (ask,) for b in ST.beats(ps, times[at:at + len(ps)], k == disc or ask)]; at += len(ps)
+            vb += [b + (False,) for b in ST.beats(ts, times[len(hs):], True)]
         else:
-            vb = [(rel, share, ''.join(s), None) for s, (rel, share) in zip(segs, times)]
+            asks = [p.startswith(RT.Q_MARK) for p, ps in parts for _ in ps] + [False] * len(ts)
+            vb = [(rel, share, ''.join(s), None, a) for s, (rel, share), a in zip(segs, times, asks)]
+        words = [None] * len(vb)
+        if pace:   # 挑不出沒用過的字卡 → 併進前一拍（用節拍取代重複換卡）
+            off, merged = 0, []
+            for rel, share, txt, num, ask in vb:
+                w, keep = None, False
+                if ask or (tail and txt in tail) or k == disc: keep = not merged or merged[-1][4] != ask or bool(tail and txt in tail)
+                elif num and not any(num in u for u in used): used.append(num); keep = True
+                else: num, w = None, RT.next_card(RT.split_q(l)[0], txt, off, used); keep = bool(w) or not merged or merged[-1][4]
+                off += len(txt)
+                if keep: merged.append([rel, share, txt, num, ask, w])
+                else: merged[-1][1] = rel + share - merged[-1][0]
+            vb = [tuple(x[:5]) for x in merged]; words = [x[5] for x in merged]
         off = 0
-        for n, (rel, share, txt, num) in enumerate(vb):
+        for n, (rel, share, txt, num, ask) in enumerate(vb):
             t0 = st[k] + rel
             last = bool(tail) and n == len(vb) - 1; shown = TOTAL - t0 if last else share
             if tail and txt in tail: inner = RD.follow_card(tail)
+            elif ask: inner = '<div class="kwbig" style="font-size:96px">接下來看什麼？</div><div class="kwsub">答案最後揭曉</div>'
             elif k == disc: inner = '<div class="kwbig" style="font-size:108px;white-space:nowrap">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
             elif num: inner = f'<div class="kwbig num" style="font-size:{ST.numsize(num)}px;white-space:nowrap">{RD.esc(num)}</div>'
-            else: inner = RD.kwbig(kwof(l, txt, off))
+            else: inner = RD.kwbig(words[n] or kwof(RT.split_q(l)[0], txt, off))
+            if pace:
+                span = (st[k] + vb[n + 1][0] if n + 1 < len(vb) else st[k + 1] if k + 1 < len(L) else TOTAL) - t0
+                if 'class="kwbig' in inner:
+                    tl.extend(RT.flip(f'#b{bi} .kwbig', t0, span, ('#ffffff', '#0b1d3a'), ('#22d3ee', '#0b1d3a')))
+                html_dots, tw = RT.dots(f'b{bi}', t0, span); inner += html_dots; tl.extend(tw)
             stage += f'<div class="beat clip" id="b{bi}" data-start="{t0:.3f}" data-duration="{shown:.3f}" data-track-index="2"><div class="bi" id="b{bi}i">{inner}</div></div>'
             T(f'tl.fromTo("#b{bi}i",{{opacity:0,x:80}},{{opacity:1,x:0,duration:0.3,ease:"power2.out"}},{t0:.2f});')
             if num: T(f'tl.fromTo("#b{bi} .num",{{scale:1.35}},{{scale:1,duration:0.4,ease:"back.out(2)"}},{t0:.2f});')
@@ -59,6 +83,8 @@ def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
     # 鉤子（前 3+ 秒大字）：「新趨勢」標籤＋結論句＋「4 個維度」大數字
     h = re.sub(r'^(今日)?新趨勢[：:]', '', L[hook]).rstrip('。')
     fs, ls = O.fit(h, 880, 4 * 72 * 1.25, 84, 72, 1.25)
+    if pace:
+        tl.extend(RT.flip('#hk .hkt', 0, durs[hook], ('#22d3ee', '#0b1d3a'), ('transparent', '#ffffff')))
     hk = f'''<div class="beat clip" id="hk" data-start="0" data-duration="{durs[hook]:.3f}" data-track-index="2" style="top:{SAFE['y0'] + 110}px;height:880px;align-items:flex-start"><div class="bi">
 <div class="tag">新趨勢</div><div class="hkt" style="font-size:{fs}px">{"<br>".join(RD.esc(x) for x in ls)}</div>
 <div class="n4"><b>4</b><span>個維度拆解</span></div></div></div>'''
@@ -88,6 +114,7 @@ html,body{{width:1080px;height:1920px;background:#0b1d3a;overflow:hidden;font-fa
 .n4{{display:flex;align-items:baseline;gap:16px;margin-top:26px;background:#ffd400;color:#0b1d3a;border-radius:24px;padding:6px 28px;width:max-content}}.n4 b{{font-size:130px;line-height:1}}.n4 span{{font-size:56px;font-weight:700}}
 .kwbig{{font-size:132px;font-weight:700;color:#0b1d3a;background:#22d3ee;padding:20px 36px;border-radius:12px;display:inline-block;line-height:1.2;box-shadow:12px 12px 0 #000}}
 .kwsub{{font-size:56px;color:#f1f5f9;margin-top:34px;line-height:1.45}}
+{RT.DOTS_CSS}
 .sub{{position:absolute;left:60px;top:1150px;width:880px;height:250px;display:flex;align-items:center;justify-content:center}}
 .sub p{{white-space:nowrap;background:rgba(0,0,0,.92);color:#fff;font-size:64px;font-weight:700;line-height:1.36;padding:12px 20px;border-radius:18px;text-align:center}}
 #foot{{position:absolute;left:60px;top:{RD.FOOT['top']}px;width:880px;text-align:center;font-size:{RD.FOOT['size']}px;color:#fff}}
