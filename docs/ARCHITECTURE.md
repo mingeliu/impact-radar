@@ -77,6 +77,7 @@ hermes 主機（Tailscale 內網）           本機（claude-a1）
 ### 3.3 深度版 v2 與新趨勢頁
 - `deep_layout.py`（30 秒重點／傳導路徑／個股卡片／展開全文）、`trend_page.py`（`/trend/`、`/trend/DATE`，導覽列加「新趨勢」）；`build_static_site.py` 產出。
 - 新 prompt 的結構化輸出需待真 LLM 首次驗證（見 STATUS）。
+- **影響時序解析（`parse_timeline`，2026-12-31）**：每段內文取到下一個「短／中／長（…）：」或換行為止；不可用排除字元切（舊法遇「中國」「短期」「成長」即截斷）。測試 `python3 -B video/tools/test_site_parse.py`。
 
 ### 3.4 新趨勢影音（本機 `~/work/trend-video-sched/`）
 - `trend-video.timer` 每日 14:00 → `trend_video_daily.py`（需 `ENABLED` 檔；flock 防併發）。
