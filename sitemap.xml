@@ -1352,9 +1352,15 @@
   </url>
   <url>
     <loc>https://impact-radar.mingeliu.workers.dev/trend/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://impact-radar.mingeliu.workers.dev/trend/2026-12-31</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>never</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://impact-radar.mingeliu.workers.dev/trend/2026-12-30</loc>
