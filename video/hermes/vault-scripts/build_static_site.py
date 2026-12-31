@@ -512,13 +512,16 @@ def parse_timeline(text: str, timeline_list: list):
     """解析影響時序"""
     import re
     # 格式：短（1週內）：內容 中（1-3月）：內容 長（3個月以上）：內容
-    pattern = r'(短|中|長)[\\(（](.+?)[\\)）][：:]\s*([^短中長]+)'
-    for match in re.finditer(pattern, text):
-        timeline_list.append({
-            'period': match.group(1),
-            'range': match.group(2),
-            'desc': match.group(3).strip()
-        })
+    # 內容到下一個「時段（…）：」或換行為止。不可用 [^短中長]：「中國」「短期」「成長」會從那個字截斷（2026-12-31）
+    marks = list(re.finditer(r'(短|中|長)[\\(（](.+?)[\\)）][：:]', text))
+    for match, nxt in zip(marks, marks[1:] + [None]):
+        desc = text[match.end():nxt.start() if nxt else len(text)].strip().split('\n')[0].strip()
+        if desc:
+            timeline_list.append({
+                'period': match.group(1),
+                'range': match.group(2),
+                'desc': desc
+            })
 
 
 def parse_stock_line(line: str):

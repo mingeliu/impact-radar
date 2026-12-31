@@ -38,4 +38,16 @@ r = report(G, H).replace('受益股：', '受益股（正面）：').replace('�
 check('標題帶括號註記', (codes(r, 'benefits'), codes(r, 'harms')), (['7765', '6690', '6214'], ['2330', '3711', '8046']))
 r = report(G, H).replace('• ', '- ')
 check('「- 」項目第一檔不漏', (codes(r, 'benefits'), codes(r, 'harms')), (['7765', '6690', '6214'], ['2330', '3711', '8046']))
+def timeline(t):
+    out = []
+    B.parse_timeline(t, out)
+    return [(x['period'], x['desc']) for x in out]
+
+
+want = [('短', '中國審批短期卡關，成長股震盪'), ('中', '供應鏈去中化，訂單能見度延長'), ('長', '中長期成長趨勢不變')]
+check('內文含短中長不截斷（分行）', timeline('\n'.join(f'{k}（1週內）：{d}' for k, d in want)), want)
+check('內文含短中長不截斷（單行）', timeline(' '.join(f'{k}(1週內): {d}' for k, d in want)), want)
+check('時序後的模型自言自語不併入', timeline('長（3個月以上）：零信任成標配\nCheck word count.\n-'), [('長', '零信任成標配')])
+e = B.parse_report(report(G, H).replace('中（1-3月）：調整', '中（1-3月）：中國客戶拉貨'), '2099-01-01')['events'][0]
+check('整篇解析：中段含「中國」', [x['desc'] for x in e['timeline']], ['波動', '中國客戶拉貨', '布局'])
 print('OK' if not fails else f'FAIL {len(fails)}'); sys.exit(1 if fails else 0)
