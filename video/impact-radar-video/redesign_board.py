@@ -38,7 +38,7 @@ def keyword(line, txt, off, used=()):
         tail = re.match(r'[零一二三四五六七八九\d]+', line[b:]) if line[b - 1] == '點' else None   # 七十二點＋三
         if tail:
             b += tail.end()
-        if b - a <= 8 or (line[a:b].isascii() and b - a <= 14):
+        if b - a <= 8 or HF.long_num(line[a:b]) or (line[a:b].isascii() and b - a <= 14):
             spans.append((a, line[a:b]))
     here = [w for i, w in spans if off <= i < off + len(txt)]
     whole = set(re.split(r'[，。；：、？！]', line))   # 只收完整子句：字幕段切出來的半句（「傳導路徑是客戶」）不上卡

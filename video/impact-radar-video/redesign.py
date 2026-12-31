@@ -37,7 +37,7 @@ def card_word(line, txt, off=0):
     """關鍵詞卡文字：先以整句 pick_kw（數字單位／英文代號／固定詞組，≤6 字），取落在本段範圍內者；沒有就取該句第一個；
     再沒有就顯示本段所在的完整子句（長的由 kwbig 分行縮字）。不取字幕段開頭幾個字，那會把詞組截半（「我判斷這條」「AI智慧」）。"""
     sp = HF.pick_kw(line, limit=3) if line else []
-    sp = [(a, b) for a, b in sp if b - a <= 6 and not weak_word(line[a:b])]
+    sp = [(a, b) for a, b in sp if (b - a <= 6 or HF.long_num(line[a:b])) and not weak_word(line[a:b])]
     inseg = [x for x in sp if off <= x[0] < off + len(txt)]
     pick = (inseg or sp or [None])[0]
     if pick: return line[pick[0]:pick[1]]
@@ -67,6 +67,10 @@ def follow_split(line):
 def follow_card(tail):
     """片尾追蹤理由大字卡（沿用 kwbig 樣式，縮字、按詞分行）。"""
     return f'<div class="kwbig" style="font-size:80px;white-space:nowrap">{"<br>".join(map(html.escape, wrap_head(tail.rstrip("。"), ("追蹤我", "開盤前", "新趨勢"), 9)))}</div>'
+
+def hook_fit(rows, hfs):
+    """A 版開場鉤子：5 行以上（英文專名較長時）縮鉤子字級與大數字，避免大數字壓到字幕帶；4 行以內不變。回傳 (鉤子字級, 大數字字級上限)。"""
+    return (hfs, 230) if rows < 5 else (min(hfs, int(460 / (1.25 * rows))), 170)
 
 def is_group(final_text):
     """人工定稿的族群推論事件：名單是族群不是個股，畫面不得寫「檔」。"""
@@ -185,11 +189,12 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
             a, b = (lines[k].split('，') + [''])[:2]
             ra = wrap_head(a + ('，' if b else ''), ben + harm); rb = wrap_head(b, ben + harm)
             hfs = max(72, min(96, int(880 / (1.04 * (max([len(x) for x in ra + rb] or [1]))))))   # 手機 390px 下主標 ≥30px（畫布 ≥84px 為目標）
+            hfs, hero_max = hook_fit(len(ra) + len(rb), hfs)
             inner = f'''<style>.hk1,.hk2{{font-size:{hfs}px !important}}</style><div class="hk1">{"<br>".join(map(esc, ra))}</div><div class="hk2">{"<br>".join(map(esc, rb))}</div>
 <div class="nums"><div class="n ben"><b>{len(ben)}</b><span>{unit}受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>'''
             hero = ST.numbers(lines[k]) if pace else None
             if hero:   # 開頭先給結果：鉤子有重點數字就放大當第 0 格主角，取代檔數框
-                inner = inner.split('<div class="nums">')[0] + f'<div class="nums"><div class="hero" style="font-size:{ST.numsize(hero, 820, 230)}px">{esc(hero)}</div></div>'
+                inner = inner.split('<div class="nums">')[0] + f'<div class="nums"><div class="hero" style="font-size:{ST.numsize(hero, 820, hero_max)}px">{esc(hero)}</div></div>'
         elif role in ('ben', 'harm'):
             names = HF.names_of(lines[k]); cls = role
             cards = ''.join(f'<div class="stk {cls}" id="{bid}c{j}"><span class="mk">{"▲" if role == "ben" else "▼"}</span><span class="nm">{esc(n)}</span><span class="cd">{esc(codes.get(n, ""))}</span></div>' for j, n in enumerate(names))

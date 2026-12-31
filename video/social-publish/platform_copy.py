@@ -31,7 +31,7 @@ HEDGE = re.compile(r'傳(?!導|輸|統|產|承|真)|擬|預估|推估|估(?!值)
 
 def _conflict(meta):
     """標題公式的「衝突」段：FB 鉤子的第一個子句（太短就接第二句）。原事件有「傳／擬／估」而子句沒帶到時補標，不把未定案講成定案。"""
-    cl = [c.strip() for c in re.split(r'[，,。？！?!：:]', meta.get('title', '').replace(' #Shorts', '')) if c.strip()]
+    cl = [c.strip() for c in re.split(r'[，。？！?!：:]|(?<!\d),|,(?!\d)', meta.get('title', '').replace(' #Shorts', '')) if c.strip()]
     if not cl: return ''
     c = cl[0] if len(cl[0]) >= 6 or len(cl) < 2 else f'{cl[0]}，{cl[1]}'
     if not 6 <= len(c) <= 22 or '一次看' in c or '受惠' in c or '承壓' in c: return ''
@@ -135,7 +135,7 @@ def _statement(meta):
     hook = _hook_line(meta)
     if hook and '？' not in hook and '?' not in hook:
         return hook
-    head = re.sub(r'[，,][^，,]*[？?]$', '', hook)   # 「…超過中國，台股誰受惠？」→ 取前面的陳述子句
+    head = re.sub(r'(?:，|(?<!\d),|,(?!\d))(?:[^，,]|(?<=\d),(?=\d))*[？?]$', '', hook)   # 「…超過中國，台股誰受惠？」→ 取前面的陳述子句
     if head != hook and len(head) >= 8:
         return head
     return _sent(_body(meta).split('\n')[0], 60)

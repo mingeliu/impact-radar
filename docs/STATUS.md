@@ -13,13 +13,20 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-31 大字卡千分位截頭＋詞表保留 Google（task_ff38eb03fedd；claude-a1 已部署）
+- 根因：`hfvideo.NUM` 不認千分位逗號，「9,871.67點」從「871」開始匹配（億、元同樣中）；另有字數上限會丟掉較長的逗號數字。修 `hfvideo.py`、`redesign.py`、`redesign_board.py`。
+- `zh_glossary.json` 移除 Google→谷歌（旁白、字幕、標題保留原文）；`retention.py` 公司名單補 `Google`。其他詞不變。
+- 同類缺陷：`social-publish/platform_copy.py` 把「9,871點」切成「9，871點」進 YT 標題（已修）。Google 原文字較長使 A 版開場鉤子變 5 行、大數字壓到字幕：`redesign.hook_fit` 5 行以上縮字（4 行內不變）。
+- 守門 `video/tools/test_number_card.py`（舊版大字卡部分 35 項 FAIL、新版全過）。回復：`~/work/backups/numcard-20261231/`。hermes 端無程式改動。
+- 01-01 兩則事件內容未動；**待驗**：01-01 05:30 真實出片與發布；Google 的配音念法沒有聽過。
+
 ## 2026-12-31 01-01 晨報兩則人工事件：TPU 產量傳聞、台股年漲紀錄（task_767618a20244，全權授權；已部署 hermes）
 - 只在 01-01 生效：`manual-20270101-tpu-volume-mediatek`（第一則，版式 A）、`manual-20270101-taiex-year-record`（第二則，版式 B 排行板）。未發布、未改排程與程式。
 - TPU 口徑：產量追平（路透引述知情人士）、Meta 租 Crux AI 產能、聯發科 160 億美元（公司預期）、60→400 萬顆（小摩估，二手轉引）不可混比，皆未實現。鉤子句首加「傳」。
 - 年漲：12-31 收 38835.27，全年 +9871.67 點（34.08%），**未達萬點**；紀錄指年度漲點。
 - 版式 B：claude-a1 `config.json` `layout_board` 加 `2027-01-01-e2`（4 列）；repo `video/impact-radar-video/config.json` 同步；備份 `~/work/backups/topic-tpu-20261231/`。
 - 撤除：01-01 03:00 前刪 `manual_events.json` 兩條並 scp；hermes 備份 `~/.hermes/deploy_backup/20261231-tpu/`。
-- **已知限制**：大字卡遇千分位數字會截掉首位（「9,871.67點」→「871.67點」），本次定稿改不用千分位避開，程式未修；`zh_glossary.json` 把 Google 轉成「谷歌」（非台灣用語），未改。
+- 出片時發現的兩項缺陷（大字卡千分位截頭、Google 轉「谷歌」）同日已修，見上一節。
 - **待驗**：01-01 03:00 真實產出、05:30 影片、07:10／07:25 發布。
 - 報告：claude-a1 `~/work/reviews/topic-tpu-20261231.md`。
 

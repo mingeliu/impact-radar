@@ -5,7 +5,7 @@
 import wave, os, json, html, re, shutil, math
 GAP = 0.3
 PHRASES = ['誰受益誰受害', '不構成投資建議', '結構性重塑', '供應鏈', '升息', '降息', '關稅', '營收', '獲利', '衝擊', '重塑', '受益', '受害']
-NUM = re.compile(r'(?:[零一二三四五六七八九十百千萬兩]+點[零一二三四五六七八九]+(?:%|％|成|倍|億|兆)?)|(?:[一二三四五六七八九十百千萬兩半\d.]+(?:美元|元|億|萬|%|％|個月|個基點|週|天|成|倍|點|檔|年))')
+NUM = re.compile(r'(?:[零一二三四五六七八九十百千萬兩]+點[零一二三四五六七八九]+(?:%|％|成|倍|億|兆)?)|(?:(?:[一二三四五六七八九十百千萬兩半\d.]|(?<=\d),(?=\d{3}(?!\d)))+(?:美元|元|億|萬|%|％|個月|個基點|週|天|成|倍|點|檔|年))')
 LAT = re.compile(r'(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9\-]{1,13}(?![A-Za-z0-9])')   # 2026-12-26：整詞比對（原 {1,7} 會把 Anthropic 切成 Anthropi）
 
 
@@ -33,6 +33,11 @@ def names_of(line):
     return [x.strip() for x in re.split(r'[、，,]', line.split('：', 1)[1].rstrip('。')) if x.strip()][:6]
 
 
+def long_num(s):
+    """帶千分位的完整數字（「38,835.27點」）：比一般關鍵詞長，不能因字數上限丟掉、改用後面的片段。"""
+    return ',' in s and len(s) <= 14 and bool(NUM.fullmatch(s))
+
+
 def pick_kw(text, limit=3, skip=''):
     """自動挑關鍵字（<=8 字、依出現序、不重疊）：數字單位、英文代號、固定詞組；不足再補短子句。"""
     cands = []
@@ -41,7 +46,7 @@ def pick_kw(text, limit=3, skip=''):
     for ph in PHRASES:
         i = text.find(ph)
         if i >= 0: cands.append((i, i + len(ph)))
-    cands = [c for c in cands if (2 <= c[1] - c[0] <= 8 or (LAT.fullmatch(text[c[0]:c[1]]) and 2 <= c[1] - c[0] <= 14)) and not (skip and text[c[0]:c[1]] in skip)]
+    cands = [c for c in cands if (2 <= c[1] - c[0] <= 8 or long_num(text[c[0]:c[1]]) or (LAT.fullmatch(text[c[0]:c[1]]) and 2 <= c[1] - c[0] <= 14)) and not (skip and text[c[0]:c[1]] in skip)]
     pos = 0; clauses = []
     for part in re.split(r'([，。、？；：])', text):
         if part and part not in '，。、？；：' and 4 <= len(part) <= 8: clauses.append((text.find(part, pos), text.find(part, pos) + len(part)))

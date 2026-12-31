@@ -1,7 +1,7 @@
 {
   "_doc": "英文→中文詞表（2026-12-21）。names：有通用中文名的公司／品牌；terms：一般技術名詞。不在表內的專名（OpenAI、Anthropic、Claude、GitHub、ChatGPT、Gemini、AI、GPU、API、B300 等型號）保留原文。比對不分大小寫、需為完整英文單字；網址與 #hashtag 不動。",
   "names": {
-    "Nvidia": "輝達", "TSMC": "台積電", "Microsoft": "微軟", "Google": "谷歌", "Apple": "蘋果", "Amazon": "亞馬遜",
+    "Nvidia": "輝達", "TSMC": "台積電", "Microsoft": "微軟", "Apple": "蘋果", "Amazon": "亞馬遜",
     "Intel": "英特爾", "AMD": "超微", "Tesla": "特斯拉", "Samsung": "三星", "Qualcomm": "高通", "Broadcom": "博通",
     "Micron": "美光", "SK Hynix": "SK海力士", "Foxconn": "鴻海", "Huawei": "華為", "Alibaba": "阿里巴巴",
     "Tencent": "騰訊", "Baidu": "百度", "ByteDance": "字節跳動", "Oracle": "甲骨文", "Cisco": "思科", "Netflix": "網飛",
