@@ -164,7 +164,11 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
             if rank and k == roles['sums'][0]:   # 排行型：第一句摘要用排行板（數字出自核准定稿）
                 rows = ''.join(f'<div class="rk{" top" if j == 0 else ""}"><i>{j + 1}</i><span class="nm">{esc(x["name"])}</span><b>{esc(x["value"])}</b></div>' for j, x in enumerate(rank['rows']))
                 many = len(rank['rows']) > 3   # 2026-12-28：超過 3 列改用加高區並收掉結論條，否則會壓到章節籤與字幕帶
-                role, inner = 'many' if many else 'sum', f'<div class="rank"><div class="tag">{esc(rank["title"])}</div>{rows}<div class="note">{esc(rank["note"])}</div></div>'
+                two = len(rank['rows']) > 6   # 超過 6 列單欄放不下：兩欄直排（先左欄由上往下），名稱與數值上下兩行
+                if two:
+                    rows = f'<div class="grid" style="grid-template-rows:repeat({(len(rank["rows"]) + 1) // 2},auto)">' + ''.join(
+                        f'<div class="rk{" top" if j == 0 else ""}"><i>{j + 1}</i><div class="cell"><span class="nm">{esc(x["name"])}</span><b>{esc(x["value"])}</b></div></div>' for j, x in enumerate(rank['rows'])) + '</div>'
+                role, inner = 'many' if many else 'sum', f'<div class="rank{" two" if two else ""}"><div class="tag">{esc(rank["title"])}</div>{rows}<div class="note">{esc(rank["note"])}</div></div>'
             else:
                 role, inner = 'sum', f'<div class="proj"><div class="tag">事件重點</div><div class="kwbig{" num" if sc["num"] else ""}" style="font-size:{ST.numsize(sc["kw"], 780)}px;white-space:nowrap">{esc(sc["kw"])}</div></div>'
         if pace:
@@ -198,7 +202,10 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
         if j < len(CHIPS) - 1:
             T(f'tl.set("#ch{j}",{{backgroundColor:"#16284d",color:"#c7d2e8"}},{marks[j + 1]:.2f});')
     hk_end = durs[0]
-    strip = clip('strip', hk_end, max(0.1, disc_at - hk_end), 3, 'strip', f'<b>結論</b><span>{ST.html_rows(ST.rows_of(lines[roles["hook"]], ben + harm, 13))}</span>')
+    srows = ST.rows_of(lines[roles["hook"]], ben + harm, 13); small = len(srows) > 2   # 三行以上的結論條會被下方卡片蓋住：併兩行＋小字
+    if small:   # 併成兩行：挑較長那行最短的切點
+        srows = min((['　'.join(srows[:i]), '　'.join(srows[i:])] for i in range(1, len(srows))), key=lambda r: max(map(len, r)))
+    strip = clip('strip', hk_end, max(0.1, disc_at - hk_end), 3, 'strip small' if small else 'strip', f'<b>結論</b><span>{ST.html_rows(srows)}</span>')
     T(f'tl.fromTo("#bar",{{width:"0%"}},{{width:"100%",duration:{total:.2f},ease:"none"}},0);')
 
     css = RT.DOTS_CSS + f'''
@@ -214,6 +221,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .chip{{font-size:46px;font-weight:700;padding:4px 18px;border-radius:12px;background:#16284d;color:#c7d2e8;white-space:nowrap}}
 .strip{{top:432px;padding:14px 22px;border:3px solid #ff8a1f;border-radius:14px;background:#10214a;font-size:52px;font-weight:700;line-height:1.3;display:flex;gap:18px;align-items:center;opacity:0}}
 .strip b{{flex:none;font-size:46px;color:#ff8a1f}}
+.strip.small{{font-size:40px;padding:10px 18px}}
 .beat{{top:610px;height:540px;display:flex;align-items:center}}.beat .bi{{width:100%;opacity:0}}
 .beat.hook{{top:420px;height:740px}}.beat.recap,.beat.ben,.beat.harm{{top:420px;height:740px}}
 .hk1,.hk2{{white-space:nowrap;font-weight:700;line-height:1.28}}.hk2{{color:#ff8a1f}}
@@ -237,6 +245,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .rk i{{font-style:normal;width:84px;height:84px;border-radius:42px;background:#2b4683;color:#fff;font-size:56px;font-weight:700;display:flex;align-items:center;justify-content:center}}.rk.top i{{background:#ff8a1f;color:#0a1630}}
 .rk .nm{{font-size:64px;font-weight:700}}.rk b{{flex:1;text-align:right;font-size:76px;color:#ff8a1f}}.rank .note{{font-size:46px;color:#c7d2e8}}
 .beat.many{{top:428px;height:736px}}.many .tag{{margin-bottom:6px}}.many .rk{{padding:0 20px;margin-bottom:6px}}.many .rk i{{width:64px;height:64px;border-radius:32px;font-size:44px}}.many .rk .nm{{font-size:54px}}.many .rk b{{font-size:60px}}.many .rank .note{{font-size:42px}}
+.rank.two .grid{{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;gap:8px 14px;margin-bottom:2px}}.rank.two .rk{{margin:0;padding:2px 12px;gap:14px}}.rank.two .cell{{flex:1;text-align:left;line-height:1.05}}.rank.two .nm{{display:block;font-size:42px}}.rank.two .cell b{{display:block;text-align:left;font-size:46px}}.rank.two .tag{{margin-bottom:8px}}
 .node{{border-left:14px solid #2b4683;padding:12px 30px;margin-bottom:14px;background:#10214a;border-radius:0 16px 16px 0}}.node.on{{border-left-color:#ff8a1f}}
 .when b{{font-size:64px;color:#c7d2e8}}.when span{{font-size:50px;margin-left:24px;color:#c7d2e8}}.node.on .when b{{color:#ff8a1f}}.node.on .when span{{color:#fff}}.nkw{{font-size:88px;font-weight:700;line-height:1.25}}
 .rt{{font-size:72px;font-weight:700;color:#ff8a1f;margin-bottom:12px}}.rc{{display:flex;gap:20px;align-items:stretch}}
