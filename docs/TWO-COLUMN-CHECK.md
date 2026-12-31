@@ -49,6 +49,7 @@
 - `clicks_long.csv` 新增末欄 `topic`。下載的 `channel` 改為：`utm_source` → 落地頁通路／`site` → Referer 主機 → `direct`（舊資料仍是主機名）。
 - 限制：已發布貼文的連結不回改；站內導覽列進主落地頁不計 `landing`；週長片連結沒有題材代號；參數由網址帶入，可被任意人偽造。
 ### ETF 真人下載的定義
+- 2026-12-31 起另排除 `flag` 有值（疑自動抓取，規則見 `ARCHITECTURE.md` §3.13）的列。
 - `clicks_long.csv` 中 `event=xlsx`、`bot=0`、`channel≠test` 的次數加總（台北日期）。不含 csv、不含落地頁進站；是請求次數，不是不重複人數。
 - `outcomes_daily.csv` 每次收數後依此定義重算過去各日；本次沒讀到計數器，當日記「未量測」。
 - 舊落差原因：12-26 列（3）在排除 `test` 之前算好，之後沒重算；正確值 2。

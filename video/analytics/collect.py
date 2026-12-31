@@ -138,6 +138,12 @@ def checked(key):
     try: return json.load(open(f'{A}/post-check/{key[:10]}/{key}.json', encoding='utf-8'))['result']
     except Exception: return '未檢視' if key[:10] >= PC_SINCE else ''
 
+def check_detail(key):
+    """(非 PASS 項目, 檢視時間)；沒有紀錄回空字串。PASS 全過寫「無」，避免 keep_history 沿用舊異常。"""
+    r = _record(key)
+    if not r: return '', ''
+    return '；'.join(f"{c['status']} {c['item']}" for c in r.get('checks', []) if c['status'] != 'PASS') or '無', r.get('checked_at', '')
+
 def posts_table(K, snap, fbig):
     """每 key×平台一列字串型欄位（permalink／類型／首則留言／AI 標籤／排程 vs 實際／batch）→ posts.csv（每次覆寫為最新狀態）。"""
     rows = []
@@ -153,7 +159,7 @@ def posts_table(K, snap, fbig):
         def add(plat, typ, link, actual, ai, cid=None, cl=None, **ig):
             a = _iso8(actual) if actual else None
             sched, sched_at, dly, basis = TC.schedule(k, a)
-            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', ''), follow_variant=fv, post_check=checked(k)))
+            rows.append(dict(batch_id=batch, key=k, kind='trend' if trend else 'morning', platform=plat, type=typ, permalink=link or '', post_id=TC.post_id(plat, typ, link, v.get('yt_id'), (PROBE.get(k) or {}).get({('fb','reel'):'fb_reel_id',('fb','feed_link_post'):'fb_feed_id'}.get((plat, typ), 'ig_id') if plat in ('fb','ig') else '')), topic_code=TC.topic(k)[0], topic_ref=TC.topic(k)[1], scheduled=sched, actual_at=a.isoformat() if a else '', delay_min=dly, first_comment=cl if cl is not None else ('—' if plat == 'fb' else ''), voice_engine=TC.voice_of(f"{v['base']}/out/{k}") or '—', first_comment_id=cid or '', ai_label=ai, layout=layout, scheduled_at=sched_at, sched_basis=basis, code_noise=noise, code_noise_hit=noise_hit, ig_sends=ig.get('sends', ''), ig_trial=ig.get('trial', ''), ig_package=ig.get('package', ''), layout_arm=arm, ig_saved=ig.get('saved', ''), follow_variant=fv, post_check=checked(k), post_check_items=check_detail(k)[0], post_check_at=check_detail(k)[1]))
         yt = p.get('yt') or {}
         if yt: add('yt', 'short', f"https://youtube.com/shorts/{v['yt_id']}", v.get('at') and v['at'].replace(' ', 'T') + '+08:00', 'set_unverifiable(containsSyntheticMedia 可寫不可讀)')
         r = p.get('fb_reel') or {}
@@ -191,12 +197,20 @@ def clicks():
         r = json.load(urllib.request.urlopen(urllib.request.Request('https://impact-radar.mingeliu.workers.dev/_stats?' + urllib.parse.urlencode(dict(t=t)), headers={'User-Agent': 'impact-radar-analytics/1.0'}), timeout=30))
         return r.get('rows', [])
     except Exception as e: print('點擊計數 Worker 未就緒', type(e).__name__); return []
+def click_flags(rows):
+    """每列的可疑標記（clicks_long.flag）。非 bot 只代表 UA 沒被認出是機器人，不等於真人：
+    ① ig 通路帶題材代號——IG 說明欄網址點不了，卻每則固定有進站；② 同日同事件同通路 3 則以上題材次數完全相同。判為「疑自動抓取」。"""
+    group = {}
+    for r in rows:
+        if not int(r['bot']) and r.get('topic'): group.setdefault((r['d'], r['ev'], r['ch']), []).append(int(r['n']))
+    even = {k for k, v in group.items() if len(v) >= 3 and len(set(v)) == 1}
+    return ['疑自動抓取' if not int(r['bot']) and r.get('topic') and (r['ch'] == 'ig' or (r['d'], r['ev'], r['ch']) in even) else '' for r in rows]
 def write_clicks():
     """clicks_long.csv 全量重寫；讀不到回 []、保留舊檔。"""
     ck = clicks()
     if ck:
         with open(f'{A}/clicks_long.csv', 'w', newline='') as f:
-            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n', 'topic']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n'], r.get('topic', '')] for r in ck])
+            w = csv.writer(f); w.writerow(['date', 'event', 'channel', 'bot', 'n', 'topic', 'flag']); w.writerows([[r['d'], r['ev'], r['ch'], r['bot'], r['n'], r.get('topic', ''), fl] for r, fl in zip(ck, click_flags(ck))])
     return ck
 def experiment(k, v, yt):
     base = v['base']; meta = {}
@@ -209,7 +223,7 @@ def experiment(k, v, yt):
     title = (yt or {}).get('title', meta.get('title', ''))
     return dict(key=k, kind='trend' if k.endswith('-trend') else 'morning', recorded=TODAY, hook_type=meta.get('hook_type'), hook=(meta.get('lines') or [''])[0][:40],
                 title_type=('impact+stocks' if meta.get('hook_type') == 'impact' else ('topic_cn' if k.endswith('-trend') else 'event+stocks')), title_len=len(title),
-                style=vm.get('style'), renderer=vm.get('renderer'), voice=TC.voice_of(f"{base}/out/{k}"), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'),
+                post_check=checked(k), style=vm.get('style'), renderer=vm.get('renderer'), voice=TC.voice_of(f"{base}/out/{k}"), slot=at[11:16], date=at[:10], dur=(yt or {}).get('dur'),
                 follow_variant=meta.get('follow_variant', 'none'), follow_line=meta.get('follow', ''))
 def posts_only():
     K = keys(); snap = dict(videos={})

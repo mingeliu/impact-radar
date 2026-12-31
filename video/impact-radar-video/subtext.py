@@ -42,6 +42,9 @@ NUMCARD = re.compile(
     rf'百分之[{_CN}]+(?:至百分之[{_CN}]+)?|(?:\d{{4}}年)?\d{{1,2}}月\d{{1,2}}日|\d[\d,.]*\s?{UNIT}|[{_CN}]+(?:億美元|兆美元|億元|兆元|個基點|成|倍)')
 _HOLD = re.compile(rf'\d|百分之|[{_CN}]{{2,}}(?:億|兆|萬|成|倍)')
 _WORDS = re.compile(r'[A-Za-z0-9][A-Za-z0-9.&+\-]*(?: [A-Za-z0-9][A-Za-z0-9.&+\-]*)+|AI(?:終端|伺服器|晶片|智慧代理|平台)|[A-Za-z]{2,}式|第[一二三四五六七八九]維度|\d{4}年|\d{1,2}月(?!\d)')
+# 斷詞器（簡體詞典）不認得、實際被切開過的台股用詞（「站／回39,000」「淨空／單」2026-12-31）
+TERMS = ('淨空單', '淨多單', '站回', '站上', '重返', '跌破', '失守', '收復', '矽晶圓', '全尺寸', '封關日', '封關', '台指期', '夜盤', '賣超', '買超', '提款',
+         '自營商', '供應鏈', '避風港', '台積電', '稀土', '反制', '軍售', '落日條款', '國會', '北約', '未證實', '提議', '漲價', '跌價', '合計', '三大法人', '內資')
 _NOSTART = ('的', '了', '嗎', '呢', '吧', '著', '過', '們', '性', '化', '等')
 _NOEND = ('與', '和', '及', '或', '把', '將', '被', '讓', '在', '是', '由', '對', '向', '從', '以', '於', '為', '的', '不', '更', '最', '可', '其')
 
@@ -49,7 +52,7 @@ _NOEND = ('與', '和', '及', '或', '把', '將', '被', '讓', '在', '是', 
 def units(text, keep=()):
     """不可拆的最小單位：名單名稱、數字＋單位、英文詞組整個保留，其餘交給斷詞器。"""
     import opusvideo as O
-    pats = [re.escape(k) for k in sorted((k for k in keep if k), key=len, reverse=True)] + [NUMCARD.pattern, _WORDS.pattern]
+    pats = [re.escape(k) for k in sorted((k for k in keep if k), key=len, reverse=True)] + [NUMCARD.pattern, _WORDS.pattern] + list(TERMS) + [r'\d[\d,.]*點']
     rx = re.compile('|'.join(f'(?:{p})' for p in pats))
     out, pos = [], 0
     for m in rx.finditer(text):

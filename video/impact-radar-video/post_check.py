@@ -86,6 +86,20 @@ def check_captions(add, cap, lines, duration):
         add('WARN', '字幕行寬', f'超過 {MAXROW_FAIL} 字的行：{wide[:2]}')
 
 
+CARD_RX = re.compile(r'<div class="(?:kwbig[^"]*|hk1|hk2|hkt|nkw|ask|ans)"[^>]*>(.*?)</div>', re.S)
+
+
+def check_cards(add, page):
+    """大字卡不帶標點（讀渲染用的 index.html；沒有這個檔的版型略過）。"""
+    try: doc = open(page, encoding='utf-8').read()
+    except OSError: return
+    rows = [r.strip() for m in CARD_RX.findall(doc) for r in re.sub(r'<(?!br)[^>]*>', '', m).split('<br>')]
+    rows = [r for r in rows if r and r != '？']
+    if not rows: return
+    bad = [r for r in rows if subtext.has_punct(r)]
+    add('WARN' if bad else 'PASS', '大字卡標點', f'{len(bad)} 行含標點：{bad[:3]}' if bad else f'{len(rows)} 行皆無標點')
+
+
 def frame(video, t, path):
     """抽一格存 jpg；回傳灰階起伏（全黑／全單色接近 0）。"""
     import loudness
@@ -126,6 +140,7 @@ def inspect(key, outdir):
         cap = None; add('FAIL', '字幕清單', '字幕清單比影片新，不是這支成品的字幕')
     info['rhythm'] = (cap or {}).get('rhythm')
     check_captions(add, cap, narration_lines(key, loc), dur)
+    check_cards(add, os.path.join(os.path.dirname(loc['captions']), 'index.html'))
     if info['rhythm'] == 'v1' and subtext.setting(f'{PROD}/config.json') == 'v2':
         add('WARN', '節奏', '設定為 v2 但本支退回 v1，見產線 log')
     try:

@@ -13,6 +13,17 @@
   4. 使用中的檔案：`lsof +D <目錄> 2>/dev/null`（只看得到自己權限內的程序；沒命中不代表沒人用，排程未執行時本來就沒有開啟檔）
   5. 要移走時丟資源回收筒（`gio trash`），不 `rm`；移完跑 `python3 -I ~/.local/lib/impact-radar/dir_guard.py --no-notify`
 
+## 2026-12-31 晨 3 口徑修正、大字卡、點擊口徑、趨勢注入（task_1f673118f96e，全權授權；claude-a1＋hermes 已部署）
+- **晨 3 更正**：上游標題是「有人提議拿台積電開刀」，生成稿寫成「遭陸鎖定／擬」。已改網站（當日頁、個股頁、標籤頁，線上與本機建置一致）、YouTube `kCr1P9CK-28` 標題與說明、FB Reels 說明與影音版動態（回讀一致）。**改不到**：已上架影片畫面／配音、IG 說明、Threads 兩則（API 不支援編輯；未刪文、未補發）。備份 hermes `deploy_backup/20261231-e3-wording/`。
+- **生成守門**：`report_guards.mark_unverified`（`ARCHITECTURE.md` §3.13），03:00 起生效。
+- **大字卡**：去標點、按詞分行；今天三支舊片重新檢視為 WARN「大字卡標點」（片子未重出）。`posts.csv` 加 `post_check_items`／`post_check_at`。
+- **點擊口徑**：非 bot ≠ 真人。12-31 非 bot 37 中 15 標「疑自動抓取」；xlsx 非 bot 3 筆全被標，真下載應讀 0（推論）。
+- **趨勢注入**：hermes `new_trend_analysis/2026-12-31/01_raw_0_porcupine_act.txt`（豪豬法案已於美東 12-30 簽署）。**夜盤跌 720 點題未放**：一天只發一篇，且 14:00 出片時封關已收盤。
+- 驗證：新增 `test_unverified_guard.py`、`test_bigcard.py`、`test_click_flags.py` 與既有測試通過；新碼沙盒渲染晨 1、晨 2、趨勢抽幀看過（未發布）。回復：claude-a1 `~/work/backups/fix-20261231/`、hermes `deploy_backup/20261231-112437`、`-112518`、`20261231-unverified/`。
+- **既有缺陷未修**：建站解析「影響時序」遇到句中「中」字（如「中國」）會截斷。
+- **待驗**：12:45 趨勢發佈、14:00 趨勢影片、01-01 03:00 守門實際產出與 05:30 大字卡。
+- 報告：claude-a1 `~/work/reviews/fix-20261231.md`。
+
 ## 2026-12-31 完播率三招（task_3ebe772dae33，使用者提供；claude-a1 已部署、hermes 已部署）
 - 做法與開關見 `ARCHITECTURE.md` §3.12；`config.json` 設 `"retention": false` 整組退回。配音聲音未改。
 - 同素材 A／B（12-31 晨報三支＋12-30 新趨勢；A＝舊碼成片）主舞台超過 3 秒無變化：7／7／6／6 段 → 0／1／0／0 段（那 1 段是取樣落在淡出格的誤判，抽幀確認有換卡）。

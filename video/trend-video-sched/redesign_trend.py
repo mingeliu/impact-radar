@@ -64,7 +64,7 @@ def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
             t0 = st[k] + rel
             last = bool(tail) and n == len(vb) - 1; shown = TOTAL - t0 if last else share
             if tail and txt in tail: inner = RD.follow_card(tail)
-            elif ask: inner = '<div class="kwbig" style="font-size:96px">接下來看什麼？</div><div class="kwsub">答案最後揭曉</div>'
+            elif ask: inner = '<div class="kwbig" style="font-size:96px">接下來看什麼</div><div class="kwsub">答案最後揭曉</div>'
             elif k == disc: inner = '<div class="kwbig" style="font-size:108px;white-space:nowrap">完整四維度分析</div><div class="kwsub">全球衝擊雷達・新趨勢頁</div>'
             elif num: inner = f'<div class="kwbig num" style="font-size:{ST.numsize(num)}px;white-space:nowrap">{RD.esc(num)}</div>'
             else: inner = RD.kwbig(words[n] or kwof(RT.split_q(l)[0], txt, off))
@@ -82,7 +82,7 @@ def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
     ST.write_captions(outdir, L, cues, rhythm, TOTAL)
     # 鉤子（前 3+ 秒大字）：「新趨勢」標籤＋結論句＋「4 個維度」大數字
     h = re.sub(r'^(今日)?新趨勢[：:]', '', L[hook]).rstrip('。')
-    fs, ls = O.fit(h, 880, 4 * 72 * 1.25, 84, 72, 1.25)
+    ls = RD.wrap_head(h, (), 11); fs = max(72, min(84, int(880 / (1.04 * max([len(x) for x in ls] or [1])))))   # 大字卡不帶標點、按詞分行
     if pace:
         tl.extend(RT.flip('#hk .hkt', 0, durs[hook], ('#22d3ee', '#0b1d3a'), ('transparent', '#ffffff')))
     hk = f'''<div class="beat clip" id="hk" data-start="0" data-duration="{durs[hook]:.3f}" data-track-index="2" style="top:{SAFE['y0'] + 110}px;height:880px;align-items:flex-start"><div class="bi">

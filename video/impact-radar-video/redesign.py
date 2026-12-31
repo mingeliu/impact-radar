@@ -16,26 +16,15 @@ SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 FOOT = dict(top=1600, size=38)
 NUMRX = HF.NUM
 
-def toks(text, keep=()):
-    """斷詞；keep 內的名稱（個股、族群）整個保留。"""
-    keep = sorted((k for k in keep if k), key=len, reverse=True)
-    if not keep: return O.tokens(text)
-    out = []
-    for part in re.split('(' + '|'.join(map(re.escape, keep)) + ')', text):
-        if part: out += [part] if part in keep else O.tokens(part)
-    return out
-
 def wrap_head(head, keep=(), maxn=10):
-    """主標超過 maxn 字就分行（先在標點斷，再按詞斷），不切名稱與詞。"""
+    """大字卡分行：不帶標點（與字幕同一套清法），子句能併就併，超過 maxn 字按詞分行，不切名稱與詞。"""
+    n = lambda x: len(ST.bare(x))
     rows = []
-    for c in re.findall(r'[^，、]+[，、]?|[，、]', head):
-        if rows and len(rows[-1] + c) <= maxn: rows[-1] += c; continue
-        if len(c) <= maxn: rows.append(c); continue
-        lim = math.ceil(len(c) / math.ceil(len(c) / maxn)); cur = ''
-        for t in toks(c, keep):
-            if cur and len(cur + t) > lim and t not in '，。、？！': rows.append(cur); cur = t
-            else: cur += t
-        if cur: rows.append(cur)
+    for c in re.findall(r'[^，。；：？！、]+[，。；：？！、]*', head):
+        c = ST.clean(c)
+        if not c: continue
+        if rows and n(rows[-1] + c) <= maxn: rows[-1] += ST.SP + c
+        else: rows += [ST.clean(x) for x in ST.wrap(c, maxn, keep) if ST.clean(x)]
     return rows
 
 JOIN = ('與', '和', '及', '跟')   # 退路選詞遇連接詞就收，避免「技術根因與」
@@ -62,6 +51,7 @@ def card_word(line, txt, off=0):
 
 def kwbig(t):
     """關鍵詞大字卡：超過 7 字就縮字；超過 9 字按詞分行（不拆詞、不折出一兩個字的孤行）。"""
+    t = ST.clean(t)
     if ST.NUMCARD.fullmatch(t): return f'<div class="kwbig" style="font-size:{ST.numsize(t)}px;white-space:nowrap">{html.escape(t)}</div>'   # 數字與單位不分行
     if len(t) <= 6: return f'<div class="kwbig">{html.escape(t)}</div>'
     rows = ST.wrap(t, 9) if len(t) > 9 else [t]

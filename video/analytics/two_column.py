@@ -120,7 +120,7 @@ def etf_real_downloads(day):
     """ETF 真人下載＝點擊計數 Worker 的 xlsx 事件、bot=0（clicks_long.csv）；檔案不存在或當日無列＝0 需區分：Worker 未就緒＝未量測"""
     f = f'{A}/clicks_long.csv'
     if not os.path.exists(f): return UNM
-    return sum(int(r['n']) for r in csv.DictReader(open(f, encoding='utf-8')) if r['date'] == day and r['event'] == 'xlsx' and r['bot'] == '0' and r['channel'] != 'test')   # test＝自家驗證用通道
+    return sum(int(r['n']) for r in csv.DictReader(open(f, encoding='utf-8')) if r['date'] == day and r['event'] == 'xlsx' and r['bot'] == '0' and r['channel'] != 'test' and not r.get('flag'))   # test＝自家驗證用通道
 def refresh_downloads():
     """outcomes_daily 各日的 ETF 真人下載依現行定義從 clicks_long 重算（定義改版後舊列不再落差）；未量測的列、早於計數器第一筆的列不動。"""
     f = f'{A}/outcomes_daily.csv'; c = f'{A}/clicks_long.csv'

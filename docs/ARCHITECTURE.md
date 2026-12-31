@@ -144,6 +144,12 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - 版面配套（同日）：4 檔以上名單收緊行距；A 版結論條超過 3 行時併行縮為 40px（原本會蓋到主舞台標題）；數字＋單位的字卡不分行；核心影響裡的連續空格視為逗號。
 - 行為測試 `python3 video/tools/test_retention.py`。
 
+### 3.13 未證實提議守門、大字卡清字、點擊口徑（2026-12-31）
+- **未證實守門**（`report_guards.mark_unverified`，`fallback_coordinator` 逐事件呼叫；人工定稿不動）：來源區塊含「提議／呼籲／傳出／研議／考慮／擬」而生成稿沒帶不確定詞時，標題與 FB 鉤子加【未證實提議】【未證實傳聞】【尚未定案】，摘要與核心影響加句首說明；「中國擬」類改「中國有人提議」。帶標記的事件，影片不用「受惠／承壓」結論鉤子。限制：只看得到上游 RSS 標題與摘要，來源沒寫不確定詞就抓不到；深度版 LLM 內文、新趨勢不套。測試 `video/tools/test_unverified_guard.py`。
+- `fallback_coordinator.py` 不在 `hermes_deploy.py` 清單，要手動部署（把 `HERMES_USER` 換回、先備份、`py_compile`）。
+- **大字卡**：`redesign.wrap_head`／`kwbig` 與新趨勢鉤子卡一律用字幕同一套清標點；`subtext.TERMS` 是斷詞器不認得的台股用詞（切開過的再加）。`post_check` 新增「大字卡標點」（WARN），`posts.csv` 新增 `post_check_items`、`post_check_at`，`experiments.jsonl` 新增 `post_check`。測試 `video/tools/test_bigcard.py`。
+- **點擊口徑**：`clicks_long.bot=0` 只代表 UA 沒被認出是機器人，**不等於真人**。`flag=疑自動抓取`＝IG 通路帶題材（說明欄網址點不了）或同日同事件同通路 ≥3 則題材次數完全相同（推論，沒有 UA／時間可證實）；B 欄「ETF 真下載」排除有 flag 的列。沒被標記的列也不能當成已確認真人。測試 `video/analytics/test_click_flags.py`。
+
 ## 4. 完整每日時間表（台北時間）
 | 時間 | 位置 | 事件 |
 |---|---|---|

@@ -377,6 +377,14 @@ def main():
         if final is None:
             dropped.append((idx, event['title'], reason))
         else:
+            if "【人工定稿事件】" not in blocks[idx - 1]:   # 2026-12-31 未證實提議守門（人工定稿已審過，不動）
+                try:
+                    from report_guards import mark_unverified
+                    final, marks = mark_unverified(final, blocks[idx - 1])
+                    for n in marks:
+                        guard_log(f"  [UNVERIFIED-GUARD] {n}")
+                except Exception as e:
+                    guard_log(f"  [UNVERIFIED-GUARD] 執行失敗（略過）：{e}")
             accepted.append((event, final))
 
     if dropped:

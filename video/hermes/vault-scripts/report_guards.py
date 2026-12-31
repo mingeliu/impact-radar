@@ -259,3 +259,46 @@ def strip_unsourced_figures(report: str, source: str):
         else:
             out.append(line)
     return "\n".join(out), removed
+
+
+# ── 2026-12-31：未證實提議／傳聞守門（來源寫「有人提議」，生成稿不得寫成已定案）──────────
+# (來源出現即觸發, 生成行已帶任一字樣視為保留不確定性, 行首標記, 句首說明)；依序取第一類
+_UNVERIFIED = (
+    (re.compile(r"有人(?:提議|建議|主張|喊)|提議|呼籲|倡議|建議(?=北京|政府|當局|中國|美國)"),
+     re.compile(r"提議|建議|呼籲|倡議|喊|未證實|未定案"), "【未證實提議】", "屬提議未證實採納："),
+    (re.compile(r"傳出|據傳|傳聞|盛傳|傳將|(?:^|[\s：:！!？?])傳(?![導輸統產承真媒達奇])", re.M),
+     re.compile(r"傳|未證實|未定案|可能|恐"), "【未證實傳聞】", "屬傳聞未證實："),
+    (re.compile(r"研議|考慮|擬(?![定訂真似人])"),
+     re.compile(r"研議|考慮|擬|可能|恐|未證實|未定案"), "【尚未定案】", "尚未定案："),
+)
+
+
+def mark_unverified(report, source):
+    """單一事件報告 → (新報告, 紀錄)。source＝該事件的來源區塊（標題／摘要）。
+    只補不確定標記、不改事實；標題、FB鉤子、摘要、核心影響各自檢查。永不擲例外。"""
+    try:
+        rule = next((r for r in _UNVERIFIED if r[0].search(source or "")), None)
+        if not rule:
+            return report, []
+        _, kept, tag, lead = rule
+        lines, notes, titled = report.split("\n"), [], False
+        for i, ln in enumerate(lines):
+            key = next((k for k in _GUARDED if ln.startswith(k)), None)
+            if key is None:
+                if titled or not ln.strip() or re.match(r"(受益股|受害股|影響時序)：", ln):
+                    continue
+                titled, key = True, re.match(r"(?:[IVX]+\.\s+)?", ln).group(0)
+            body = ln[len(key):]
+            if tag == "【未證實提議】":
+                body = re.sub(r"(陸|中國|中方|北京)擬", r"\1有人提議", body)
+                body = re.sub(r"遭(陸|中國|中方|北京)鎖定", r"遭\1評論點名", body)
+            if not body.strip() or kept.search(body):
+                new = key + body
+            else:
+                new = key + (lead if key.startswith(("摘要", "核心影響")) else tag) + body
+            if new != ln:
+                notes.append(f"{tag} {new[:60]}")
+                lines[i] = new
+        return "\n".join(lines), notes
+    except Exception as e:
+        return report, [f"未證實守門執行失敗：{e}"]
