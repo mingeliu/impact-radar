@@ -16,9 +16,25 @@ def fetch():
     if r.returncode: raise SystemExit('取資料失敗: ' + r.stderr[-200:])
     return json.loads(r.stdout)
 def d(s): return datetime.date.fromisoformat(s)
+ANN = json.load(open(f'{H}/announced.json', encoding='utf-8'))   # 投信已公告的下一期時程（人工維護；預估與實際分欄）
+def early(sid, r):   # 第 2 階段（實際金額）公告日之前的同期資料列不當成實際金額
+    return any(a['id'] == sid and a.get('ex') == r['ex'] and r['announce'] < a['actual_announce'] for a in ANN['entries'])
+def next_rows(D):
+    out = []
+    for a in ANN['entries']:
+        sid = a['id']; x = D[sid]; e = dict(a, name=x['name'], actual=None)
+        if a.get('ex'):
+            e['actual'] = next((r['cash'] for r in x['rows'] if r['ex'] == a['ex']), None)
+        elif x['upcoming']:   # 原本待公告的檔次，資料源已有公告列
+            r = x['upcoming'][0]; e.update(ex=r['ex'], pay=r['pay'], actual=r['cash'])
+        e['status'] = '實際金額已公告' if e['actual'] is not None else f"預估（實際金額 {a['actual_announce']} 公告）" if 'estimate' in a else '待公告'
+        out.append(e)
+    return out
+def amt(v): return '待公告' if v is None else f'{v:g} 元'
 def prep(raw):
     res = {}
     for sid, rows in raw.items():
+        rows = [r for r in rows if not early(sid, r)]
         rows = sorted(rows, key=lambda x: x['ex']); past = [x for x in rows if d(x['ex']) <= TODAY]; fut = [x for x in rows if d(x['ex']) > TODAY]
         ttm = [x for x in past if d(x['ex']) > TODAY - datetime.timedelta(days=365)]
         months = sorted({d(x['ex']).month for x in past if d(x['ex']) >= TODAY - datetime.timedelta(days=730)})
@@ -47,6 +63,12 @@ def xlsx(D, path):
     w3 = wb.create_sheet('歷史配息'); w3.append(['代號', '名稱', '除息日', '發放日', '每單位現金配息', '公告日']); [setattr(c, 'font', b) for c in w3[1]]
     for sid, x in D.items():
         for r in x['rows']: w3.append([sid, x['name'], r['ex'], r['pay'], r['cash'], r['announce']])
+    w5 = wb.create_sheet('下一期公告', 1); w5.append([f"下一期除息時程（查證日期 {ANN['checked']}；預估與實際分欄，未公告寫待公告；非投資建議）"]); w5['A1'].font = Font(bold=True, size=13)
+    w5.append(['代號', '名稱', '期別', '最後買進日', '除息日', '發放日', '預估每單位(元)', '實際每單位(元)', '狀態', '公告來源']); [setattr(c, 'font', b) for c in w5[2]]
+    for e in next_rows(D):
+        w5.append([e['id'], e['name'], e['period'], e.get('last_buy', '待公告'), e.get('ex', '待公告'), e.get('pay', '待公告'), e.get('estimate', '—'), '待公告' if e['actual'] is None else e['actual'], e['status'], e.get('source', e.get('note', ''))])
+        if e.get('url'): w5.cell(w5.max_row, 10).hyperlink = e['url']
+    for col, w in zip('ABCDEFGHIJ', (8, 22, 16, 14, 14, 14, 17, 17, 34, 44)): w5.column_dimensions[col].width = w
     w4 = wb.create_sheet('說明與聲明')
     for t in ['【非投資建議】本表僅整理公開歷史配息資料供個人試算，不構成任何投資建議或邀約，投資請自行評估風險。', '【資料限制】資料可能延遲或有誤，除息日、配息金額以各投信公告與證交所資料為準。', '【0050】0050 已於 2025 年 6 月 18 日完成 1 拆 4 受益權單位分割（元大投信公告，非除權），分割前後每單位金額不可直接比較。',
               '【歷史不代表未來】配息來自 ETF 收益與費用後的可分配收益，金額每次不同，亦可能含本金；高配息不等於高報酬。', f'【更新】資料日期 {TODAY}；更新與下載：{SITE}/etf-calendar/', '【AI 揭露】本站內容與工具由 AI 輔助製作，資料以程式整理。']: w4.append([t])
@@ -56,8 +78,16 @@ def page(D):
         x = D[sid]; _all = [f"<tr><td>{r['ex']}</td><td>{r['pay']}</td><td class='n'>{r['cash']:g}</td></tr>" for r in reversed(x['rows'][-6:])]; rows = ''.join(_all[:4]); more = (f"<details><summary>展開更早 {len(_all) - 4} 筆</summary><table>{''.join(_all[4:])}</table></details>" if len(_all) > 4 else '')
         up = ''.join(f"<li>已公告：{r['ex']} 除息，{r['pay']} 發放，每單位 {r['cash']:g} 元</li>" for r in x['upcoming']) or ''
         nxt = f"<p class='muted'>下一次除息尚未公告；依歷史除息月份（{'、'.join(str(m)+'月' for m in x['ex_months'])}）推估，<b>非公告</b>。</p>"
+        if x['upcoming'] or any(a['id'] == sid and a.get('ex') for a in ANN['entries']): nxt = "<p class='muted'>下一期時程見上方「下一期除息公告」。</p>"
         return f"<section class='card'><h3>{sid} {x['name']} <small>{x['freq']}</small></h3><ul>{up}</ul>{nxt}<table><tr><th>除息日</th><th>發放日</th><th>每單位現金配息(元)</th></tr>{rows}</table>{more}<p class='muted'>近12個月 {x['ttm_n']} 次，合計每單位 <b>{x['ttm_sum']:g}</b> 元</p></section>"
     cal = ''.join(tbl(s) for s in D)
+    def card(e):
+        head = f"<h3>{e['id']} {e['name']} <small>{e['period']}</small></h3>"
+        if not e.get('ex'): return f"<div class='card'>{head}<p class='muted'>{e['note']}</p></div>"
+        buy = f"最後買進日 <b>{e['last_buy']}</b>｜" if e.get('last_buy') else ''
+        src = f"<p class='muted'>來源：<a href='{e['url']}' rel='noopener' target='_blank'>{e['source']}</a></p>" if e.get('url') else ''
+        return f"<div class='card'>{head}<p>{buy}除息日 <b>{e['ex']}</b>｜發放日 <b>{e['pay']}</b></p><table><tr><th>預估每單位</th><th>實際每單位</th></tr><tr><td>{amt(e.get('estimate')) if 'estimate' in e else '—'}</td><td>{amt(e['actual'])}</td></tr></table><p class='muted'>{e['status']}</p>{src}</div>"
+    nexts = ''.join(card(e) for e in next_rows(D))
     inputs = ''.join(f"<label>{s} {D[s]['name']}<input type='number' min='0' step='1' value='1000' data-id='{s}' data-sum='{D[s]['ttm_sum']}'></label>" for s in D)
     pm = json.dumps({s: D[s]['pay_months'] for s in D})
     return f"""<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -70,6 +100,7 @@ def page(D):
 <p>整理 0056、00878、00919、0050、00918 的歷史除息日、發放日與每單位現金配息，附可下載的 Excel 試算表（輸入持有單位數，自動算近 12 個月配息與月現金流）。<b>免費下載，無需註冊。</b></p>
 <p><a class="btn" href="/etf-calendar/etf-dividend-calendar.xlsx" download data-dl="xlsx">下載 Excel 試算表</a><a class="btn" href="/etf-calendar/etf-dividend-history.csv" download data-dl="csv">下載歷史配息 CSV</a></p>
 <p class="warn"><b>非投資建議。</b>本頁僅整理公開歷史資料供個人試算，不構成任何投資建議；歷史配息不代表未來，金額與日期以投信公告為準。資料日期 {TODAY}。</p>
+<h2>下一期除息公告</h2><p class='muted'>查證日期 {ANN['checked']}。預估為期前公告金額，實際以期後公告為準；未公告不填市場預估。</p>{nexts}
 <h2>線上試算（近 12 個月已除息配息）</h2><div class="card">{inputs}<p>近 12 個月試算現金配息合計：<b id="tot">0</b> 元（未計稅費）</p><p class="muted">試算＝持有單位數 × 近 12 個月每單位現金配息加總；非預測。</p></div>
 <h2>各檔除息行事曆</h2>{cal}
 <h2>常見問題</h2><p><b>資料哪來？</b>FinMind 彙整公開資料，更新時間見上。<b>0050？</b>0050 已於 2025 年 6 月 18 日完成 1 拆 4 受益權單位分割（元大投信公告，非除權），分割前的每單位配息金額不可與分割後直接比較。<b>會員／付費？</b>目前免費；之後可能推出進階工具，不影響本表。</p>
@@ -79,7 +110,7 @@ const inputs=[...document.querySelectorAll('input[data-id]')];function calc(){{l
 </script></body></html>"""
 def main():
     os.makedirs(OUT, exist_ok=True); raw = fetch(); D = prep(raw)
-    json.dump(dict(asof=str(TODAY), data=D), open(f'{OUT}/data.json', 'w'), ensure_ascii=False, indent=1)
+    json.dump(dict(asof=str(TODAY), checked=ANN['checked'], next=next_rows(D), data=D), open(f'{OUT}/data.json', 'w'), ensure_ascii=False, indent=1)
     with open(f'{OUT}/etf-dividend-history.csv', 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f); w.writerow(['代號', '名稱', '除息日', '發放日', '每單位現金配息', '公告日'])
         for sid, x in D.items():

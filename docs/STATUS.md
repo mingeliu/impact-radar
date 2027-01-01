@@ -3,6 +3,14 @@
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
 
+## 2027-01-01 ETF 落地頁加「下一期除息公告」（task_ada07dec517a）
+- 0056 2027Q1：最後買進 01-21、除息 01-22、發放 02-23、預估每單位 1.72、實際待公告（01-20）；已用中央社 202612310217 核對。0050／00878／00919／00918 下一期列「待公告」。
+- 資料在 `video/etf-calendar-builder/announced.json`（人工維護），頁面、`go/*`、Excel 新工作表「下一期公告」、`data.json` 由 `build_etf.py` 產生；歷史 CSV 不放預估值。公告日前資料源若先出現同期列，不當實際金額。
+- 改 `announced.json` 或程式後要複製到 `~/work/etf-calendar/`（06:20 timer 跑那份）、重建、commit／push。備份 `~/work/backups/etf-refresh-20270101/`。
+- llm-wiki 的免費版 xlsx／一頁版未直接上架（下載檔仍是本站建置版）；**付費包不得放上公開站**。
+- **待辦**：01-20 實際金額公告後填入——資料源有該列才會自動帶出，timer 只在歷史 CSV 有變時推送；當天需人工確認並更新查證日期。
+- 報告：claude-a1 `~/work/reviews/etf-refresh-20270101.md`。
+
 ## ⚠️ claude-a1 產線目錄不可刪清單（清磁碟前必讀）
 事故根因（2026-12-29 查明）：12-28 晚磁碟 92% 清理時，下列前三個目錄被誤判為試點目錄刪除。
 - **不可刪**（皆在 `~/work/`）：`impact-radar-video`（含 `venv`、`vendor`、`state`）、`trend-video-sched`、`impact-radar-video-hyperframes`、`social-publish`、`analytics`、`etf-calendar`、`tts-env`、`repos/impact-radar`。完整必要路徑以 `video/tools/dir_guard.py` 的 `REQUIRED` 為準（涵蓋前三個目錄；2026-12-29 實跑 18 項齊全）。
