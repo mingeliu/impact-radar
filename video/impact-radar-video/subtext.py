@@ -160,9 +160,11 @@ def pauses(pcm):
     return out
 
 
-def timing(segs, avail, pcm=None):
-    """各字幕段在句內的 (起點, 長度)。預設按字數比例；給 pcm（v2）時，切點吸到 ±0.6 秒內最近的實際停頓。"""
+def timing(segs, avail, pcm=None, ins=()):
+    """各字幕段在句內的 (起點, 長度)。預設按字數比例；給 pcm（v2）時，切點吸到 ±0.6 秒內最近的實際停頓。
+    ins＝stretch() 補進的靜音 [(原音位置秒, 秒數)]：先在原音上算切點，再平移（avail 含補進的長度）。"""
     size = [max(1, len(bare(''.join(s)))) for s in segs]; tot = sum(size)
+    end, avail = avail, avail - sum(x for _, x in ins)
     cut = [0.0]
     for k in range(1, len(segs)):
         cut.append(sum(size[:k]) / tot * avail)
@@ -174,26 +176,137 @@ def timing(segs, avail, pcm=None):
             if near:
                 cut[k] = min(near, key=lambda p: abs(p - cut[k]))
             cut[k] = max(cut[k], cut[k - 1] + 0.2)
-    return [(c, (cut[k + 1] if k + 1 < len(cut) else avail) - c) for k, c in enumerate(cut)]
+    cut = [c + sum(x for at, x in ins if at < c) for c in cut]
+    return [(c, (cut[k + 1] if k + 1 < len(cut) else end) - c) for k, c in enumerate(cut)]
+
+
+# ---- 停頓（2027-01-01）：依內容分級，參數在 config.json 的 "pause"；只補靜音，不改配音 ----
+PAUSE = dict(
+    normal=0.2,              # 一般句後（維持）
+    section=0.45,            # 鉤子後、名單／章節／時序段前
+    number=0.55,             # 含數字的句子後
+    dense=0.8,               # 兩個以上數據的句子後
+    before_dense=0.45,       # 數據密集句前
+    turn=0.5,                # 轉折句前
+    conclusion=0.7,          # 結論句前
+    clause_number=0.35,      # 句內：數據密集句的各子句間
+    clause_turn=0.45,        # 句內：轉折前、問句後
+    clause_conclusion=0.6,   # 句內：結論／聲明前、「答案揭曉」後
+)
+_TURN = r'(但|不過|然而|可是|卻|反觀|反而|另一方面|相反|先留一個問題)'
+_CONC = r'(答案揭曉|結論|總結|換句話說|也就是說|以上)'
+_LIST = r'(受益股|受害股|短期|第[一二三四]維度)'
+_DATA = re.compile(rf'\d[\d,.]*\s?(?:{UNIT}|點)|百分之[{_CN}]+|[{_CN}]{{2,}}(?:億|兆|萬|成|倍)')
+_DATE = re.compile(r'(?:\d{4}年)?\d{1,2}月\d{1,2}日|(?:19|20)\d{2}年')
+
+
+def pause_cfg(cfg_path=os.path.join(HERE, 'config.json')):
+    """(是否啟用, 參數)。config.json "pause": false ＝ 回到 2026-12-30 的三級停頓、句內不補。"""
+    try:
+        c = json.load(open(cfg_path, encoding='utf-8')).get('pause', {})
+    except Exception:
+        c = {}
+    if c is False:
+        return False, PAUSE
+    c = c if isinstance(c, dict) else {}
+    return True, {k: min(1.5, max(0.0, float(c.get(k, v)))) for k, v in PAUSE.items()}
+
+
+def dense(s):
+    """兩個以上的數據（日期、年份不算）。"""
+    return len(_DATA.findall(_DATE.sub('', s or ''))) >= 2
 
 
 def gaps(lines, rhythm='v1'):
     """每句後面的停頓秒數。"""
     if rhythm != 'v2':
         return [GAP] * len(lines)
+    on, P = pause_cfg()
     out = []
     for k, l in enumerate(lines):
         nxt = lines[k + 1] if k + 1 < len(lines) else ''
-        if k == 0 or nxt.startswith(('受益股', '受害股')) or re.match(r'第[一二三四]維度', nxt):
-            g = 0.45                 # 鉤子後、名單／章節前：換段的拍子
-        elif _HOLD.search(l):
-            g = 0.55                 # 數字停留
-        elif k == len(lines) - 1:
-            g = GAP
-        else:
-            g = 0.2
-        out.append(g)
+        lst = k == 0 or nxt.startswith(('受益股', '受害股')) or re.match(r'第[一二三四]維度', nxt)
+        if not on:
+            out.append(0.45 if lst else 0.55 if _HOLD.search(l) else GAP if not nxt else 0.2)
+            continue
+        if not nxt:                  # 片尾
+            out.append(P['number'] if _HOLD.search(l) else GAP)
+            continue
+        g = [P['normal']]
+        if lst or re.match(_LIST, nxt): g.append(P['section'])
+        if dense(l): g.append(P['dense'])
+        elif _HOLD.search(l): g.append(P['number'])
+        if dense(nxt): g.append(P['before_dense'])
+        if re.match(_TURN, nxt): g.append(P['turn'])
+        if re.match(_CONC, nxt): g.append(P['conclusion'])
+        out.append(max(g))
     return out
+
+
+def _spoken(s):
+    """估唸出來的長度（只用來在音檔裡找標點對應的停頓）。"""
+    return sum(3 if c in '%％' else 1 if c.isdigit() or c == '.' or '\u4e00' <= c <= '\u9fff' else 0.5 if c.isalpha() else 0 for c in s)
+
+
+def clause_targets(line, P):
+    """句內標點處的目標停頓 [(標點後的字元位置, 秒數, 理由)]；一般逗號不列（維持原音）。"""
+    out, many = [], dense(line)
+    marks = list(re.finditer(r'(?:[。！？；：!?;]|(?<!\d)[，,]|[，,](?!\d)|——)+', line))
+    prev = 0
+    for m in marks:
+        left, right, clause = line[:m.end()], line[m.end():], line[prev:m.start()]
+        prev = m.end()
+        if not right.strip():
+            continue
+        t = []
+        if re.match(_CONC, right): t.append((P['clause_conclusion'], '結論前'))
+        if re.search(r'答案揭曉.$', left): t.append((P['clause_conclusion'], '結論後'))
+        if re.match(_TURN, right): t.append((P['clause_turn'], '轉折前'))
+        if '？' in m.group(0): t.append((P['clause_turn'], '問句後'))
+        if many and _DATA.search(_DATE.sub('', clause)): t.append((P['clause_number'], '數字後'))
+        if t:
+            out.append((m.end(), *max(t)))
+    return out
+
+
+def silences(pcm, least=5):
+    """16k mono PCM 裡的靜音 [(起點秒, 長度秒)]，不含頭尾；least＝最短幾個 20ms。"""
+    a = array.array('h'); a.frombytes(pcm); n = 320
+    env = [max((abs(x) for x in a[i:i + n]), default=0) for i in range(0, len(a), n)]
+    th = max(env, default=0) * 0.03
+    out, start = [], None
+    for k, v in enumerate(env):
+        if v <= th:
+            start = k if start is None else start
+        else:
+            if start and k - start >= least:
+                out.append((start * n / 16000, (k - start) * n / 16000))
+            start = None
+    return out
+
+
+def stretch(pcm, line, rhythm='v1'):
+    """單句配音：在標點對應的「既有靜音」中間補靜音到目標長度。找不到靜音就不補（絕不切進人聲）。
+    回傳 (新 pcm, [(原音位置秒, 補的秒數)])。"""
+    on, P = pause_cfg()
+    if rhythm != 'v2' or not on:
+        return pcm, []
+    sil = silences(pcm); sec = len(pcm) / 32000; total = _spoken(line) or 1
+    ins, used = [], -1.0
+    for pos, want, _ in clause_targets(line, P):
+        exp = _spoken(line[:pos]) / total * sec
+        near = [(s, d) for s, d in sil if s > used and abs(s + d / 2 - exp) <= 0.9]
+        if not near:
+            continue
+        s, d = min(near, key=lambda x: abs(x[0] + x[1] / 2 - exp) - x[1])
+        used = s
+        if want - d >= 0.04:
+            ins.append((s + d / 2, round(want - d, 3)))
+    out, last = b'', 0
+    for at, x in ins:
+        cut = int(at * 16000) * 2
+        out += pcm[last:cut] + bytes(int(x * 16000) * 2); last = cut
+    return out + pcm[last:], ins
 
 
 def numbers(text):

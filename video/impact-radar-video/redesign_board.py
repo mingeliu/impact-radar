@@ -62,10 +62,11 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
     group = R.is_group(final_text); unit = '類' if group else '檔'
     os.makedirs(f'{outdir}/assets', exist_ok=True)
     pcm, durs, voice, gp = b'', [], [], ST.gaps(lines, rhythm)
+    ins = []
     for k in range(len(lines)):
         w = wave.open(f'{wd}/wav/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
-        d = w.readframes(w.getnframes()); sec = len(d) / 2 / 16000 + gp[k]; voice.append(d); pad = max(0.0, RECAP_MIN - sec) if k == roles['disc'] else 0.0
-        pcm += d + b'\0\0' * int(16000 * (gp[k] + pad)); durs.append(sec + pad)
+        d = w.readframes(w.getnframes()); x, add = R.ST.stretch(d, lines[k], rhythm); sec = len(x) / 2 / 16000 + gp[k]; voice.append(d); ins.append(add); pad = max(0.0, RECAP_MIN - sec) if k == roles['disc'] else 0.0
+        pcm += x + b'\0\0' * int(16000 * (gp[k] + pad)); durs.append(sec + pad)
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'):
@@ -77,7 +78,7 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
     beats = []; cues = []; n = 0; tags = []
     for k, line in enumerate(lines):
         parts = [(p, R.ST.segments(p, ben + harm, rhythm)) for p in (RT.split_a(line) if k == roles['disc'] else RT.split_q(line)) if p]   # 問題／答案各自成段
-        segs = [x for _, s in parts for x in s]; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
+        segs = [x for _, s in parts for x in s]; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None, ins[k])
         if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
         for s, (rel, share) in zip(segs, times):
             t0 = starts[k] + rel

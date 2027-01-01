@@ -42,9 +42,10 @@ def fetch():
 
 def fit_len(L, R, limit=87.0):
     """TTS 後實測總長 > limit（FB Reels 上限 90s）→ 由第四章往前捨棄各章第二句（連同其 wav），重新編號到 wav_fit/。回傳 (L, R, wav_dir, total)。"""
-    import opusvideo as O, wave
+    import opusvideo as O, subtext as ST, wave
+    gp = ST.gaps(L, 'v2')   # 2027-01-01：依內容分級的停頓會比固定 GAP 長，取兩者較長者估總長
     def dur(k):
-        w = wave.open(f'{WD}/wav/{k:04d}.wav'); return w.getnframes() / w.getframerate() + O.GAP
+        w = wave.open(f'{WD}/wav/{k:04d}.wav'); x, _ = ST.stretch(w.readframes(w.getnframes()), L[k], 'v2'); return max(w.getnframes() / w.getframerate() + O.GAP, len(x) / 2 / w.getframerate() + gp[k])
     d = [dur(k) for k in range(len(L))]; keep = list(range(len(L))); ch = [tuple(c) for c in R['chapters']]
     for c in (3, 2, 1, 0):
         if sum(d[k] for k in keep) <= limit: break

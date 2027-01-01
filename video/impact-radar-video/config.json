@@ -189,6 +189,18 @@
    }
   }
  ],
+ "pause": {
+  "normal": 0.2,
+  "section": 0.45,
+  "number": 0.55,
+  "dense": 0.8,
+  "before_dense": 0.45,
+  "turn": 0.5,
+  "conclusion": 0.7,
+  "clause_number": 0.35,
+  "clause_turn": 0.45,
+  "clause_conclusion": 0.6
+ },
  "threads_question": true,
  "ig_package": true,
  "ig_trial": false

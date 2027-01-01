@@ -13,9 +13,11 @@ def kwof(line, txt, off):
 def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
     os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
     pcm, durs, voice, gp = b'', [], [], ST.gaps(L, rhythm)
+    ins = []
     for k in range(len(L)):
         w = wave.open(f'{wav_dir}/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
-        d = w.readframes(w.getnframes()); voice.append(d); pcm += d + b'\0\0' * int(16000 * gp[k]); durs.append(len(d) / 2 / 16000 + gp[k])
+        d = w.readframes(w.getnframes()); x, add = ST.stretch(d, L[k], rhythm); voice.append(d); ins.append(add)
+        pcm += x + b'\0\0' * int(16000 * gp[k]); durs.append(len(x) / 2 / 16000 + gp[k])
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
     st = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
@@ -29,7 +31,7 @@ def build(L, R, meta, wav_dir, outdir, date, rhythm='v1'):
         head, tail = RD.follow_split(l) if k == disc else (l, '')
         parts = [(p, ST.segments(p, (), rhythm)) for p in RT.split_q(head) if p]
         hs = [x for _, s in parts for x in s]; ts = ST.segments(tail, (), rhythm) if tail else []
-        segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
+        segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None, ins[k])
         if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
         for n, (s, (rel, share)) in enumerate(zip(segs, times)):
             t0 = st[k] + rel

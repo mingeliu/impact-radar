@@ -123,9 +123,11 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
     roles = HF.split_roles(lines); codes = HF.stock_codes(final_text)
     os.makedirs(f'{outdir}/assets', exist_ok=True); A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
     pcm, durs, voice, gp = b'', [], [], ST.gaps(lines, rhythm)
+    ins = []
     for k in range(len(lines)):
         w = wave.open(f'{wd}/wav/{k:04d}.wav'); assert w.getframerate() == 16000 and w.getnchannels() == 1
-        d = w.readframes(w.getnframes()); voice.append(d); pcm += d + b'\0\0' * int(16000 * gp[k]); durs.append(len(d) / 2 / 16000 + gp[k])
+        d = w.readframes(w.getnframes()); x, add = ST.stretch(d, lines[k], rhythm); voice.append(d); ins.append(add)
+        pcm += x + b'\0\0' * int(16000 * gp[k]); durs.append(len(x) / 2 / 16000 + gp[k])
     with wave.open(f'{outdir}/assets/all.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
     starts = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
@@ -138,7 +140,7 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
         head, tail = follow_split(l) if k == roles['disc'] else (l, '')   # 追蹤句自成字幕段
         parts = [(p, ST.segments(p, ben + harm, rhythm)) for p in (RT.split_a(head) if k == roles['disc'] else RT.split_q(head)) if p]
         hs = [x for _, s in parts for x in s]; ts = ST.segments(tail, (), rhythm) if tail else []
-        segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None)
+        segs = hs + ts; times = ST.timing(segs, durs[k] - gp[k], voice[k] if rhythm == 'v2' else None, ins[k])
         if rhythm == 'v2': times[-1] = (times[-1][0], durs[k] - times[-1][0])   # 停頓期間字幕與字卡留在畫面上（數字停留），不留白
         for n, (s, (rel, share)) in enumerate(zip(segs, times)):
             t0 = starts[k] + rel
