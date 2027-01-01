@@ -345,9 +345,29 @@ def build_summary_caption(t, url):
     import trend_page
     pts = trend_page.summary_points(t, 60)
     lines = [f"🔭 新趨勢｜{t['topic'][:60]}", ""]
-    lines += [f"• {name}：{txt}" for name, txt in pts]
-    lines += ["", f"👉 完整四維度分析：{url}"]
+    lines += [f"• {txt}" for txt in pts]
+    lines += ["", f"👉 完整分析：{url}"]
     return "\n".join(lines)
+
+
+def gate(analysis_file, body):
+    """禁用框架字眼守門（與影片同一套）：網頁與 FB 要用的文字有命中就告警、整篇不發。"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import trend_page
+    t = trend_page.parse_trend(analysis_file)
+    h = trend_page.frame_hits(t) if t else []
+    h += trend_page.frame_words.hits(body, build_summary_caption(t, "") if t else "")
+    if not h:
+        return
+    msg = f"新趨勢未發佈：含禁用框架字眼 {'、'.join(dict.fromkeys(h))}（{os.path.basename(analysis_file)}）"
+    print("  [守門] " + msg)
+    try:
+        sys.path.insert(0, os.path.expanduser("~/.hermes/scripts"))
+        import fb_token_tool as tk
+        tk.tg(tk.load_env(), msg)
+    except Exception as e:
+        print(f"  告警送出失敗（{type(e).__name__}: {e}）")
+    sys.exit(1)
 
 
 def main():
@@ -422,7 +442,10 @@ def main():
             body_start = i + 1
             break
 
-    body = "\n".join(lines[body_start:]).strip()
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import trend_page
+    body = trend_page.strip_frames("\n".join(lines[body_start:])).strip()   # 退回舊留言流程時用的內文
+    gate(analysis_file, body + "\n" + topic_name)
 
     print(f"  主題：{topic_name}")
     print(f"  總字數：{len(body)}")
@@ -549,7 +572,7 @@ def main():
     summary = f"主題：{topic_name}\n"
     if topic_url:
         summary += f"連結：{topic_url}\n"
-    summary += f"\n以下為四維度深度分析："
+    summary += f"\n完整分析如下："
     try:
         post_fb_comment(FB_TOKEN, post_id, summary[:2000])
         print(f"  摘要留言成功")
@@ -563,7 +586,6 @@ def main():
     delete_fb_comments(FB_TOKEN, post_id)
     time.sleep(1)
 
-    roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
     for idx, sec_name in enumerate(section_names, 1):
         if sec_name in sections:
             raw_content = sections[sec_name]
@@ -592,8 +614,8 @@ def main():
             chunks = chunk_text(sec_content)
             parent_id = None  # 本維度的第一則當母留言，續文回覆到此
             for c_idx, chunk in enumerate(chunks, 1):
-                label = f"{roman[idx-1]}. {sec_name}" if c_idx == 1 else f"{roman[idx-1]}. {sec_name}（續）"
-                comment = f"{label}\n\n{chunk}"
+                label = trend_page.subhead(sec_name) if c_idx == 1 else ""
+                comment = f"{label}\n\n{chunk}" if label else chunk
                 try:
                     result = post_fb_comment(FB_TOKEN, post_id, comment,
                                              parent_id=parent_id)

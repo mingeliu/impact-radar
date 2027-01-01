@@ -3,6 +3,13 @@
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
 
+## 2027-01-01 網站新趨勢頁／FB 主文改自然敘事（task_5ff07811b5ad；hermes＋claude-a1 已部署）
+- 頁面與 FB 摘要拿掉「四維度分析／四個重點／I.～IV. 章名」，守門與影片同一支 `frame_words.py`（`ARCHITECTURE.md` §3.15）。舊 57 篇只換版面、內文不動；已發布的 FB 貼文未改。
+- 驗證：`test_flow_web.py` 全過；33 支測試 32 過（`test_frame0.py`「關鍵詞不截詞」為既有）；390px 截圖看過；`hermes_deploy.py check` 全 SYNC、`hermes_sync.sh check` 一致、手動兩檔雜湊一致。
+- 回復：hermes `~/.hermes/deploy_backup/20270101-flowweb/`（`trend_page.py`、`new_trend_publisher.py`、`new_trend_collector.py`）、claude-a1 `~/work/backups/flowweb-20270101/`。
+- **待驗**：01-02 04:00 分析、12:45 發佈（FB 摘要實際貼出）。
+- 報告：claude-a1 `~/work/reviews/flow-web-20270101.md`。
+
 ## 2027-01-01 影片敘事不報幕（task_f97a72539f6b；claude-a1 已部署，01-02 起生效）
 - 今天四支已發布影片含框架字眼：晨報三支「先留一個問題／答案最後揭曉／答案揭曉」（旁白、字幕、大字卡）；新趨勢另有「第一～四維度」、「維度 N/4」章節條、「4 個維度拆解」、「完整四維度分析」。**已上架的影片與貼文未改**。
 - 改法：章節結構只留程式內部；中段自然問句、結尾直接結論；新增守門 `frame_words.py`（命中即不出片並告警）。詳 `ARCHITECTURE.md` §3.15。配音聲音未改。

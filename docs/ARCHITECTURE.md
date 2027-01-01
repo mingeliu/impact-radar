@@ -164,8 +164,12 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - 章節結構只留在程式內部（新趨勢 `roles['chapters']`／`roles['leads']`、晨報版面角色），旁白、字幕、大字卡、標題、說明一律不講「第N維度」「N 個維度／面向拆解」「先留一個問題」「答案（最後）揭曉」。
 - 新趨勢轉折（`trendnarr.lead`）：章名本身是問句就直接問（「沒有改什麼？」）；泛用章名換口語問句（「實際會用在哪裡？」「那問題出在哪裡？」）；第一章不加、第四章不問，未來類章名加「再往後，」直接講。開章問句在畫面上是大字卡；章節條、「4 個維度」大數字、維度進度點文字已移除（舊 01 退路版型只留章名與羅馬數字）。
 - 守門 `impact-radar-video/frame_words.py`：產出前掃旁白＋標題＋說明（`pipeline.py`、`trend_video_daily.py`），渲染前再掃畫面文字（`redesign.render`、`make_hf`、`trendvideo.build`）。命中就丟例外、告警、該支不出片。只抓框架句式，新聞內文的「競爭維度」「財報揭曉」不擋。
-- 網站新趨勢頁與 hermes 端分析稿／FB 主文仍用四維度結構（非影片，未改）。
-- 行為測試 `video/tools/test_retention.py`。
+- 網站與 FB（2027-01-01 起同一套）：`trend_page.py` 不上範本章名與羅馬數字，全文一張卡，段間用口語問句（作者自訂章名照用）；重點清單、FB 摘要、舊留言流程都不帶維度名。
+  - 2027-01-01 起的原稿先剔除命中句（與影片同做法）；更早的舊文只換版面、內文不動。
+  - 剔除後仍命中（如主題本身）：建站不出該頁；`new_trend_publisher.gate` 整篇不發並發 Telegram。
+  - 分析稿仍分 `[I]`～`[IV]`（解析用，不上版面）；`new_trend_collector.py` prompt 要求內文不提框架字眼。
+  - hermes `my_knowledge_vault/scripts/` 需有 `frame_words.py`（鏡像 `video/hermes/vault-scripts/`，本體 `impact-radar-video/`，兩份要一起改）與 `trend_page.py`（本體 `trend-video-sched/`，不在 `hermes_deploy.py` 清單，手動部署；claude-a1 `~/work/trend-video-sched/` 同步）。先放 `frame_words.py` 再換 `trend_page.py`，順序反了建站會清掉 `/trend/`。
+- 行為測試 `video/tools/test_retention.py`、`test_flow_web.py`。
 
 ## 4. 完整每日時間表（台北時間）
 | 時間 | 位置 | 事件 |
