@@ -171,6 +171,7 @@ def make_hf(wd, lines, date, out, style='hf'):
     tmo, mem = (CFG['opus_timeout'], CFG['opus_mem']) if style == 'opus' or themed else (CFG['hf_timeout'], CFG['hf_mem'])
     hd = f'{wd}/{style}'; shutil.rmtree(hd, ignore_errors=True)
     total = build(lines, f'{wd}/wav', date, open(f'{wd}/04_final.txt', encoding='utf-8').read(), hd, f"{CFG['hf_dir']}/assets")
+    import frame_words; frame_words.check_html(f'{hd}/index.html')
     tmp = f'{wd}/video_{style}.mp4'
     if os.path.exists(tmp): os.remove(tmp)
     unit = f'hfrender-{style}-{date}-{os.getpid()}'
@@ -282,6 +283,7 @@ def produce(date, n, text, hero, force):
         open(f'{wd}/04_final.txt', 'w', encoding='utf-8').write(ftext)
         p, lines = narration.build(ftext)
         m = narration.meta(p, date, lines); m['key'] = key; m['event_no'] = n
+        import frame_words; frame_words.check(*lines, m['title'], m['description'])   # 產出前掃描禁用框架字眼
         json.dump(m, open(f'{wd}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         if force: shutil.rmtree(f'{wd}/wav', ignore_errors=True)
         if CFG.get('voice_fix'):

@@ -157,7 +157,7 @@ def build(text):
     lines = [p['hook'].rstrip('。') + '？' if not p['hook'].endswith(('？', '。')) else p['hook']] + p['summary_sents'] \
         + ['受益股：' + '、'.join(p['benefit']) + '。', '受害股：' + '、'.join(p['harm']) + '。']
     q, a, hz = R.morning_loop(p['horizons']) if R else ('', '', p['horizons'])
-    if q: lines[len(p['summary_sents'])] += q   # 中段問題併在最後一句摘要尾：句數與版式角色不變
+    if q: lines[len(p['summary_sents'])] += q   # 中段問句併在最後一句摘要尾：句數與版式角色不變
     lines += hz + [a + DISCLAIMER]
     h = None if '（族群推論）' in first_event(text) or re.search(r'未證實|尚未定案|提議', p['title'] + p['hook']) else impact_hook(p)   # 2026-12-27 人工定稿事件（族群推論）：保留原鉤子，不把推論講成結論；2026-12-26：前 3 秒結論衝擊句（受益／承壓名單直接來自報告；字幕與旁白同一行）
     if h: p['hook_q'] = lines[0]; lines[0] = h

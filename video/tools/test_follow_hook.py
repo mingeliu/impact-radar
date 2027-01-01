@@ -62,7 +62,7 @@ t = PC.yt(dict(base, event_title='台積電傳明年調漲代工價', title='台
 g = dict(q, description='摘要。\n\n受益股：資安服務供應鏈\n受害股：公告事件公司\n\n完整報告：x')
 t = PC.yt(g, '2026-12-31')['title']; ok('族群推論不寫檔數', '檔' not in t and '可能受惠' in t, t)
 long = dict(q, title='超長提問標題' * 12 + ' #Shorts'); t = PC.yt(long, '2026-12-31')['title']; ok('超長不超限', len(t) <= 60 and t.startswith('超長提問標題'), str(len(t)))
-tr = dict(q, topic_zh='車牌辨識攝影機的新趨勢', title='新趨勢：x #Shorts'); t = PC.yt(tr, '2026-12-31-trend')['title']; ok('新趨勢標題', t == '車牌辨識攝影機的新趨勢｜4個面向拆解｜新趨勢 #Shorts', t)
+tr = dict(q, topic_zh='車牌辨識攝影機的新趨勢', title='新趨勢：x #Shorts'); t = PC.yt(tr, '2026-12-31-trend')['title']; ok('新趨勢標題', t == '車牌辨識攝影機的新趨勢｜新趨勢 #Shorts', t)
 
 # 追蹤增量報告
 d = tempfile.mkdtemp(); os.makedirs(f'{d}/data'); FR.A = d

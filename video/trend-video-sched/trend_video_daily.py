@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""每日下午新趨勢影音（opuscar 四維度四章節、A 版固定音色），**發布版**（使用者 2026-12-20 決定不等影子校準直接發）。
+"""每日下午新趨勢影音（opuscar 四章節、A 版固定音色），**發布版**（使用者 2026-12-20 決定不等影子校準直接發）。
 - 啟用開關：同目錄 ENABLED 檔（刪除＝停用）；無 ENABLED 且無 --force → 退出 0。--no-publish 只產片不發。
 - 步驟：取件(hermes 唯讀) → 內容檢查（fallback/過短不發）→ 影子門檻紀錄(不擋) → 旁白 → TTS → composition → 渲染 → 驗證(≤90s 才合 FB Reels) → YT Shorts → FB Reels＋FB 動態連 YT。
 - 所有 marker/staging 以 KEY=DATE-trend 為鍵，與每日影音（03:40，key=DATE）完全分離：state/KEY.video.json、KEY.yt.json、hermes staging/KEY/{fb_reel_posted,fb_feed_posted}.txt。
@@ -43,7 +43,7 @@ def fetch():
 def fit_len(L, R, limit=87.0):
     """TTS 後實測總長 > limit（FB Reels 上限 90s）→ 由第四章往前捨棄各章第二句（連同其 wav），重新編號到 wav_fit/。回傳 (L, R, wav_dir, total)。"""
     import opusvideo as O, subtext as ST, wave
-    gp = ST.gaps(L, 'v2')   # 2027-01-01：依內容分級的停頓會比固定 GAP 長，取兩者較長者估總長
+    gp = ST.gaps(L, 'v2', {a for a, _ in R['chapters']})   # 2027-01-01：依內容分級的停頓會比固定 GAP 長，取兩者較長者估總長
     def dur(k):
         w = wave.open(f'{WD}/wav/{k:04d}.wav'); x, _ = ST.stretch(w.readframes(w.getnframes()), L[k], 'v2'); return max(w.getnframes() / w.getframerate() + O.GAP, len(x) / 2 / w.getframerate() + gp[k])
     d = [dur(k) for k in range(len(L))]; keep = list(range(len(L))); ch = [tuple(c) for c in R['chapters']]
@@ -55,7 +55,7 @@ def fit_len(L, R, limit=87.0):
     if len(keep) == len(L): return L, R, f'{WD}/wav', tot
     m = {o: n for n, o in enumerate(keep)}; shutil.rmtree(f'{WD}/wav_fit', ignore_errors=True); os.makedirs(f'{WD}/wav_fit')
     for o, n in m.items(): shutil.copyfile(f'{WD}/wav/{o:04d}.wav', f'{WD}/wav_fit/{n:04d}.wav')
-    R2 = dict(R); R2['chapters'] = [(m[a], m[a] if a == b else m[b]) for a, b in ch]; R2['disc'] = m[R['disc']]; R2['hook'] = m[R['hook']]
+    R2 = dict(R); R2['chapters'] = [(m[a], m[a] if a == b else m[b]) for a, b in ch]; R2['disc'] = m[R['disc']]; R2['hook'] = m[R['hook']]; R2['leads'] = {m[k]: v for k, v in R.get('leads', {}).items()}
     log(f'旁白過長，捨棄 {len(L) - len(keep)} 句第二句，總長 {tot:.1f}s'); return [L[k] for k in keep], R2, f'{WD}/wav_fit', tot
 
 def trend_meta(t, L, R=None):
@@ -71,7 +71,7 @@ def trend_meta(t, L, R=None):
     hook = L[0].replace('今日新趨勢：', '', 1).replace('新趨勢：', '', 1)
     src = f'（原題：{topic}）' if topic_zh != topic else ''
     follow = (R or {}).get('follow', '')
-    desc = (f'{hook}{src}\n\n四維度：' + '／'.join(R_NAMES(t)) + f'\n\n完整報告：{link}\n\n' + (f'{follow}\n\n' if follow else '') +
+    desc = (f'{hook}{src}\n\n' + '｜'.join(R_NAMES(t)) + f'\n\n完整報告：{link}\n\n' + (f'{follow}\n\n' if follow else '') +
             '【AI 揭露】本影片文稿由 AI 彙整後生成，旁白為 AI 合成語音（BlueMagpie TTS），畫面為程式自動合成。\n'
             '【免責聲明】內容僅供資訊參考，不構成投資建議。\n\n#Shorts #新趨勢 #全球衝擊雷達')
     return dict(title=title, description=desc, link=link, tags=['Shorts', '新趨勢', '全球衝擊雷達'], event_title=topic_zh, topic_zh=topic_zh, lines=L, follow=follow, follow_variant=(R or {}).get('follow_variant', 'none'))
@@ -156,7 +156,9 @@ def main():
         sc = trend_gate.score({'name': t['topic'], 'desc': '', 'source': t.get('source', '')}); st(gate=sc); log(f'門檻影子分數 total={sc["total"]} passed={sc["passed"]}（僅記錄）')
     except Exception as e: log(f'門檻略過: {e}')
     open(f'{WD}/lines.txt', 'w', encoding='utf-8').write('\n'.join(L) + '\n')
-    meta = dict(roles=R, topic=t['topic'], date=t['date'], source=t['source'], url=t['url'], **trend_meta(t, L, R)); json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    meta = dict(roles=R, topic=t['topic'], date=t['date'], source=t['source'], url=t['url'], **trend_meta(t, L, R))
+    import frame_words; frame_words.check(*L, meta['title'], meta['description'])   # 產出前掃描禁用框架字眼
+    json.dump(meta, open(f'{WD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     st(stage='lines', lines=len(L)); log(f'旁白 {len(L)} 句')
     if STOP in ('fetch', 'lines'): return 0
     # TTS（A 版固定音色；約 13 分、約 5GB RAM，systemd scope 限額）

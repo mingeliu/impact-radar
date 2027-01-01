@@ -105,9 +105,8 @@ def yt(meta, key):
         tags = ['Shorts', '台股', '全球衝擊雷達', '台股分析'] + (['受益股'] if g else []) + g[:3] + b[:2] + [c[:20]]
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']; c = _wcut(topic, 40)
-        n4 = f'{c}｜4個面向拆解'   # 新趨勢稿沒有台股名單，不硬套台股傳導
-        title = _fit([n4 if len(n4) + len('｜新趨勢 #Shorts') <= 60 else c], '新趨勢 #Shorts', 60)
-        first = f'{topic}——是怎麼回事？新趨勢四維度解析：技術根因、應用場景、現實盲點、未來演進。'
+        title = _fit([c], '新趨勢 #Shorts', 60)   # 新趨勢稿沒有台股名單，不硬套台股傳導
+        first = f'{topic}——是怎麼回事？改了什麼、問題在哪、接下來看什麼。'
         tags = ['Shorts', '新趨勢', '全球衝擊雷達', '科技趨勢', '趨勢解析'] + (['Hacker News'] if 'Hacker' in meta.get('source', '') else [])
     tags = [t[:30] for t in dict.fromkeys(tags)]
     while len(','.join(tags)) > 450: tags.pop()
@@ -154,7 +153,7 @@ def ig_cover_title(meta, key):
 def ig_card(meta, key):
     """IG 版前 3 秒字卡：(結論大字, 數字, 單位)。"""
     if kind_of(key) == 'trend':
-        return (meta.get('topic') or '').split('/')[-1][:24] or '今天的新趨勢', '4', '個維度拆解'
+        return None   # 新趨勢沒有可當重點的數字，不蓋字卡
     g, b = _stocks(meta['description'])
     if not (g or b): return None   # 沒有個股／族群就不蓋字卡（避免「0 檔」）
     head = _statement(meta)
@@ -177,7 +176,7 @@ def ig(meta, key):
         first = f'新趨勢｜{_wcut(topic, 70)}'
         send = '📤 傳給正在選工具的同事'
         tags = ['新趨勢', '科技趨勢', '趨勢解析', 'AI生成']
-        count = '4 個維度拆解'
+        count = '新趨勢'
     tags = [t for t in dict.fromkeys(tags) if t][:5]
     if len(tags) < 3:
         tags += ['全球衝擊雷達', '投資筆記'][:3 - len(tags)]
@@ -234,7 +233,7 @@ def fb_caption(meta, key):
         g, b = _stocks(meta['description'])
         lines += ['', '你怎麼看？歡迎留言分享你的觀點。']
     else:
-        lines += ['', '四個維度：技術根因、應用場景、現實盲點、未來演進。完整拆解見首則留言。']
+        lines += ['', '完整拆解見首則留言。']
     if _follow(meta): lines += ['', _follow(meta)]
     lines += ['', '完整報告與 YouTube 版連結放在首則留言 👇', '【AI 揭露】文稿與旁白由 AI 生成。僅供資訊參考，非投資建議，投資請自行評估風險。',
               '#台股 #全球衝擊雷達 #Reels' if k == 'morning' else '#新趨勢 #全球衝擊雷達 #Reels']

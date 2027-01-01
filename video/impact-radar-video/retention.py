@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""完播率設計（2026-12-31）：開頭先給結果、中段問題結尾揭曉、一支只講一件事、超過約 3 秒的畫面加節拍。
+"""完播率設計（2026-12-31）：開頭先給結果、中段問句結尾結論、一支只講一件事、超過約 3 秒的畫面加節拍。
 規則式、不呼叫 LLM、不改配音聲音。關閉：config.json 設 "retention": false（回到原旁白與原版面節奏）。"""
 import json, math, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEP = 2.8                       # 同一畫面最久幾秒沒有變化
-Q_MARK, A_MARK = '先留一個問題：', '答案揭曉：'
+ASKS = ('接下來最該盯哪個訊號？', '一到三個月內會怎麼走？')
 MAX_SENTS, MAX_CHARS = 4, 180    # 一支只講一件事：摘要句數／字數上限（第一句一定保留）
 MAJOR = ('台積電', '鴻海', '聯發科', '台達電', '聯電', '廣達', '緯創', '緯穎', '中華電', '富邦金', '國泰金', '長榮', '陽明',
          '輝達', '蘋果', '三星', '海力士', '美光', '英特爾', '超微', '特斯拉', '微軟', '亞馬遜', '谷歌', 'Google')
@@ -38,35 +38,25 @@ def one_topic(sents, report, keep_names):
     return out
 
 
-# ---- 中段問題、結尾揭曉 ----
+# ---- 中段問題、結尾結論（表面不報幕：問句本身就是轉折，結尾直接講結論） ----
 def morning_loop(horizons):
-    """(問題, 答案, 剩下的時序句)。答案就是報告自己的中期（沒有就取最後一條）時序句，移到結尾唸；不新增任何事實。"""
+    """(問題, 結論, 剩下的時序句)。結論就是報告自己的中期（沒有就取最後一條）時序句，移到結尾唸；不新增任何事實。"""
     if len(horizons) < 2:
         return '', '', horizons
     i = next((i for i, h in enumerate(horizons) if h.startswith('一到三個月')), len(horizons) - 1)
     body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，', '', horizons[i])
-    ask = '接下來最該盯哪個訊號？' if re.match(r'(觀察|關注|留意|追蹤|注意)', body) else '一到三個月內會怎麼走？'
-    if i != next((j for j, h in enumerate(horizons) if h.startswith('一到三個月')), -1):
-        ask = '接下來最該盯哪個訊號？'
-    return f'{Q_MARK}{ask}答案最後揭曉。', A_MARK + horizons[i], horizons[:i] + horizons[i + 1:]
-
-
-def trend_loop(last_name):
-    """新趨勢：第四維度是『往後看』才埋問題（答案＝第四維度本身）。"""
-    if not re.search(r'指標|觀察|下一步|未來|演進|後續|終極|方向', last_name):
-        return '', ''
-    return f'{Q_MARK}接下來該看什麼？答案最後揭曉。', A_MARK
+    watch = re.match(r'(觀察|關注|留意|追蹤|注意)', body) or not horizons[i].startswith('一到三個月')
+    return ASKS[0] if watch else ASKS[1], horizons[i], horizons[:i] + horizons[i + 1:]
 
 
 def split_q(line):
-    i = line.find(Q_MARK)
+    """(問句前的內容, 問句)。問句併在摘要尾端；沒有回 (line, '')。"""
+    i = next((line.find(q) for q in ASKS if line.find(q) > 0), -1)
     return (line[:i], line[i:]) if i > 0 else (line, '')
 
 
-def split_a(line, disclaimer_head='以上'):
-    """結尾行 → (答案句, 其餘)。沒有答案回 ('', line)。"""
-    if not line.startswith(A_MARK):
-        return '', line
+def split_a(line, disclaimer_head='以上僅供'):
+    """結尾行 → (結論句, 聲明起的其餘)。沒有結論回 ('', line)。"""
     i = line.find(disclaimer_head)
     return (line[:i], line[i:]) if i > 0 else ('', line)
 

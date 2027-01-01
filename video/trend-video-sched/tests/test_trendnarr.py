@@ -9,9 +9,8 @@ for f in ('sample_trend_a.txt', 'sample_trend_b.txt'):
     d = tempfile.mkdtemp(); os.makedirs(f'{d}/2026-12-21-trend'); shutil.copy(f'{H}/{f}', f'{d}/2026-12-21-trend/01_raw_trend.txt')
     t = trend_page.parse_trend(f'{d}/2026-12-21-trend/01_raw_trend.txt'); L, R = trendnarr.build(t)
     for l in L:
-        body = l.split('。', 1)[-1] if l.startswith('第') and '維度，' in l else l
         parts = [x + '。' for x in re.split(r'。', l) if x.strip()]
-        ok = all(narration.is_complete(x) for x in parts if not x.startswith('第') or '，' in x)
+        ok = all(narration.is_complete(x.split('？', 1)[-1]) for x in parts)
         fail += not ok; print('PASS' if ok else 'FAIL', f, l)
     ti = trendnarr.trend_title(t); ok = bool(ti) and len(re.findall(r'[A-Za-z]', ti)) <= len(ti) * 0.3 and len(ti) <= 34
     fail += not ok; print('PASS' if ok else 'FAIL', f, '中文標題:', ti)

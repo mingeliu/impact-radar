@@ -191,11 +191,11 @@ PAUSE = dict(
     conclusion=0.7,          # 結論句前
     clause_number=0.35,      # 句內：數據密集句的各子句間
     clause_turn=0.45,        # 句內：轉折前、問句後
-    clause_conclusion=0.6,   # 句內：結論／聲明前、「答案揭曉」後
+    clause_conclusion=0.6,   # 句內：結論／聲明前
 )
-_TURN = r'(但|不過|然而|可是|卻|反觀|反而|另一方面|相反|先留一個問題)'
-_CONC = r'(答案揭曉|結論|總結|換句話說|也就是說|以上)'
-_LIST = r'(受益股|受害股|短期|第[一二三四]維度)'
+_TURN = r'(但|不過|然而|可是|卻|反觀|反而|另一方面|相反|接下來最該盯|一到三個月內會)'
+_CONC = r'(結論|總結|換句話說|也就是說|以上)'
+_LIST = r'(受益股|受害股|短期)'
 _DATA = re.compile(rf'\d[\d,.]*\s?(?:{UNIT}|點)|百分之[{_CN}]+|[{_CN}]{{2,}}(?:億|兆|萬|成|倍)')
 _DATE = re.compile(r'(?:\d{4}年)?\d{1,2}月\d{1,2}日|(?:19|20)\d{2}年')
 
@@ -217,15 +217,15 @@ def dense(s):
     return len(_DATA.findall(_DATE.sub('', s or ''))) >= 2
 
 
-def gaps(lines, rhythm='v1'):
-    """每句後面的停頓秒數。"""
+def gaps(lines, rhythm='v1', heads=()):
+    """每句後面的停頓秒數。heads＝章節開頭的句號序（新趨勢；旁白不報幕，由呼叫端給）。"""
     if rhythm != 'v2':
         return [GAP] * len(lines)
     on, P = pause_cfg()
     out = []
     for k, l in enumerate(lines):
         nxt = lines[k + 1] if k + 1 < len(lines) else ''
-        lst = k == 0 or nxt.startswith(('受益股', '受害股')) or re.match(r'第[一二三四]維度', nxt)
+        lst = k == 0 or nxt.startswith(('受益股', '受害股')) or k + 1 in heads
         if not on:
             out.append(0.45 if lst else 0.55 if _HOLD.search(l) else GAP if not nxt else 0.2)
             continue
@@ -238,7 +238,7 @@ def gaps(lines, rhythm='v1'):
         elif _HOLD.search(l): g.append(P['number'])
         if dense(nxt): g.append(P['before_dense'])
         if re.match(_TURN, nxt): g.append(P['turn'])
-        if re.match(_CONC, nxt): g.append(P['conclusion'])
+        if re.match(_CONC, nxt) or nxt.find('以上僅供') > 0: g.append(P['conclusion'])   # 結尾行以結論句開頭
         out.append(max(g))
     return out
 
@@ -260,7 +260,6 @@ def clause_targets(line, P):
             continue
         t = []
         if re.match(_CONC, right): t.append((P['clause_conclusion'], '結論前'))
-        if re.search(r'答案揭曉.$', left): t.append((P['clause_conclusion'], '結論後'))
         if re.match(_TURN, right): t.append((P['clause_turn'], '轉折前'))
         if '？' in m.group(0): t.append((P['clause_turn'], '問句後'))
         if many and _DATA.search(_DATE.sub('', clause)): t.append((P['clause_number'], '數字後'))

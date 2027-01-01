@@ -1,17 +1,18 @@
 #!/usr/bin/env python3 -I
-"""新趨勢影音 旁白組稿（規則式，不呼叫 LLM）：鉤子 + 四維度×(標題句+內文句) + 結尾。
+"""新趨勢影音 旁白組稿（規則式，不呼叫 LLM）：鉤子 + 四章×(開章句+內文句) + 結尾。章節只在 roles 裡，旁白不報幕（2027-01-01）。
 輸入 trend_page.parse_trend() 的 dict；輸出 lines（一行一句，已 sanitize）與 roles。每句 <= MAXC 字，於子句邊界截斷，保證以句號收尾。"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, pos=(1, 1))   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import re, sys, os
 sys.path.insert(0, os.path.expanduser('~/work/impact-radar-video'))
+import frame_words
 MAXC = 56          # 每句上限（FB Reels 需 ≤90 秒，整支約 400 字內）
 BUDGET = 350       # 全片字數預算；超過就由後往前捨棄各章第二句
-DISC = '以上由人工智慧彙整，僅供資訊參考。完整四維度分析，在全球衝擊雷達的新趨勢頁。'
+DISC = '以上由人工智慧彙整，僅供資訊參考。完整分析在全球衝擊雷達的新趨勢頁。'
 
 def sents(p):
-    return [s.strip() + '。' for s in re.split(r'。', p) if len(s.strip()) >= 8]
+    return [s.strip() + '。' for s in re.split(r'。', p) if len(s.strip()) >= 8 and not frame_words.hits(s)]
 
 DANGLE = '的與及在對將把和或是為從向於以被讓使由並而但'
 def clip(s, maxc=MAXC):
@@ -50,11 +51,21 @@ def trend_title(t, n=30):
         g = (subj + '的新趨勢') if 2 <= len(subj) <= 16 and not re.match(r'(這|該|此|它|其|我|筆者)', subj) and '「' not in subj else None
     return g
 
+def lead(i, name):
+    """開章的自然轉折：章名本身是問句就直接問；泛用章名換成口語問句；第四章（結尾）不問、直接講。"""
+    n = name.strip().rstrip('？?。')
+    if i == 0: return ''
+    if i == 3: return '再往後，' if re.search(r'指標|觀察|下一步|未來|演進|後續|終極|方向', n) else ''
+    if re.search(r'什麼|誰|哪|嗎|怎麼|如何', n) and len(n) <= 16: return n + '？'
+    for pat, q in ((r'應用|場景|延伸|多維', '實際會用在哪裡？'), (r'盲點|挑戰|對立|風險|限制', '那問題出在哪裡？'), (r'指標|未來|演進|目標', '接下來看什麼？')):
+        if re.search(pat, n): return q
+    return ''
+
 def build(t):
     """t: parse_trend dict。回傳 (lines, roles)。roles: hook idx、chapters=[(a,b)]、disc idx、names、roman"""
     import narration
     secs = t['sections']; assert len(secs) == 4
-    hp = secs[0][2][2] if len(secs[0][2]) > 2 else secs[0][2][0]          # 「核心痛點」段通常直指新聞事件，與第一維度首句不重複
+    hp = secs[0][2][2] if len(secs[0][2]) > 2 else secs[0][2][0]          # 「核心痛點」段通常直指新聞事件，與第一章首句不重複
     hs = [x for x in sents(hp) if len(x) >= 24] or sents(hp)
     hs = [x for x in hs if not x.startswith(('我', '筆者'))] or hs     # 第一人稱不當鉤子
     hk = first_clip(hs, 40) or clip(hs[0], 70) or hs[0]
@@ -67,12 +78,15 @@ def build(t):
     if R:   # 開頭先給結果：不先唸欄目名（畫面已有「新趨勢」標籤），問句式題目只唸結果那半
         core = R.lead_with_result(tt) if 6 <= len(tt) <= 28 else hk.rstrip('。')
         lines = [core + '。']
-    chapters = []
+    chapters, leads = [], {}
     for i, (rm, name, paras) in enumerate(secs):
         a = len(lines)
         s0 = sents(paras[0]); pool = [x for p in paras[1:] for x in sents(p)] + s0[1:]
-        if core: s0 = [x for x in s0 if core not in x] or s0   # 第一維度不把鉤子再唸一次
-        lines.append(f'第{"一二三四"[i]}維度，{name}。' + (first_clip(s0, MAXC - len(name) - 5 + 6) or ''))
+        if core: s0 = [x for x in s0 if core not in x] or s0   # 第一章不把鉤子再唸一次
+        ld = lead(i, name)
+        body = first_clip(s0, MAXC - len(ld)) or first_clip(pool, MAXC - len(ld)) or (s0 + pool)[0]
+        if ld: leads[a] = ld
+        lines.append(ld + body)
         pk = first_clip([x for x in pool if 18 <= len(x) <= 70 and not x.startswith(('我', '筆者')) and x[:10] not in lines[-1]], 46)
         if pk: lines.append(pk)
         chapters.append((a, len(lines) - 1))
@@ -85,15 +99,12 @@ def build(t):
     if None in lines:                 # 重新編號
         keep = [i for i, l in enumerate(lines) if l is not None]; m = {o: n for n, o in enumerate(keep)}
         lines = [lines[i] for i in keep]; chapters = [(m[a], m[a] if a == b else m[b]) for a, b in chapters]
+        leads = {m[k]: v for k, v in leads.items()}
     try: follow, variant = narration.follow_reason('trend', f"{t.get('topic', '')} {lines[0]}")
     except Exception: follow, variant = '', 'none'   # 生成失敗沿用原結尾
-    if R:   # 中段問題併在第二章首句尾（超時裁剪不會裁到首句），答案＝第四章
-        q, a = R.trend_loop(secs[3][1])
-        if q:
-            lines[chapters[1][0]] += q; k4 = chapters[3][0]; lines[k4] = a.rstrip('：') + '。' + lines[k4]
     disc = len(lines); lines.append(DISC + follow)   # 追蹤句併在聲明句尾；不計入 BUDGET，超時長由 fit_len 處理
     lines = [narration.sanitize(l) for l in lines]
-    return lines, dict(hook=0, chapters=chapters, disc=disc, names=[s[1] for s in secs], roman=[s[0] for s in secs], follow=follow, follow_variant=variant)
+    return lines, dict(hook=0, leads={k: narration.sanitize(v) for k, v in leads.items()}, chapters=chapters, disc=disc, names=[s[1] for s in secs], roman=[s[0] for s in secs], follow=follow, follow_variant=variant)
 
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

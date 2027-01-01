@@ -87,7 +87,7 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
             cues.append((t0, share, ST.show(s), k)); n += 1
         vb, at = [], 0
         for part, ps in parts:
-            tag = 'q' if part.startswith(RT.Q_MARK) else 'a' if part.startswith(RT.A_MARK) else ''
+            tag = 'q' if part.startswith(RT.ASKS) else 'a' if k == roles['disc'] and part == RT.split_a(line)[0] else ''
             one = bool(tag) or k in (roles['hook'], roles['ben'], roles['harm'], roles['disc'])
             sub_t = times[at:at + len(ps)]; at += len(ps)
             got = ST.beats(ps, sub_t, one) if rhythm == 'v2' else [(rel, share, ''.join(s), None) for s, (rel, share) in zip(ps, sub_t)]
@@ -133,10 +133,10 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
         t0, dur, k = sc['t0'], sc['dur'], sc['k']
         bid = f'b{i}'
         if sc['key'][0] == 'q':
-            role, inner = 'sum', f'<div class="proj"><div class="tag">先留一個問題</div><div class="ask">{"<br>".join(map(esc, R.wrap_head(RT.split_q(lines[k])[1][len(RT.Q_MARK):].split("？")[0] + "？", (), 9)))}</div><div class="note2">答案最後揭曉</div></div>'
+            role, inner = 'sum', f'<div class="proj"><div class="ask">{"<br>".join(map(esc, R.wrap_head(RT.split_q(lines[k])[1].split("？")[0] + "？", (), 9)))}</div></div>'
         elif sc['key'][0] == 'a':
-            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_a(lines[k])[0][len(RT.A_MARK):]).rstrip('。')
-            role, inner = 'sum', f'<div class="proj"><div class="tag">答案揭曉</div><div class="ask">{"<br>".join(map(esc, R.wrap_head(body, (), 11)))}</div></div>'
+            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_a(lines[k])[0]).rstrip('。')
+            role, inner = 'sum', f'<div class="proj"><div class="ask">{"<br>".join(map(esc, R.wrap_head(body, (), 11)))}</div></div>'
         elif k == roles['hook']:
             a, b = (lines[k].split('，', 1) + [''])[:2]
             fs = max(84, min(100, int(WIDE / (1.04 * max([len(x) for x in R.wrap_head(a + '，', ben + harm) + R.wrap_head(b, ben + harm)] or [1])))))

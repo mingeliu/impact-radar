@@ -8,7 +8,7 @@ _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impac
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(3, 3), pos_re=[None, r'\d{4}-\d{2}-\d{2}', r'[ABC]'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, re, json, wave, html, shutil, subprocess, time, math
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import hfvideo as HF, opusvideo as O, subtext as ST, retention as RT
+import hfvideo as HF, opusvideo as O, subtext as ST, retention as RT, frame_words
 GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 # 揭露行（晨報 A/B、看板、新趨勢 RT 共用）：貼近畫面底部、字幕帶（底 1400）之下。刻意低於 y1：原 1420 下方約 440px 全空、看起來浮在中下（使用者 2026-12-30 指正）。
@@ -152,11 +152,11 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
             one = k in (roles['hook'], roles['ben'], roles['harm'], roles['disc'])   # 名單／鉤子整句一拍，卡片不重播
             vb, at = [], 0
             for part, ps in parts:   # 問題／答案各自成拍
-                tag = 'q' if part.startswith(RT.Q_MARK) else 'a' if part.startswith(RT.A_MARK) else ''
+                tag = 'q' if part.startswith(RT.ASKS) else 'a' if k == roles['disc'] and part == RT.split_a(head)[0] else ''
                 vb += [b + (tag,) for b in ST.beats(ps, times[at:at + len(ps)], one or bool(tag))]; at += len(ps)
             vb += [b + ('',) for b in ST.beats(ts, times[len(hs):], True)]
         else:
-            tags = ['q' if p.startswith(RT.Q_MARK) else 'a' if p.startswith(RT.A_MARK) else '' for p, ps in parts for _ in ps] + [''] * len(ts)
+            tags = ['q' if p.startswith(RT.ASKS) else 'a' if k == roles['disc'] and p == RT.split_a(head)[0] else '' for p, ps in parts for _ in ps] + [''] * len(ts)
             vb = [(rel, share, ''.join(s), None, tg) for s, (rel, share), tg in zip(segs, times, tags)]
         off = 0
         for rel, share, txt, num, tag in vb:
@@ -208,11 +208,11 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
             word = card[1] if card and card[0] == 'kw' else None
             inner = f'<div class="when"><b>{tag}</b><span>{when}</span></div>{numcard(num) if num else kwbig(word or kwof(re.sub(r"^(短期一週內|一到三個月|三個月以上)，?", "", lines[k]), None, 0))}'
         elif card and card[0] == 'q':
-            inner = '<div class="ask"><b>？</b><span>' + '<br>'.join(map(esc, wrap_head(RT.split_q(lines[k])[1].split('：', 1)[1].split('？')[0] + '？', (), 8))) + '</span><em>答案最後揭曉</em></div>'
+            inner = '<div class="ask"><b>？</b><span>' + '<br>'.join(map(esc, wrap_head(RT.split_q(lines[k])[1].split('？')[0] + '？', (), 8))) + '</span></div>'
         elif card and card[0] == 'a':
-            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_a(lines[k])[0][len(RT.A_MARK):]).rstrip('。')
+            body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，?', '', RT.split_a(lines[k])[0]).rstrip('。')
             rows = wrap_head(body, (), 11)
-            inner = f'<div class="ans"><em>答案揭曉</em><div style="font-size:{min(80, int(560 / max(len(rows), 1) / 1.3))}px">{"<br>".join(map(esc, rows))}</div></div>'
+            inner = f'<div class="ans"><div style="font-size:{min(80, int(560 / max(len(rows), 1) / 1.3))}px">{"<br>".join(map(esc, rows))}</div></div>'
         elif role == 'disc':
             tail = follow_split(lines[k])[1]
             inner = follow_card(tail) if tail and txt in tail else '<div class="kwbig" style="font-size:104px;white-space:nowrap">僅供資訊參考<br>不構成投資建議</div>'
@@ -347,6 +347,7 @@ window.__timelines["root"] = tl;
     return TOTAL, dict(beats=[(round(b[0], 2), round(b[1], 2)) for b in beats], contrast=dict(sub=contrast('#ffffff', '#000000'), fg_bg=contrast(S['fg'], S['bg'])))
 
 def render(wd, date, variant, hd):
+    frame_words.check_html(f'{hd}/index.html')   # 產出前掃描：含禁用框架字眼就不渲染
     import pipeline as P; C = P.CFG; tmp = f'{wd}/video_rd{variant}.mp4'
     env = dict(os.environ, HYPERFRAMES_CACHE_DIR=f"{C['hf_cache']}/cache", XDG_CACHE_HOME=f"{C['hf_cache']}/xdg", HYPERFRAMES_BROWSER_PATH=C['hf_chromium'], PATH=f"{C['hf_dir']}/node/bin:{C['hf_ffbin']}:/usr/bin:/bin")
     cli = os.path.realpath(f"{C['hf_dir']}/node_modules/.bin/hyperframes"); unit = f'hfrender-rd{variant}-{date}-{os.getpid()}'
