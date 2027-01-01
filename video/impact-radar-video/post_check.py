@@ -93,6 +93,7 @@ def check_cards(add, page):
     """大字卡不帶標點（讀渲染用的 index.html；沒有這個檔的版型略過）。"""
     try: doc = open(page, encoding='utf-8').read()
     except OSError: return
+    doc = doc.replace('<b>？</b>', '')   # 提問卡的裝飾問號圖示不是文字，否則會黏到第一行（2027-01-01 誤報）
     rows = [r.strip() for m in CARD_RX.findall(doc) for r in re.sub(r'<(?!br)[^>]*>', '', m).split('<br>')]
     rows = [r for r in rows if r and r != '？']
     if not rows: return

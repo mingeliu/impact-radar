@@ -151,6 +151,11 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - **大字卡**：`redesign.wrap_head`／`kwbig` 與新趨勢鉤子卡一律用字幕同一套清標點；`subtext.TERMS` 是斷詞器不認得的台股用詞（切開過的再加）。`post_check` 新增「大字卡標點」（WARN），`posts.csv` 新增 `post_check_items`、`post_check_at`，`experiments.jsonl` 新增 `post_check`。測試 `video/tools/test_bigcard.py`。
 - **點擊口徑**：`clicks_long.bot=0` 只代表 UA 沒被認出是機器人，**不等於真人**。`flag=疑自動抓取`＝IG 通路帶題材（說明欄網址點不了）或同日同事件同通路 ≥3 則題材次數完全相同（推論，沒有 UA／時間可證實）；B 欄「ETF 真下載」排除有 flag 的列。沒被標記的列也不能當成已確認真人。測試 `video/analytics/test_click_flags.py`。
 
+### 3.14 標題／說明的個股守門（2027-01-01）
+- 只有「名稱後直接帶 4 碼代號」的受益／受害行才算個股（與網頁個股表同一標準）。`narration.listed`／`real` 過濾後才寫進 `meta.description` 與前 3 秒鉤子；某一側沒有個股就整行不寫。
+- `platform_copy` 依說明欄有無個股決定用詞：兩側皆無 → 標題尾「台股焦點」，不寫檔數、不寫受益股／受害股。
+- 旁白與畫面仍照報告唸族群推論（本守門只管標題與說明）。測試 `video/tools/test_stock_gate.py`。
+
 ## 4. 完整每日時間表（台北時間）
 | 時間 | 位置 | 事件 |
 |---|---|---|

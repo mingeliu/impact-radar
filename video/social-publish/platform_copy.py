@@ -94,14 +94,15 @@ def yt(meta, key):
         g, b = _stocks(meta['description']); c = _chunk1(meta); hook = _hook_line(meta)
         et = (meta.get('event_title') or '').strip().split()[0] if (meta.get('event_title') or '').strip() else ''
         # 2026-12-28：主鉤子必留。impact 型＝第一句結論；其他（提問／排行型）＝事件標題。超長只丟事件詞前綴或截短鉤子，不以受益股清單取代
-        tail = '台股受益股 #Shorts'; impact = meta.get('hook_type') == 'impact'
+        tail = ('台股受益股' if g else '台股受害股' if b else '台股焦點') + ' #Shorts'; impact = meta.get('hook_type') == 'impact'
         main = (hook if impact else '') or meta['title'].replace(' #Shorts', '').strip()
         room = 60 - len(tail) - 1
         if len(main) > room: main = main[:room - 1].rstrip('，、；') + '…'
         title = formula_title(meta, main, tail)
         if title == f'{main}｜{tail}' and impact and 6 <= len(et) <= 14 and len(et) + 1 + len(main) <= room: title = f'{et}｜{title}'
-        first = f"{meta.get('event_title') or c}：台股受益股、受害股一次看。"
-        tags = ['Shorts', '台股', '全球衝擊雷達', '台股分析', '受益股'] + g[:3] + b[:2] + [c[:20]]
+        seen = '、'.join(x for x, names in (('受益股', g), ('受害股', b)) if names)
+        first = f"{meta.get('event_title') or c}：" + (f'台股{seen}一次看。' if seen else '台股影響整理。')
+        tags = ['Shorts', '台股', '全球衝擊雷達', '台股分析'] + (['受益股'] if g else []) + g[:3] + b[:2] + [c[:20]]
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']; c = _wcut(topic, 40)
         n4 = f'{c}｜4個面向拆解'   # 新趨勢稿沒有台股名單，不硬套台股傳導
@@ -117,9 +118,9 @@ def yt(meta, key):
 
 def _cover(meta, key):
     if kind_of(key) == 'morning':
-        g, _ = _stocks(meta['description']); l1 = _clause((meta.get('lines') or [meta['title']])[0], 14)
+        g, b = _stocks(meta['description']); l1 = _clause((meta.get('lines') or [meta['title']])[0], 14)
         if meta.get('hook_type') == 'impact' and _hook_line(meta): l1 = _hook_line(meta).replace('，', '，<br>')   # 2026-12-26：封面主標＝完整結論句（逗號後換行，不再只剩前半）
-        return [l1, ('受益股 ' + ' '.join(g[:3])) if g else '台股受益 受害一次看']
+        return [l1, ('受益股 ' + ' '.join(g[:3])) if g else ('受害股 ' + ' '.join(b[:3])) if b else '台股影響整理']
     t = meta.get('topic_zh') or meta.get('topic') or ''; t = _wcut(t, 26)
     return ['新趨勢', t]
 
@@ -169,7 +170,8 @@ def ig(meta, key):
         who = (f'在追{g[0]}的' if g else '在看台股的')
         send = f'📤 傳給{who}朋友'
         tags = ['台股'] + [_tag(x) for x in g[:2]] + ['台股分析', 'AI生成']
-        count = f'{len(g)} {"類" if _group(g + b) else "檔"}受惠 · {len(b)} {"類" if _group(g + b) else "檔"}承壓'
+        unit = '類' if _group(g + b) else '檔'
+        count = ' · '.join(f'{len(names)} {unit}{word}' for names, word in ((g, '受惠'), (b, '承壓')) if names) or '台股影響整理'
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']
         first = f'新趨勢｜{_wcut(topic, 70)}'
@@ -190,13 +192,13 @@ def threads(meta, key, yt_url=None):
     if k == 'morning':
         g, b = _stocks(meta['description']); hook = _statement(meta)
         stocks = '｜'.join(x for x in (('受益 ' + '、'.join(g[:2])) if g else '', ('承壓 ' + '、'.join(b[:2])) if b else '') if x)
-        line2 = stocks
+        line2 = stocks or None
         tag = '#台股'
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']; hook = '新趨勢｜' + _wcut(topic, 60)
         line2 = _sent(_body(meta), 60)
         tag = '#新趨勢'
-    hook = hook.replace('？', '。').replace('?', '.'); line2 = line2.replace('？', '。').replace('?', '.')
+    hook = hook.replace('？', '。').replace('?', '.'); line2 = line2 and line2.replace('？', '。').replace('?', '.')
     lm = landing('threads', k, topic_param(meta, key))
     txt = '\n'.join(x for x in (hook, line2, _follow(meta) or None, '', utm(link, 'threads', 'post', k), ('📊 免費 ETF 除息行事曆＋試算表：' + lm) if lm else None, '※AI 生成，非投資建議', tag + ' #AI生成') if x is not None)
     return dict(text=txt[:500])
@@ -213,6 +215,7 @@ def threads_question(meta, key):
         if b: pool.append(f'{b[0]}的壓力，你覺得市場反映完了，還是還沒？')
         pool.append('這波影響，你覺得是短期情緒，還是結構改變？')
         angle = '台股角度：' + '｜'.join(x for x in (('受惠 ' + '、'.join(g[:2])) if g else '', ('承壓 ' + '、'.join(b[:2])) if b else '') if x)
+        angle = angle if g or b else None
         head, tag = _statement(meta), '#台股'
     else:
         topic = meta.get('topic_zh') or meta.get('topic') or meta['title']

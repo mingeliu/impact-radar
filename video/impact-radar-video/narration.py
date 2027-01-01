@@ -97,6 +97,13 @@ def names(block):
         if m: out.append(m.group(1))
     return out
 
+def listed(ev):
+    """名稱後直接帶 4 碼代號的才是個股（頁面個股表同一標準）；「追高部位」「年初持股人」這類泛稱不算。"""
+    return set(re.findall(r'^[•·\-\*]\s*([^\s\d（(：:]+)\s*[（(]?\s*\d{4}(?!\d)', ev, re.M))
+
+def real(p, side):
+    return [x for x in p.get(side, []) if x and ('listed' not in p or x in p['listed'])]
+
 def parse(text):
     ev = first_event(text)
     title = ev.splitlines()[0].split('. ', 1)[1].strip()
@@ -126,7 +133,7 @@ def parse(text):
     sents = [s + '。' for s in re.split(r'。', summ) if s.strip()]
     good = [x for x in sents if is_complete(x)] or sents[:1]
     sents = good[:1] + path if path else good[:2]   # 有傳導路徑就取代第二句摘要（長度不變）
-    return dict(title=title, hook=hook, summary=summ, summary_sents=sents, benefit=ben, harm=harm, horizons=hz)
+    return dict(title=title, hook=hook, summary=summ, summary_sents=sents, benefit=ben, harm=harm, horizons=hz, listed=listed(ev))
 
 def scrub_noise(p):
     """旁白／說明內文清碼（2026-12-26）：含上游亂碼代碼（如「A:6與D:3」）的摘要句整句剔除；全部句子都含亂碼時保留原樣並標 p['code_noise_kept']。標題另由 meta() 處理。"""
@@ -179,7 +186,7 @@ def follow_reason(kind, text):
 
 def impact_hook(p, maxc=20):
     """『{受益1}、{受益2}受惠，{承壓1}承壓。』≤maxc 字（約 3 秒內念完）；任一側缺則只寫另一側；兩側都缺回 None（沿用原鉤子）。"""
-    ben = [x for x in p.get('benefit', []) if x][:2]; har = [x for x in p.get('harm', []) if x][:2]
+    ben = real(p, 'benefit')[:2]; har = real(p, 'harm')[:2]
     def mk(b, h):
         parts = []
         if b: parts.append('、'.join(b) + '受惠')
@@ -200,7 +207,8 @@ def meta(p, date, lines):
     if len(title) > 100: title = f"{hook[:100-len(' #Shorts')-1]}… #Shorts"
     link = f'{SITE}/{date}'
     follow = p.get('follow', '')
-    desc = (f"{p['summary']}\n\n受益股：{'、'.join(p['benefit'])}\n受害股：{'、'.join(p['harm'])}\n\n完整報告：{link}\n\n"
+    stocks = '\n'.join(f"{label}：{'、'.join(real(p, side))}" for label, side in (('受益股', 'benefit'), ('受害股', 'harm')) if real(p, side))   # 沒有個股的那一側整行不寫
+    desc = (f"{p['summary']}\n\n" + (f"{stocks}\n\n" if stocks else '') + f"完整報告：{link}\n\n"
             + (f"{follow}\n\n" if follow else '') +
             "【AI 揭露】本影片文稿由 AI 彙整新聞後生成，旁白為 AI 合成語音（BlueMagpie TTS），畫面為程式自動合成。\n"
             "【免責聲明】內容僅供資訊參考，不構成投資建議，投資請自行評估風險。\n\n#Shorts #台股 #全球衝擊雷達")
