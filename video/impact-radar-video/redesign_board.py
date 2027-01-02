@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """版式試點 B「看板」（2026-12-27）：深藍格線底、橘色大數字、編號個股卡、章節籤、底部字幕帶、結尾回顧表＋追蹤 CTA。
 同一素材（meta.lines＋wav＋04_final）對照現行 A 版（redesign.py）。**試點：不發布、不寫 state、產線不引用。**
-用法: redesign_board.py WD DATE  → WD/rd_G/index.html ＋ WD/pilot_board.mp4（-16 LUFS）；失敗自動退 A 版並在結尾印出實際用的版式"""
+用法: redesign_board.py WD DATE  → WD/rd_G/index.html ＋ WD/pilot_board.mp4（-14 LUFS）；失敗自動退 A 版並在結尾印出實際用的版式"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(2, 2), pos_re=[None, r'\d{4}-\d{2}-\d{2}(-e\d)?'])
@@ -284,7 +284,7 @@ window.__timelines["root"] = tl;
 
 
 def produce(wd, lines, date, out, rank=None):
-    """B 版建置→渲染→-16 LUFS→成品驗證；節奏 v2 失敗先退 v1，仍失敗丟例外（由呼叫端退 A）。"""
+    """B 版建置→渲染→-14 LUFS→成品驗證；節奏 v2 失敗先退 v1，仍失敗丟例外（由呼叫端退 A）。"""
     return ST.attempt(lambda rhythm: _produce(wd, lines, date, out, rank, rhythm))
 
 
@@ -295,7 +295,7 @@ def _produce(wd, lines, date, out, rank, rhythm):
         os.rename(hd, f'{hd}.old-{int(time.time())}')
     total = build(wd, date, hd, lines=lines, rank=rank, rhythm=rhythm)
     raw = R.render(wd, date, 'G', hd); tmp = f'{wd}/video_rdG.final.mp4'
-    R.loud16(raw, tmp); bad = P.hf_validate(tmp, total)
+    R.loud(raw, tmp); bad = P.hf_validate(tmp, total)
     if bad:
         raise RuntimeError(f'成品驗證不過: {bad}')
     os.replace(tmp, out)

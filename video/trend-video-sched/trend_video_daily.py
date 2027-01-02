@@ -194,8 +194,8 @@ def main():
     except Exception as e:
         if picked == '01': raise
         alert(f'風格 {picked} 失敗，退回 01: {type(e).__name__}: {str(e)[:300]}'); used = '01'; total = render(L, R, meta, wavd, tmp, used)
-    try:  # 響度統一 -24 LUFS（2026-12-21）；失敗只記錄、保留原檔
-        import loudness; b4, af = loudness.normalize(tmp, -16.0 if used == 'RT' else loudness.TARGET); log(f'響度 {b4:.1f} → {af:.1f} LUFS')
+    try:  # 響度統一 loudness.TARGET（2027-01-02 起 -14 LUFS）；失敗只記錄、保留原檔
+        import loudness; b4, af = loudness.normalize(tmp); log(f'響度 {b4:.1f} → {af:.1f} LUFS')
     except Exception as e: log(f'[WARN] 響度統一失敗，保留原檔: {e}')
     os.replace(tmp, out)
     json.dump(dict(date=KEY, video=out, bytes=os.path.getsize(out), seconds=round(total, 1), topic=t['topic'], renderer='opuscar' if used == '01' else ('redesign' if used == 'RT' else 'theme'), style=used, style_selected=picked, made_at=time.strftime('%F %T')), open(f'{HERE}/state/{KEY}.video.json', 'w'), ensure_ascii=False, indent=1)

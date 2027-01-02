@@ -90,12 +90,12 @@ div{{position:absolute;left:60px;white-space:nowrap}}</style>
     return out
 
 def render(wd, date):
-    """build → hyperframes 渲染 → -16 LUFS → wd/video.mp4。回傳 composition 秒數。"""
-    import redesign
+    """build → hyperframes 渲染 → -14 LUFS → wd/video.mp4。回傳 composition 秒數。"""
+    import redesign, loudness
     hd = f'{wd}/comp'; total = build(wd, date, hd)
     raw = L.render(wd, date, total, hd, max_sec=3 * 3600)
-    lufs, tp = redesign.loud16(raw, f'{wd}/video.norm.mp4')
-    if abs(lufs + 16) > 1: raise RuntimeError(f'響度 {lufs} 超出 -16±1')
+    lufs, tp = redesign.loud(raw, f'{wd}/video.norm.mp4')
+    if abs(lufs - loudness.TARGET) > 1: raise RuntimeError(f'響度 {lufs} 超出 {loudness.TARGET:.0f}±1')
     os.replace(f'{wd}/video.norm.mp4', f'{wd}/video.mp4'); os.remove(raw)
-    json.dump(dict(total=total, lufs=lufs, true_peak=tp), open(f'{wd}/render.json', 'w'))
+    json.dump(dict(total=total, lufs=lufs, true_peak=tp, target=loudness.TARGET), open(f'{wd}/render.json', 'w'))
     return total

@@ -3,7 +3,7 @@
 絕對只讀：只讀 marker／log／成品檔、YouTube Data API 與 Graph／Threads 的 GET；不發布、不重試、不補發、不寫 state／marker。報告寫到 ~/work/analytics/reports/verify-YYYY-MM-DD-<mode>.md。
 用法: verify_run.py {morning|trend|all} [YYYY-MM-DD=今天] [--notify]
   --notify：有 FAIL 時經 hermes 既有 Telegram 通知擁有者（預設不通知）。結束碼 0＝全 PASS／僅 WARN，1＝有 FAIL。
-查核項：①影片 marker 與 renderer／style（RA／RT 是否生效或退回 01）②成品規格（1080x1920、-16 LUFS、時長）③alerts.log 有無新版型失敗 ④標題／旁白無亂碼代碼
+查核項：①影片 marker 與 renderer／style（RA／RT 是否生效或退回 01）②成品規格（1080x1920、-14 LUFS、時長）③alerts.log 有無新版型失敗 ④標題／旁白無亂碼代碼
 ⑤YouTube 每則恰一支 public＋AI 揭露＋uploads 播放清單無重複 ⑥FB／IG 當日數量＝應有則數、首則留言存在（經 hermes 唯讀腳本）⑦Threads 當日影片貼文數 ⑧手機字級掃描 0 不足（合成檔）"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
@@ -58,7 +58,7 @@ def check_video(kind, key, base):
         add('PASS', f'{key} 規格', f'1080x1920、{p[2]:.1f}s、含音訊')
         if (kind == 'trend' and p[2] > 89.9) or p[2] > 89.9: add('WARN', f'{key} 時長', f'{p[2]:.1f}s 超過 FB Reels 90s 上限')
     try:
-        i, tp = lufs(v); want_l = -16.0 if ren == 'redesign' else -24.0
+        i, tp = lufs(v); import loudness; want_l = loudness.TARGET
         add('PASS' if abs(i - want_l) <= 0.6 and tp <= -1.0 else 'FAIL', f'{key} 響度', f'{i:.1f} LUFS／真峰值 {tp} dBTP（目標 {want_l}）')
     except Exception as e: add('WARN', f'{key} 響度', f'量測失敗 {type(e).__name__}')
     m = jl(f'{base}/out/{key}/meta.json') or {}

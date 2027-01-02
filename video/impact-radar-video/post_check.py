@@ -30,9 +30,11 @@ def jload(p):
 
 def locate(key):
     """KEY → 成品、字幕清單、旁白稿、響度目標。"""
+    import loudness
     if key.startswith('long-weekly-'):
         wd = f'{PROD}/out/{key}'
-        return dict(base=PROD, wd=wd, video=f'{wd}/video.mp4', captions=f'{wd}/comp/captions.json', target=-16.0, size=(1920, 1080), marker={})
+        # render.json 沒記 target 的是改 -14 之前的長片
+        return dict(base=PROD, wd=wd, video=f'{wd}/video.mp4', captions=f'{wd}/comp/captions.json', target=(jload(f'{wd}/render.json') or {}).get('target', -16.0), size=(1920, 1080), marker={})
     base = TREND if key.endswith('-trend') else PROD
     m = jload(f'{base}/state/{key}.video.json')
     if not m:
@@ -45,7 +47,7 @@ def locate(key):
     else:
         hd = {'opuscar': 'opus', 'theme': f's{sty}', 'hyperframes': 'hf', 'static': '.'}.get(ren, '.')
     return dict(base=base, wd=wd, video=m.get('video'), captions=os.path.normpath(f'{wd}/{hd}/captions.json'),
-                target=-16.0 if ren == 'redesign' else -24.0, size=(1080, 1920), marker=m)
+                target=loudness.TARGET, size=(1080, 1920), marker=m)
 
 
 def narration_lines(key, loc):

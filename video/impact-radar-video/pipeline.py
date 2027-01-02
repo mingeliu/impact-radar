@@ -302,8 +302,8 @@ def produce(date, n, text, hero, force):
         used = picked if renderer in ('theme', 'redesign') else ('01' if renderer == 'opuscar' else None)
         if renderer == 'board': renderer, used = 'redesign', 'RG'
         elif renderer == 'redesign' and picked == 'RG': used = 'RA'   # 看板版失敗退回 A：layout 欄位記實際版式   # HyperFrames／靜態版不屬任何風格
-        try:  # 響度統一 -24 LUFS（2026-12-21）；失敗 alert、保留原檔
-            import loudness; b4, af = loudness.normalize(out, -16.0 if renderer == 'redesign' else loudness.TARGET); log(f'[{key}] 響度 {b4:.1f} → {af:.1f} LUFS')
+        try:  # 響度統一 loudness.TARGET（2027-01-02 起 -14 LUFS）；失敗 alert、保留原檔
+            import loudness; b4, af = loudness.normalize(out); log(f'[{key}] 響度 {b4:.1f} → {af:.1f} LUFS')
         except Exception as e: alert(key, f'響度統一失敗，保留原檔: {e}')
         sha = hashlib.sha256(open(out, 'rb').read()).hexdigest()
         info = dict(date=key, video=out, bytes=os.path.getsize(out), sha256=sha, event=p['title'], renderer=renderer, style=used, style_selected=picked, made_at=f'{datetime.now():%F %T}', secs=round(time.time()-t0))

@@ -127,7 +127,7 @@ window.__timelines["root"] = tl;
     open(f'{outdir}/index.html', 'w', encoding='utf-8').write(doc); return TOTAL
 
 def make(L, R, meta, wavd, tmp, WD, date):
-    """build → 渲染 → -16 LUFS → 驗證（1080x1920、音視訊長度）→ 寫入 tmp。回傳旁白總秒數。節奏 v2 失敗退 v1。"""
+    """build → 渲染 → -14 LUFS → 驗證（1080x1920、音視訊長度）→ 寫入 tmp。回傳旁白總秒數。節奏 v2 失敗退 v1。"""
     return ST.attempt(lambda rhythm: _make(L, R, meta, wavd, tmp, WD, date, rhythm))
 
 def _make(L, R, meta, wavd, tmp, WD, date, rhythm):
@@ -136,6 +136,6 @@ def _make(L, R, meta, wavd, tmp, WD, date, rhythm):
     total = build(L, R, meta, wavd, hd, date, rhythm)
     if rhythm == 'v2' and total > 89: raise ValueError(f'v2 總長 {total:.1f}s 超過 FB Reels 上限')
     raw = RD.render(WD, date, 'T', hd)   # → WD/video_rdT.mp4
-    RD.loud16(raw, tmp); bad = P.hf_validate(tmp, total)
+    RD.loud(raw, tmp); bad = P.hf_validate(tmp, total)
     if bad: raise RuntimeError(f'成品驗證不過: {bad}')
     return total

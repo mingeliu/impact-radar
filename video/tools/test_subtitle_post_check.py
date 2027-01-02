@@ -69,7 +69,7 @@ except ValueError: check('字幕漏字要丟例外', True)
 
 # ---- 上架後檢視（合成影片）----
 FF = loudness.ffmpeg()
-def make(key, rows_, lines, gain_lufs=-16, video_src='testsrc=size=1080x1920:rate=10:duration=3'):
+def make(key, rows_, lines, gain_lufs=-14, video_src='testsrc=size=1080x1920:rate=10:duration=3'):
     wd = f'{T}/out/{key}'; os.makedirs(f'{wd}/rd_A', exist_ok=True); os.makedirs(f'{T}/state', exist_ok=True)
     open(f'{wd}/lines.txt', 'w').write('\n'.join(lines) + '\n')
     json.dump(dict(rhythm='v2', total=3, lines=lines, cues=[dict(t=0, d=3, rows=rows_, line=0)]), open(f'{wd}/rd_A/captions.json', 'w'), ensure_ascii=False)

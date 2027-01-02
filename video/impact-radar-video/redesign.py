@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """版式改版試點（2026-12-26）：A 新聞大字卡／B 終端機數據牆／C 吉祥物播報。同一素材（lines＋wav＋04_final），只換視覺。**試點，不發布、不被產線呼叫。**
-規格（任務文字）：前 3 秒大字結論（主標>=72px、數字>=96px）；字幕<=14 字/行、>=48px、對比>=4.5；內容在安全區內；響度 -16 LUFS；每 3–5 秒一次視覺變化。
+規格（任務文字）：前 3 秒大字結論（主標>=72px、數字>=96px）；字幕<=14 字/行、>=48px、對比>=4.5；內容在安全區內；響度 -14 LUFS；每 3–5 秒一次視覺變化。
 安全區假設（wiki 規格我讀不到，用 Shorts/Reels 通用值）：x 60–940、y 250–1500（上 250 留平台標題列、下 420 留說明/按鈕、右 140 留互動按鈕）。
-用法: redesign.py WD DATE A|B|C  → WD/rd_X/index.html ＋渲染 WD/video_rdX.mp4（未響度處理；用 loud16() 另做）"""
+用法: redesign.py WD DATE A|B|C  → WD/rd_X/index.html ＋渲染 WD/video_rdX.mp4（未響度處理；用 loud() 另做）"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(3, 3), pos_re=[None, r'\d{4}-\d{2}-\d{2}', r'[ABC]'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
@@ -354,7 +354,11 @@ def render(wd, date, variant, hd):
     if r.returncode: raise RuntimeError('渲染失敗 ' + open(f'{wd}/rd{variant}_render.log', errors='replace').read()[-300:])
     return tmp
 
-def loud16(src, dst):
+def loud(src, dst):
+    """成品響度（loudness.TARGET／PEAK_MAX）；畫面不重編碼。回傳 (LUFS, 真峰值)。"""
+    import loudness; return loudness.master(src, dst)
+
+def loud16(src, dst):   # 2027-01-02 起產線改用 loud()；僅保留給當天已在跑、仍檢查 -16 的長片程序，之後可刪
     """響度 -16 LUFS（loudnorm 兩段式，TP -1.5）；畫面不重編碼。"""
     import loudness; ff = loudness.ffmpeg()
     r = subprocess.run([ff, '-nostats', '-i', src, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True)
@@ -367,12 +371,12 @@ def make(wd, lines, date, out, variant='A'):
     return ST.attempt(lambda rhythm: _make(wd, lines, date, out, variant, rhythm))
 
 def _make(wd, lines, date, out, variant, rhythm):
-    """產線入口（pipeline.make_video 在 style='RA'/'RB'/'RC' 時呼叫）：build → render → -16 LUFS → 成品驗證（1080x1920、音視訊長度）→ 原子換入 out。失敗丟例外，由呼叫端退回舊版型。"""
+    """產線入口（pipeline.make_video 在 style='RA'/'RB'/'RC' 時呼叫）：build → render → -14 LUFS → 成品驗證（1080x1920、音視訊長度）→ 原子換入 out。失敗丟例外，由呼叫端退回舊版型。"""
     import pipeline as P
     hd = f'{wd}/rd_{variant}'; shutil.rmtree(hd, ignore_errors=True)
     total, _ = build(variant, wd, date, hd, lines=lines, rhythm=rhythm)
     raw = render(wd, date, variant, hd); tmp = f'{wd}/video_rd{variant}.final.mp4'
-    loud16(raw, tmp); bad = P.hf_validate(tmp, total)
+    loud(raw, tmp); bad = P.hf_validate(tmp, total)
     if bad: raise RuntimeError(f'成品驗證不過: {bad}')
     os.replace(tmp, out); return total
 
@@ -380,4 +384,4 @@ if __name__ == '__main__':
     wd = os.path.abspath(sys.argv[1]); date = sys.argv[2]; v = sys.argv[3]; hd = f'{wd}/rd_{v}'; shutil.rmtree(hd, ignore_errors=True)
     total, info = build(v, wd, date, hd); print(v, f'總長 {total:.1f}s beats={len(info["beats"])} 對比={info["contrast"]}', flush=True)
     if '--no-render' not in sys.argv:
-        t = time.time(); raw = render(wd, date, v, hd); out = f'{wd}/pilot_rd{v}.mp4'; print('渲染', f'{time.time() - t:.0f}s', 'LUFS/TP', loud16(raw, out), out, flush=True)
+        t = time.time(); raw = render(wd, date, v, hd); out = f'{wd}/pilot_rd{v}.mp4'; print('渲染', f'{time.time() - t:.0f}s', 'LUFS/TP', loud(raw, out), out, flush=True)

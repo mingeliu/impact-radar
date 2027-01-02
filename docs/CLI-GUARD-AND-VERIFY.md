@@ -42,7 +42,7 @@
 ## 5. 真跑唯讀查核 `verify_run.py`
 - 用法：`verify_run.py {morning|trend|all} [YYYY-MM-DD] [--notify]`；報告寫 `~/work/analytics/reports/verify-DATE-MODE.md`，有 FAIL 則 exit 1；`--notify` 僅 FAIL 時 Telegram。唯讀、不發布、不補發。
 - 排程（新增，無既有重複）：`impact-radar-verify-morning.timer` 08:10、`impact-radar-verify-trend.timer` 15:05（樣板 `impact-radar-verify@.service`）。
-- 檢查：新版式是否生效（renderer=redesign、style RA/RT，否則 FAIL「退回舊版式」）、1080x1920、時長 ≤89.9s、LUFS（新版式 -16±0.6、TP≤-1；舊 -24）、標題/台詞有無程式碼雜訊、趨勢 hook 以「新趨勢：」開頭、`phone_scan` 手機字級（副標≥22、標題≥30、數字≥48、次要≥16、頁尾≥13，以 390/畫布寬換算）、alerts.log 是否有版式退回紀錄、YT（marker→videos.list、公開、AI 揭露、Shorts 同標題重複）、FB/IG（四平台各 1 支、marker=1、首則留言存在，經 hermes `verify_fb_ig.py` 唯讀 Graph GET）、Threads 當日 VIDEO 數。
+- 檢查：新版式是否生效（renderer=redesign、style RA/RT，否則 FAIL「退回舊版式」）、1080x1920、時長 ≤89.9s、LUFS（-14±0.6、TP≤-1）、標題/台詞有無程式碼雜訊、趨勢 hook 以「新趨勢：」開頭、`phone_scan` 手機字級（副標≥22、標題≥30、數字≥48、次要≥16、頁尾≥13，以 390/畫布寬換算）、alerts.log 是否有版式退回紀錄、YT（marker→videos.list、公開、AI 揭露、Shorts 同標題重複）、FB/IG（四平台各 1 支、marker=1、首則留言存在，經 hermes `verify_fb_ig.py` 唯讀 Graph GET）、Threads 當日 VIDEO 數。
 - 對 2026-12-26 試跑：新版式相關 FAIL 屬預期（當天仍是舊版式）；12-26-e2 標題含亂碼為已發布舊影片。
 - 2026-12-27 預期：05:30 晨報 style=RA、14:00 趨勢 style=RT；查核報告 08:10／15:05 產出。真跑前尚未驗證新版式在排程環境的實際表現，以該報告為準。
 
