@@ -116,7 +116,8 @@ YouTube Shorts、FB Reels＋粉專動態、Threads、IG Reels。晨報與新趨�
 - **腳本**（佇列 `generator`）：`calc_etf`＝`longform_calc.py`（月領 X 存幾張）；`combo`／`budget`／`versus`／`crossover`＝`longform_more.py`（月月配組合、一筆錢四種放法、二選一、股息超車年限）。數字全由程式算；配息三方核對 data.json／xlsx／csv＋證交所 TWT49U，股價 STOCK_DAY；不符即不上片。
 - **解碼型** `decode`＝`longform_decode.py`：佇列 `facts=[{text,source_url,check[],card[]}]` ≥6 條且來源頁面含全部 check 字串才產稿。LLM 用 hermes 上 `~/.env` 的端點（主模型→備援）分段呼叫；守門丟棄：事實以外的數字、中文寫法數字、事實外的上市櫃／常見外商公司名、簡體字、近似重複句、事實沒寫的絕對化用語；之後再由第二次 LLM 呼叫逐句查核（刪除超出事實的斷言；呼叫失敗即不出片）。機器查核不保證無誤，上傳後到公開前（約 26 小時）可人工複看。事實多來自媒體整理，片中與說明欄照此表述。
 - **失敗改題**：某題查證或產製失敗（重試後）→ 告警並改取下一題，避免缺片。
-- **渲染／聲音**：`longform_render.py`（16:9、A 版式色系、沿用 `longvideo.sub_html`／`render`）；BV2 男聲 A 韻律，失敗退 BlueMagpie（`pipeline.synth_fixed`）；-16 LUFS（`redesign.loud16`）；成片須 480–720 秒。
+- **渲染／聲音**：`longform_render.py`（16:9、A 版式色系、沿用 `longvideo.sub_html`／`render`）；BV2 男聲 A 韻律，失敗退 BlueMagpie（`pipeline.synth_fixed`）；-14 LUFS（`redesign.loud`）；成片須 480–720 秒。
+- **記憶體護欄**（2027-01-02）：起跑前按階段等可用記憶體（`NEED_GB`：配音 4.5GB、渲染 3.0GB；最多等 60 分鐘）；產腳本在 hermes 呼叫 LLM，不等。不足屬主機問題（`MemoryShort`）：不重試、**不換題**，告警後題目留在本場次，手動重跑沿用工作目錄。本機 11.6GB、常駐 `llama-server` 等占用後平時可用約 6.4GB。
 - **防重複**：佇列同場次已 uploaded/done 即跳過；`out/long-weekly-<日期>/yt.json` marker；上傳前比對頻道近 50 支同標題。
 - **失敗**：產製／上傳／回讀各重試一次 → Telegram（經 hermes `fb_token_tool.tg`，同 cred_watch）＋`logs/alerts.log`；紀錄 `logs/longform.log`。手動重跑：`python3 -I ~/work/impact-radar-video/longform_weekly.py run`。
 - **演練**：`python3 -I tests/test_longform.py`。停用：`systemctl --user disable --now impact-radar-weekly-longform{,-verify}.timer`。

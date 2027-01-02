@@ -5,7 +5,7 @@
   verify 回讀已排程影片；公開且通過才標 done；週日查無本週場次即告警。
 防重複：上傳前寫 yt.json.intent；marker 寫不進回失敗＋告警；重跑先查自己頻道上傳清單（含 private／publishAt），
 查到認領、查不到才上傳、回查失敗不上傳。跨週遺留的 intent 由 run 開頭先認領。
-環境變數（僅供演練）：LONGFORM_STUB=ok|fail-produce|fail-upload（不產片、不上傳、不發 Telegram、不 commit；須同時指定 LONGFORM_QUEUE 為演練用副本）。"""
+環境變數（僅供演練）：LONGFORM_STUB=ok|fail-produce|fail-memory|fail-upload（不產片、不上傳、不發 Telegram、不 commit；須同時指定 LONGFORM_QUEUE 為演練用副本）。"""
 import importlib.util as _iu, os as _os
 _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impact-radar-video/cli_guard.py')); _g = _iu.module_from_spec(_sp); _sp.loader.exec_module(_g)
 if __name__ == '__main__': _g.guard(__doc__, pos=(1, 1), first_in={'run', 'verify', 'status'})
@@ -69,12 +69,21 @@ def check_low(q):
     return n
 
 # ---------------- 產製 ----------------
-def mem_wait(gb=6.5, tries=60):
+# 2027-01-02 起跑門檻按階段實際峰值（本機 11.6GB，常駐服務吃掉後平時可用約 6.4GB，舊的單一 6.5GB 永遠等不到）
+NEED_GB = dict(配音=4.5, 渲染=3.0)
+class MemoryShort(RuntimeError):
+    """主機記憶體不足：與題目無關，不重試、不換題。"""
+
+def mem_avail():
+    return int(re.search(r'MemAvailable:\s+(\d+)', open('/proc/meminfo').read()).group(1)) / 1024 / 1024
+
+def mem_wait(stage, tries=60):
+    gb = NEED_GB[stage]
     for _ in range(tries):
-        avail = int(re.search(r'MemAvailable:\s+(\d+)', open('/proc/meminfo').read()).group(1)) / 1024 / 1024
+        avail = mem_avail()
         if avail >= gb: return
-        log(f'可用記憶體 {avail:.1f}GB < {gb}，60 秒後再試'); time.sleep(60)
-    raise RuntimeError('記憶體長時間不足')
+        log(f'{stage}：可用記憶體 {avail:.1f}GB < {gb}，60 秒後再試'); time.sleep(60)
+    raise MemoryShort(f'記憶體長時間不足（{stage}需 {gb}GB，可用 {avail:.1f}GB）')
 
 def make_script(item, wd):
     if item['generator'] == 'calc_etf':
@@ -93,7 +102,7 @@ def synth(s, wd):
     if os.path.exists(f'{wd}/voice_used.json') and all(os.path.exists(f'{wd}/wav/{k:04d}.wav') for k in range(n)) and open(f'{wd}/speech.txt', encoding='utf-8').read().split('\n')[:-1] == s['speech']:
         log('配音沿用既有 wav'); return
     open(f'{wd}/speech.txt', 'w', encoding='utf-8').write('\n'.join(s['speech']) + '\n')
-    mem_wait(); P.synth_fixed(list(s['speech']), wd)
+    mem_wait('配音'); P.synth_fixed(list(s['speech']), wd)
 
 def engine_of(wd): return json.load(open(f'{wd}/voice_used.json'))['engine']
 
@@ -109,11 +118,12 @@ def validate(wd):
 def produce(item, wd):
     if STUB:
         if STUB == 'fail-produce': raise RuntimeError('stub: 產製失敗')
+        if STUB == 'fail-memory': raise MemoryShort('stub: 記憶體不足')
         return dict(title=item['title'], lines=[], intro='', tags=[], sources=[], chapters=[], thumb=[])
     import longform_render
-    mem_wait(); s = make_script(item, wd) if not os.path.exists(f'{wd}/script.json') else json.load(open(f'{wd}/script.json', encoding='utf-8'))
+    s = make_script(item, wd) if not os.path.exists(f'{wd}/script.json') else json.load(open(f'{wd}/script.json', encoding='utf-8'))
     synth(s, wd)
-    if not os.path.exists(f'{wd}/video.mp4'): mem_wait(); longform_render.render(wd, wd.rsplit('long-weekly-', 1)[1])
+    if not os.path.exists(f'{wd}/video.mp4'): mem_wait('渲染'); longform_render.render(wd, wd.rsplit('long-weekly-', 1)[1])
     try: d = validate(wd)
     except Exception: os.remove(f'{wd}/video.mp4'); raise
     try: longform_render.thumbnail(wd, s['thumb'])
@@ -237,6 +247,7 @@ def readback(vid, title, slot, wait=0):
 def twice(name, fn):
     for i in (1, 2):
         try: return fn()
+        except MemoryShort: raise
         except Exception as e:
             log(f'{name} 第 {i} 次失敗: {type(e).__name__}: {str(e)[:300]}\n{traceback.format_exc()[-800:]}')
             if i == 2: raise RuntimeError(f'{name} 重試後仍失敗: {type(e).__name__}: {str(e)[:250]}')
@@ -265,6 +276,7 @@ def run():
     wd = f'{OUT}/long-weekly-{date}'
     try:
         try: s = attempt(q, item, wd, date)
+        except MemoryShort: raise   # 主機問題：保留本場次題目，排除後重跑沿用
         except Exception as e:   # 查證不過／產製失敗：不上這題，改取下一題，避免整週缺片
             if os.path.exists(f'{wd}/yt.json.intent'): raise   # 這題可能已傳上去，不換題
             item.update(last_error=str(e)[:300], publish_date=None); save(q, f'skip #{item["rank"]}')

@@ -152,8 +152,7 @@
     "玻璃基板",
     "台廠到哪了？",
     "量產 vs 驗證"
-   ],
-   "last_error": "產製 重試後仍失敗: RuntimeError: 記憶體長時間不足"
+   ]
   },
   {
    "rank": 2,
@@ -252,7 +251,7 @@
    "outlier": "107.2x",
    "generator": "decode",
    "video_id": null,
-   "publish_date": "2027-01-03",
+   "publish_date": null,
    "facts": [
     {
      "text": "CoWoS 使用的矽中介層效能優異，但受困於成本高、尺寸受限、易翹曲三大瓶頸。",

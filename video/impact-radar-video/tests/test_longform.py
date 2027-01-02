@@ -34,6 +34,19 @@ with tempfile.TemporaryDirectory() as td:
     for i in d['items']: i.update(status='pending', publish_date=None, video_id=None)
     json.dump(d, open(q, 'w'), ensure_ascii=False); rc, out = stub('fail-produce', q); assert rc == 1 and '改用 #' in out   # 查證／產製失敗改取下一題
 
+    # 記憶體不足：不換題、不重試，題目留在本場次
+    os.mkdir(f'{td}/mem'); q = f'{td}/mem/q.json'; d = json.load(open(REAL))
+    for i in d['items']: i.update(status='pending', publish_date=None, video_id=None)
+    json.dump(d, open(q, 'w'), ensure_ascii=False); rc, out = stub('fail-memory', q)
+    assert rc == 1 and '改用 #' not in out and '第 1 次失敗' not in out and dated(q) == [(2, 'pending', None)] and '[ALERT-STUB]' in out
+
+import longform_weekly as W
+W.log = lambda s: None; W.time.sleep = lambda s: None
+W.mem_avail = lambda: 6.4; W.mem_wait('配音'); W.mem_wait('渲染')   # 本機常態可用量必須放行
+W.mem_avail = lambda: 2.0
+try: W.mem_wait('配音', tries=2); raise SystemExit('應失敗')
+except W.MemoryShort as e: print('記憶體護欄:', e)
+
 facts = [{'text': f'某公司 2026 年量產 {i} 條產線。', 'source_url': 'u', 'check': [f'量產{i}條', '2026', str(i)]} for i in range(1, 8)]
 page = lambda u: ''.join(f'量產{i}條' for i in range(1, 7)) + '2026'
 v = D.verify_facts(facts, page); assert len(v) == 6
