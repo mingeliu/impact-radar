@@ -12,7 +12,7 @@
    "rank": 1,
    "mode": 4,
    "lane": "long",
-   "status": "pending",
+   "status": "uploaded",
    "title": "玻璃基板台廠進度：誰在量產、誰還在驗證？",
    "plan": "《玻璃基板九家台廠，誰真的量產了？》長片 8 分鐘：量產進度表＋受益/受害分級，Shorts 切「只有一家」鉤子版",
    "source_title": "AI 玻璃基板／TGV｜英特爾都送樣了，九家台廠只有一家量產？",
@@ -153,7 +153,18 @@
     "台廠到哪了？",
     "量產 vs 驗證"
    ],
-   "publish_at": "2027-01-03T19:00:00+08:00"
+   "publish_at": "2027-01-03T19:00:00+08:00",
+   "readback": {
+    "id": "3L99_ZwgiwM",
+    "title": "玻璃基板台廠進度：誰在量產、誰還在驗證？",
+    "seconds": 581,
+    "privacy": "private",
+    "publishAt": "2027-01-03T11:00:00Z",
+    "upload": "uploaded",
+    "containsSyntheticMedia": null,
+    "ai_disclosure_in_desc": true,
+    "processing": "processing"
+   }
   },
   {
    "rank": 2,
