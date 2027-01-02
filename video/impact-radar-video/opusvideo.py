@@ -172,9 +172,13 @@ def split_roles(lines):
     n = len(lines)
     ib = next((i for i, l in enumerate(lines) if l.startswith('受益股：')), None)
     ih = next((i for i, l in enumerate(lines) if l.startswith('受害股：')), None)
-    if n < 3 or (ib is None and ih is None): raise ValueError(f'旁白結構無法辨識 ben={ib} harm={ih} n={n}')
-    firstst = min(x for x in (ib, ih) if x is not None); lastst = max(x for x in (ib, ih) if x is not None)
-    if not (1 <= firstst <= lastst < n - 1): raise ValueError(f'旁白結構位置不合 ben={ib} harm={ih} n={n}')
+    if n < 3: raise ValueError(f'旁白結構無法辨識 ben={ib} harm={ih} n={n}')
+    if ib is None and ih is None:   # 沒有個股（2026-01-02）：以第一句時序當分界
+        firstst = next((i for i, l in enumerate(lines[1:-1], 1) if l.startswith(('短期一週內', '一到三個月', '三個月以上'))), n - 1); lastst = firstst - 1
+        if firstst < 2: raise ValueError('旁白結構無法辨識：沒有事件句')
+    else:
+        firstst = min(x for x in (ib, ih) if x is not None); lastst = max(x for x in (ib, ih) if x is not None)
+    if not (1 <= firstst <= lastst + 1 and lastst < n - 1): raise ValueError(f'旁白結構位置不合 ben={ib} harm={ih} n={n}')
     hz = list(range(lastst + 1, n - 1))
     if len(hz) > 4: raise ValueError(f'時序段數 {len(hz)} 超出 4')
     return dict(hook=0, sums=list(range(1, firstst)), ben=ib, harm=ih, hz=hz, disc=n - 1)

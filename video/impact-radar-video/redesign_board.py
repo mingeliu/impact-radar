@@ -7,7 +7,7 @@ _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impac
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(2, 2), pos_re=[None, r'\d{4}-\d{2}-\d{2}(-e\d)?'])
 import os, sys, re, json, wave, shutil, time
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import hfvideo as HF, redesign as R, opusvideo as O, subtext as ST, retention as RT
+import hfvideo as HF, redesign as R, opusvideo as O, subtext as ST, retention as RT, narration
 
 ASSETS = os.path.expanduser('~/work/impact-radar-video-hyperframes/assets')
 GAP, W, HT, X0, WIDE = R.GAP, 1080, 1920, 60, 880
@@ -58,8 +58,8 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
     lines = lines or json.load(open(f'{wd}/meta.json', encoding='utf-8'))['lines']
     final_text = open(f'{wd}/04_final.txt', encoding='utf-8').read()
     roles = HF.split_roles(lines); codes = HF.stock_codes(final_text); why = reasons(final_text)
-    ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
-    group = R.is_group(final_text); unit = '類' if group else '檔'
+    narration.check_stocks(lines, final_text)
+    ben, harm = (HF.names_of(lines[roles[x]]) if roles[x] is not None else [] for x in ('ben', 'harm'))
     os.makedirs(f'{outdir}/assets', exist_ok=True)
     pcm, durs, voice, gp = b'', [], [], ST.gaps(lines, rhythm)
     ins = []
@@ -101,20 +101,23 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
         compact = len(names) > 3
         out = ''
         for j, name in enumerate(names):
-            reason = '' if compact else why.get(name, '族群推論・未點名個股' if group else '')
+            reason = '' if compact else why.get(name, '')
             out += (f'<div class="stk {role}" id="{bid}c{j}"><i class="bdg">{j + 1}</i><div class="body"><div class="row"><span class="nm">{esc(name)}</span>'
                     f'<span class="cd">{esc(codes.get(name, ""))}</span></div>{f"<div class=rs>{esc(reason)}</div>" if reason else ""}</div></div>')
             T(f'tl.fromTo("#{bid}c{j}",{{opacity:0,x:-70}},{{opacity:1,x:0,duration:0.3,ease:"back.out(1.4)"}},{t0 + 0.12 + j * min(0.8, dur / (len(names) + 1)):.2f});')
-        title = ('▲ 受益族群' if group else '▲ 受益股') if role == 'ben' else ('▼ 承壓風險' if group else '▼ 承壓股')
+        title = '▲ 受益股' if role == 'ben' else '▼ 承壓股'
         head = f'<div class="lt {role}">{title}<small>編號非排名</small></div>'
         return f'{head}<div class="stks{" two" if compact else ""}">{out}</div>'
 
     def recap(bid):
+        cta = lambda what: f'<div class="cta" id="{bid}cta"><b>追蹤・訂閱</b><span>{what}</span></div>'
+        if not (ben or harm):   # 沒有個股：回顧事件標題，不放受益／承壓欄
+            return f'<div class="rt">本集回顧</div><div class="rhead">{"<br>".join(map(esc, R.wrap_head(narration.first_event(final_text).splitlines()[0].split(". ", 1)[1], (), 13)))}</div>' + cta('每天早上看台股焦點')
         col = lambda names, role, title: (f'<div class="col {role}"><h3>{title}</h3>' + ''.join(
             f'<div class="rr"><span class="nm">{esc(x)}</span><span class="cd">{esc(codes.get(x, ""))}</span></div>' for x in names) + '</div>')
         many = max(len(ben), len(harm)) > 3; stack = max(map(len, ben + harm), default=0) > 6   # 檔數多或名稱長：省掉重複標題（章節籤已標「回顧」）、行距收緊
-        return (('' if many or stack else '<div class="rt">本集回顧</div>') + f'<div class="rc{" many" if many or stack else ""}{" stack" if stack else ""}">{col(ben, "ben", "▲ 受益")}{col(harm, "harm", "▼ 承壓")}</div>'
-                f'<div class="cta" id="{bid}cta"><b>追蹤・訂閱</b><span>每天早上看受益受害名單</span></div>')
+        return (('' if many or stack else '<div class="rt">本集回顧</div>') + f'<div class="rc{" many" if many or stack else ""}{" stack" if stack else ""}">{col(ben, "ben", "▲ 受益") if ben else ""}{col(harm, "harm", "▼ 承壓") if harm else ""}</div>'
+                + cta('每天早上看受益受害名單'))
 
     disc_at = starts[roles['disc']]
     # 舞台畫面：相鄰字幕段內容相同就併成一個畫面（避免同一張卡反覆淡入淡出）
@@ -147,7 +150,7 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
             if n_lines >= 4:   # 2026-12-29：四行以上會超出 740px 舞台、蓋住分頁列與字幕帶 → 大數字改單列，字級隨行數設上限
                 tall, fs = 'row', min(fs, int(540 / (1.28 * n_lines)))
             role, inner = 'hook', (f'<div class="hk1" style="font-size:{fs}px">{head_html}</div><div class="hk2" style="font-size:{fs}px">{tail_html}</div>'
-                                   f'<div class="nums{" row" if tall == "row" else " tall" if tall else ""}"><div class="n ben"><b>{len(ben)}</b><span>{unit}受益 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>')
+                                   + (f'<div class="nums{" row" if tall == "row" else " tall" if tall else ""}">' + ''.join(f'<div class="n {c}"><b>{len(v)}</b><span>檔{w}</span></div>' for c, v, w in (('ben', ben, '受益 ▲'), ('harm', harm, '承壓 ▼')) if v) + '</div>' if ben or harm else ''))
         elif k in (roles['ben'], roles['harm']):
             role = 'ben' if k == roles['ben'] else 'harm'
             inner = cards(HF.names_of(lines[k]), role, bid, t0, dur)
@@ -196,11 +199,12 @@ def build(wd, date, outdir, lines=None, rank=None, rhythm='v1'):
             T(f'tl.to("#{bid}i",{{scale:0.97,duration:{dur / 2:.2f},ease:"sine.inOut",yoyo:true,repeat:1}},{t0 + 0.3:.2f});')
 
     # 章節籤：目前章節亮橘
-    marks = [0, starts[roles['ben']], starts[roles['harm']], starts[roles['hz'][0]], disc_at, total]
-    chips = ''.join(f'<span class="chip" id="ch{j}">{c}</span>' for j, c in enumerate(CHIPS))
-    for j in range(len(CHIPS)):
+    at = [0] + [None if roles[x] is None else starts[roles[x]] for x in ('ben', 'harm')] + [starts[roles['hz'][0]], disc_at]
+    shown = [(c, t) for c, t in zip(CHIPS, at) if t is not None]; marks = [t for _, t in shown] + [total]
+    chips = ''.join(f'<span class="chip" id="ch{j}">{c}</span>' for j, (c, _) in enumerate(shown))
+    for j in range(len(shown)):
         T(f'tl.set("#ch{j}",{{backgroundColor:"#ff8a1f",color:"#0a1630"}},{marks[j]:.2f});')
-        if j < len(CHIPS) - 1:
+        if j < len(shown) - 1:
             T(f'tl.set("#ch{j}",{{backgroundColor:"#16284d",color:"#c7d2e8"}},{marks[j + 1]:.2f});')
     hk_end = durs[0]
     srows = ST.rows_of(lines[roles["hook"]], ben + harm, 13); small = len(srows) > 2   # 三行以上的結論條會被下方卡片蓋住：併兩行＋小字
@@ -230,6 +234,7 @@ html,body{{width:{W}px;height:{HT}px;overflow:hidden;background:#0a1630;color:#f
 .nums.tall{{margin-top:24px}}.nums.tall .n b{{font-size:160px}}
 .nums.row{{margin-top:20px}}.nums.row .n{{padding:4px 12px 8px;display:flex;justify-content:center;align-items:baseline;gap:18px;white-space:nowrap}}.nums.row .n b{{font-size:130px}}.nums.row .n span{{font-size:52px}}
 .n b{{display:block;font-size:220px;line-height:1.05;color:#ff8a1f}}.n span{{font-size:60px;font-weight:700}}.n.ben{{border-top-color:#22c55e}}.n.harm{{border-top-color:#ff5a4f}}
+.rhead{{font-size:72px;font-weight:700;line-height:1.35;text-align:center;margin:24px 0 36px}}
 .lt{{font-size:64px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline}}.lt small{{font-size:46px;font-weight:400;color:#c7d2e8}}.lt.ben{{color:#4ade80}}.lt.harm{{color:#ff7b72}}
 .stks{{display:flex;flex-direction:column;gap:14px}}.stks.two{{flex-direction:row;flex-wrap:wrap}}
 .stk{{display:flex;align-items:center;gap:22px;background:#10214a;border:3px solid #2b4683;border-left:16px solid;border-radius:16px;padding:10px 22px;min-height:142px;opacity:0;white-space:nowrap}}

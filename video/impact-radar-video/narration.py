@@ -104,6 +104,14 @@ def listed(ev):
 def real(p, side):
     return [x for x in p.get(side, []) if x and ('listed' not in p or x in p['listed'])]
 
+STOCK_SIDES = (('受益股', 'benefit'), ('受害股', 'harm'))
+
+def check_stocks(lines, final_text):
+    """守門：受益股／受害股句（畫面名單與回顧卡同源）只准列個股；混入泛稱就丟例外（呼叫端告警、不出片）。"""
+    ok = listed(first_event(final_text))
+    bad = [n for l in lines if l.startswith(('受益股：', '受害股：')) for n in re.split(r'[、，,]', l.split('：', 1)[1].rstrip('。')) if n.strip() not in ok]
+    if bad: raise ValueError(f'名單含非個股泛稱: {"、".join(bad)}')
+
 def parse(text):
     ev = first_event(text)
     title = ev.splitlines()[0].split('. ', 1)[1].strip()
@@ -155,7 +163,7 @@ def build(text):
     if not p['hook'] or not p['summary_sents'] or not p['benefit'] or not p['harm'] or len(p['horizons']) < 3:
         raise ValueError(f"事件欄位不完整: hook={bool(p['hook'])} sum={len(p['summary_sents'])} ben={len(p['benefit'])} harm={len(p['harm'])} hz={len(p['horizons'])}")
     lines = [p['hook'].rstrip('。') + '？' if not p['hook'].endswith(('？', '。')) else p['hook']] + p['summary_sents'] \
-        + ['受益股：' + '、'.join(p['benefit']) + '。', '受害股：' + '、'.join(p['harm']) + '。']
+        + [f'{label}：' + '、'.join(real(p, side)) + '。' for label, side in STOCK_SIDES if real(p, side)]   # 2026-01-02：泛稱不唸、不上畫面；沒有個股的那一側整句不寫
     q, a, hz = R.morning_loop(p['horizons']) if R else ('', '', p['horizons'])
     if q: lines[len(p['summary_sents'])] += q   # 中段問句併在最後一句摘要尾：句數與版式角色不變
     lines += hz + [a + DISCLAIMER]

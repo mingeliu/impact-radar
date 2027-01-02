@@ -24,9 +24,14 @@ def stock_codes(final_text):
 def split_roles(lines):
     ib = next((i for i, l in enumerate(lines) if l.startswith('受益股：')), None)
     ih = next((i for i, l in enumerate(lines) if l.startswith('受害股：')), None)
-    if ib is None or ih is None or not (1 < ib < ih < len(lines) - 2):
-        raise ValueError(f'旁白結構無法辨識 ben={ib} harm={ih} n={len(lines)}')
-    return dict(hook=0, sums=list(range(1, ib)), ben=ib, harm=ih, hz=list(range(ih + 1, len(lines) - 1)), disc=len(lines) - 1)
+    n = len(lines); found = [x for x in (ib, ih) if x is not None]   # 沒有個股的那一側沒有名單句（2026-01-02）
+    if found:
+        first, last = min(found), max(found)
+    else:   # 兩側都沒有：以第一句時序當分界
+        first = next((i for i, l in enumerate(lines[1:-1], 1) if l.startswith(('短期一週內', '一到三個月', '三個月以上'))), 0); last = first - 1
+    if not (1 < first and last < n - 2) or (len(found) == 2 and not ib < ih):
+        raise ValueError(f'旁白結構無法辨識 ben={ib} harm={ih} n={n}')
+    return dict(hook=0, sums=list(range(1, first)), ben=ib, harm=ih, hz=list(range(last + 1, n - 1)), disc=n - 1)
 
 
 def names_of(line):
@@ -120,6 +125,7 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
         T(f'tl.fromTo("#c{k}",{{opacity:0,scale:0.6,y:80}},{{opacity:1,scale:1,y:0,duration:0.55,ease:"back.out(1.8)"}},{starts[k] + 0.05:.2f});')
     # 個股
     for key, ben in (('ben', True), ('harm', False)):
+        if roles[key] is None: continue
         k = roles[key]; items = names_of(lines[k]); n = len(items); s, d = starts[k], durs[k]
         fs = 100 if n <= 3 else (88 if n == 4 else 76)
         li = ''.join(f'<div class="stock {"ben" if ben else "harm"}" id="st{k}_{j}" style="font-size:{fs}px"><b class="ck" id="ck{k}_{j}">{"✓" if ben else "✗"}</b>'
@@ -152,7 +158,7 @@ def build(lines, wav_dir, date, final_text, outdir, src_assets):
     T(f'tl.fromTo("#c{k}",{{opacity:0,scale:0.7,y:60}},{{opacity:1,scale:1,y:0,duration:0.5,ease:"back.out(1.6)"}},{starts[k] + 0.05:.2f});')
     # 章節進度條：事件(鉤子+首句) / 衝擊(其餘摘要，若有) / 個股 / 時間軸 / 聲明
     CH = [('事件', [0] + roles['sums'][:1])] + ([('衝擊', roles['sums'][1:])] if len(roles['sums']) > 1 else []) \
-        + [('個股', [roles['ben'], roles['harm']]), ('時間軸', hz), ('聲明', [roles['disc']])]
+        + [('個股', [roles[x] for x in ('ben', 'harm') if roles[x] is not None]), ('時間軸', hz), ('聲明', [roles['disc']])]
     chap = ''
     for i, (name, idx) in enumerate(CH):
         cs = starts[idx[0]]; ce = starts[idx[-1]] + durs[idx[-1]]

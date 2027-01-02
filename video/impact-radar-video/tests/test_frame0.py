@@ -3,7 +3,7 @@
 import json, os, re, shutil, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 sys.path.append(os.path.expanduser('~/work/impact-radar-video/vendor'))   # jieba 不入庫，借產線 vendor
-import redesign, redesign_board
+import redesign, redesign_board, narration
 fx = {m['key']: m for m in json.load(open(f'{HERE}/sample_yt_title_20261228.json', encoding='utf-8'))}
 bad = 0
 def ok(cond, name):
@@ -14,6 +14,13 @@ for n, key, build in (('e2', '2026-12-28-e2', lambda wd, out, l: redesign.build(
                       ('e1', '2026-12-28', lambda wd, out, l: redesign_board.build(wd, '2026-12-28', out, lines=l))):
     wd = f'{tmp}/{n}'; os.makedirs(f'{wd}/wav'); lines = fx[key]['lines']
     shutil.copyfile(f'{HERE}/sample_04_20261228_{n}.txt', f'{wd}/04_final.txt')
+    own = narration.listed(narration.first_event(open(f'{wd}/04_final.txt', encoding='utf-8').read())); kept = []   # 舊稿名單含族群泛稱：照現行規則濾掉
+    for l in lines:
+        if l.startswith(('受益股：', '受害股：')):
+            head, names = l.split('：', 1); names = [x for x in names.rstrip('。').split('、') if x in own]
+            if names: kept.append(f'{head}：{"、".join(names)}。')
+        else: kept.append(l)
+    lines = kept
     for k in range(len(lines)):
         with wave.open(f'{wd}/wav/{k:04d}.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b'\0\0' * 48000)
     build(wd, f'{wd}/hd', lines)

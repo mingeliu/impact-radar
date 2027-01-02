@@ -8,7 +8,7 @@ _sp = _iu.spec_from_file_location('cli_guard', _os.path.expanduser('~/work/impac
 if __name__ == '__main__': _g.guard(__doc__, flags={'--no-render'}, pos=(3, 3), pos_re=[None, r'\d{4}-\d{2}-\d{2}', r'[ABC]'])   # 2026-12-27 入口守門：--help 零副作用、未知參數不執行
 import os, sys, re, json, wave, html, shutil, subprocess, time, math
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import hfvideo as HF, opusvideo as O, subtext as ST, retention as RT, frame_words
+import hfvideo as HF, opusvideo as O, subtext as ST, retention as RT, frame_words, narration
 GAP = 0.3; W, HT = 1080, 1920
 SAFE = dict(x0=60, x1=940, y0=250, y1=1500)
 # 揭露行（晨報 A/B、看板、新趨勢 RT 共用）：貼近畫面底部、字幕帶（底 1400）之下。刻意低於 y1：原 1420 下方約 440px 全空、看起來浮在中下（使用者 2026-12-30 指正）。
@@ -72,11 +72,6 @@ def hook_fit(rows, hfs):
     """A 版開場鉤子：5 行以上（英文專名較長時）縮鉤子字級與大數字，避免大數字壓到字幕帶；4 行以內不變。回傳 (鉤子字級, 大數字字級上限)。"""
     return (hfs, 230) if rows < 5 else (min(hfs, int(460 / (1.25 * rows))), 170)
 
-def is_group(final_text):
-    """人工定稿的族群推論事件：名單是族群不是個股，畫面不得寫「檔」。"""
-    m = re.search(r'^I\.\s.*?(?=^II\.\s|\Z)', final_text, re.S | re.M)
-    return '（族群推論）' in (m.group(0) if m else '')
-
 def hz_tag(lines, hz, k):
     """時序標籤看句首（中期句可能移到結尾當答案，不能用序號推）。"""
     for p, t in (('短期', '短期'), ('一到三個月', '中期'), ('三個月以上', '長期')):
@@ -132,8 +127,8 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
     for f in ('gsap.min.js', 'NotoSansCJKtc-Regular.otf'): shutil.copyfile(f'{A}/{f}', f'{outdir}/assets/{f}')
     starts = [sum(durs[:k]) for k in range(len(durs))]; TOTAL = sum(durs)
     tl = []; T = tl.append; stage = ''; subs = ''
-    ben = HF.names_of(lines[roles['ben']]); harm = HF.names_of(lines[roles['harm']])
-    group = is_group(final_text); unit = '類' if group else '檔'
+    narration.check_stocks(lines, final_text)
+    ben, harm = (HF.names_of(lines[roles[x]]) if roles[x] is not None else [] for x in ('ben', 'harm'))
     # ---- 字幕（所有版共用）----
     nseg = 0; beats = []; cues = []; tags_of = {}   # beats: (start, dur, line_idx, text, sub_idx, offset, number)
     for k, l in enumerate(lines):
@@ -192,15 +187,17 @@ def build(variant, wd, date, outdir, lines=None, rhythm='v1'):
             ra = wrap_head(a + ('，' if b else ''), ben + harm); rb = wrap_head(b, ben + harm)
             hfs = max(72, min(96, int(880 / (1.04 * (max([len(x) for x in ra + rb] or [1]))))))   # 手機 390px 下主標 ≥30px（畫布 ≥84px 為目標）
             hfs, hero_max = hook_fit(len(ra) + len(rb), hfs)
+            nums = ''.join(f'<div class="n {c}"><b>{len(v)}</b><span>檔{w}</span></div>' for c, v, w in (('ben', ben, '受惠 ▲'), ('harm', harm, '承壓 ▼')) if v)
+            nums = f'<div class="nums">{nums}</div>' if nums else ''
             inner = f'''<style>.hk1,.hk2{{font-size:{hfs}px !important}}</style><div class="hk1">{"<br>".join(map(esc, ra))}</div><div class="hk2">{"<br>".join(map(esc, rb))}</div>
-<div class="nums"><div class="n ben"><b>{len(ben)}</b><span>{unit}受惠 ▲</span></div><div class="n harm"><b>{len(harm)}</b><span>{unit}承壓 ▼</span></div></div>'''
+{nums}'''
             hero = ST.numbers(lines[k]) if pace else None
             if hero:   # 開頭先給結果：鉤子有重點數字就放大當第 0 格主角，取代檔數框
                 inner = inner.split('<div class="nums">')[0] + f'<div class="nums"><div class="hero" style="font-size:{ST.numsize(hero, 820, hero_max)}px">{esc(hero)}</div></div>'
         elif role in ('ben', 'harm'):
             names = HF.names_of(lines[k]); cls = role
             cards = ''.join(f'<div class="stk {cls}" id="{bid}c{j}"><span class="mk">{"▲" if role == "ben" else "▼"}</span><span class="nm">{esc(n)}</span><span class="cd">{esc(codes.get(n, ""))}</span></div>' for j, n in enumerate(names))
-            inner = f'<div class="lt {cls}">{("受益族群" if group else "受益股") if role == "ben" else ("承壓風險" if group else "受害股")}</div><div class="stks{" tight" if len(names) > 3 else ""}">{cards}</div>'
+            inner = f'<div class="lt {cls}">{"受益股" if role == "ben" else "受害股"}</div><div class="stks{" tight" if len(names) > 3 else ""}">{cards}</div>'
             for j in range(len(names)): T(f'tl.fromTo("#{bid}c{j}",{{opacity:0,x:{-60 if variant != "C" else 0},scale:{1 if variant != "C" else 0.7}}},{{opacity:1,x:0,scale:1,duration:0.32,ease:"back.out(1.6)"}},{t0 + 0.15 + j * min(1.0, dur / (len(names) + 1)):.2f});')
         elif role == 'hz':
             tag = hz_tag(lines, roles['hz'], k)

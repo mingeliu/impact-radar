@@ -79,11 +79,12 @@ def make_ig_video(video, card):
     import glob, html as H_
     head, num, unit = card
     ch = glob.glob(os.path.expanduser('~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell'))[0]
-    parts = [p for p in head.replace('，', '，\n').split('\n') if p]
+    parts = [p for p in head.replace('，', '，\n').replace('——', '——\n').split('\n') if p]
     size = max(64, min(104, int(940 / max(len(p) for p in parts))))
+    count = f'<div style="margin-top:36px;color:#ff8a1f;font-weight:900;line-height:1"><span style="font-size:300px">{H_.escape(num)}</span><span style="font-size:80px;color:#fff;margin-left:20px">{H_.escape(unit)}</span></div>' if num else ''
     doc = f'''<html><body style="margin:0;width:1080px;height:880px;overflow:hidden;background:#0a1630;color:#fff;font-family:'Noto Sans CJK TC',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-bottom:12px solid #ff8a1f;box-sizing:border-box">
 <div style="font-size:{size}px;font-weight:900;line-height:1.3;padding:0 60px">{"<br>".join(H_.escape(p) for p in parts)}</div>
-<div style="margin-top:36px;color:#ff8a1f;font-weight:900;line-height:1"><span style="font-size:300px">{H_.escape(num)}</span><span style="font-size:80px;color:#fff;margin-left:20px">{H_.escape(unit)}</span></div></body></html>'''
+{count}</body></html>'''
     base = f'{HERE}/logs/igcard_{KEY}'; open(base + '.html', 'w', encoding='utf-8').write(doc)
     sh([ch, '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--window-size=1080,880', '--virtual-time-budget=2000', f'--screenshot={base}.png', 'file://' + base + '.html'], timeout=60)
     ff = os.path.expanduser('~/.local/hf-bin/ffmpeg'); out = f'{HERE}/logs/ig_{KEY}.mp4'
@@ -253,7 +254,7 @@ def main():
                 r = ig_remote(f'publish {iurl}' + (f' {url[:-4]}.jpg' if cover else ''), 'IG_CONFIRM=yes-publish ' + ('IG_TRIAL=SS_PERFORMANCE ' if cfg.get('ig_trial') else '')); log('IG: ' + (r.stdout + r.stderr).strip()[-400:])
                 if r.returncode: raise RuntimeError((r.stdout + r.stderr).strip()[-200:])
                 # hermes 端已有自己的 marker，本機這份寫不進時重跑會由 hermes 跳過後補寫
-                if not intent_lib().save_marker(f'{BASE}/state/{KEY}.ig.json', json.dumps(dict(key=KEY, out=r.stdout.strip()[-100:], package='card3s' if igv else '', trial='IG 試驗Reel=是' in r.stdout), ensure_ascii=False), f'IG {KEY}', LOGS): bad += 1
+                if not intent_lib().save_marker(f'{BASE}/state/{KEY}.ig.json', json.dumps(dict(key=KEY, out=r.stdout.strip()[-100:], package='card3s' if igv else 'none', trial='IG 試驗Reel=是' in r.stdout), ensure_ascii=False), f'IG {KEY}', LOGS): bad += 1
             except Exception as e: alert(f'IG 發布失敗: {e}'); bad += 1
     if not bad:
         try: host_clear()

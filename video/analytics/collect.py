@@ -170,7 +170,7 @@ def posts_table(K, snap, fbig):
         if i:
             try: m = json.load(open(f"{v['base']}/state/{k}.ig.json"))
             except Exception: m = {}
-            p['ig_reel'] = i = dict(i, sends=i.get('shares'), trial=int(bool(m.get('trial'))), packaged=int(bool(m.get('package'))))
+            p['ig_reel'] = i = dict(i, sends=i.get('shares'), trial=int(bool(m.get('trial'))), packaged=int(m.get('package') not in (None, '', 'none')))
             add('ig', i.get('media_type') or 'reel', i.get('permalink'), i.get('created'), {1: 'labeled', 0: 'NOT_labeled'}.get(i.get('is_ai_generated'), 'unknown'),
                 sends='null' if i['sends'] is None else i['sends'], saved='null' if i.get('saved') is None else i['saved'], trial=i['trial'], package=m.get('package', ''))
         t = p.get('threads') or {}

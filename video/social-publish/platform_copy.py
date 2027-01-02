@@ -155,8 +155,8 @@ def ig_card(meta, key):
     if kind_of(key) == 'trend':
         return None   # 新趨勢沒有可當重點的數字，不蓋字卡
     g, b = _stocks(meta['description'])
-    if not (g or b): return None   # 沒有個股／族群就不蓋字卡（避免「0 檔」）
     head = _statement(meta)
+    if not (g or b): return (head, '', '')   # 2026-01-02：沒有個股只蓋結論、不寫檔數（避免「0 檔」）；原本整張不蓋
     unit = '類' if _group(g + b) else '檔'
     return (head, str(len(g)), f'{unit}受惠') if g else (head, str(len(b)), f'{unit}承壓')
 

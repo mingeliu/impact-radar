@@ -5,7 +5,7 @@
 
 ## 行為
 - Threads 影音主文改為平述；另發一則純文字提問文（結論＋二選一＋台股角度＋AI 揭露，無連結）。只發當天 KEY，marker `state/KEY.threads_q.json`，文字寫回 `out/KEY/meta.json` 的 `threads_question`。
-- IG 版影片：前 3 秒在字幕帶上方蓋結論字卡（字幕與 AI 揭露保留），音軌原樣；失敗退回原片。封面標題 ≤8 字；說明首行結論＋「傳給…」＋3–5 標籤。沒有個股／族群時不蓋字卡。
+- IG 版影片：前 3 秒在字幕帶上方蓋結論字卡（字幕與 AI 揭露保留），音軌原樣；失敗退回原片。封面標題 ≤8 字；說明首行結論＋「傳給…」＋3–5 標籤。沒有個股時只蓋結論句、不寫檔數（2027-01-02 起；新趨勢仍不蓋）。
 - AI 標籤 `is_ai_generated` 與讀回照舊。
 - 開關：兩個 `config.json` 的 `threads_question`、`ig_package`、`ig_trial`。
 
@@ -22,7 +22,7 @@
 
 ## 成效欄位（`analytics/collect.py`，每日 23:40）
 - `threads_posts.csv`／`data/日期.json` 的 `threads_posts`：views、likes、replies、reposts、quotes、shares、`is_question`；`threads_question_7d` 給提問占比與倍率。
-- `posts.csv`：`ig_sends`（IG insights shares）、`ig_trial`、`ig_package`。
+- `posts.csv`：`ig_sends`（IG insights shares）、`ig_trial`、`ig_package`（`card3s`／`none`；空白＝2027-01-02 前未記或尚未回填）。
 - 基準（2026-12-28 前 7 天）：20 則全含問號、views 972、提問均值 48.6；沒有平述文，倍率要等新貼文。
 
 ## 未驗證

@@ -40,7 +40,7 @@ for s in samples:
     try: p, lines = N.build(text)
     except ValueError: continue
     roles = HF.split_roles(lines); q = [l for l in lines if RT.split_q(l)[1]]; a = RT.split_a(lines[-1])[0]
-    ok(f'{name} 中段一個問題', len(q) == 1 and lines.index(q[0]) == roles['ben'] - 1, str(q))
+    ok(f'{name} 中段一個問題', len(q) == 1 and lines.index(q[0]) == min(x for x in (roles['ben'], roles['harm'], roles['hz'][0]) if x is not None) - 1, str(q))
     ok(f'{name} 無禁用框架字眼', not FW.hits(*lines), str(FW.hits(*lines)))
     ok(f'{name} 結尾直接結論且在聲明與追蹤之前', a and lines[-1].index(a) < lines[-1].index(N.DISCLAIMER) < lines[-1].index('追蹤我'), lines[-1])
     body = re.sub(r'^(短期一週內|一到三個月|三個月以上)，', '', a).rstrip('。')
