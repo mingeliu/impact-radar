@@ -3,6 +3,15 @@
 > 結論：晨報主產線、深度版 v2、新趨勢頁、兩條影音線（晨報 06:00 產製最多 3 則、07:10／07:25／07:40 各發一則、新趨勢 14:00）與四平台發布（YouTube／FB／Threads／IG）**程式與排程皆已就緒並啟用**；但 04:00 新選題路徑、14:00 新趨勢影片、Threads／IG 真發布**尚未有過真實排程執行**，首次驗證在 2026-12-21。文件、`video/` 本機程式、憑證清單皆已入庫；hermes 與 claude-a1 兩台憑證已加密備份並還原驗證。
 > 架構與還原方式見 `ARCHITECTURE.md`。本文件不含任何金鑰值。
 
+## 2027-01-02 週長片記憶體護欄修復、渲染與 post_check 修補、01-03 場次補產排程上傳（task_be0248fef17b；claude-a1 已部署）
+- **根因一（記憶體護欄，前手已修 `634d26aa`）**：單一起跑門檻 6.5GB 高於本機常駐占用後的平時可用量（~6.4GB），`#1` 逾時改 `#6` 仍同因卡住。已改分階段門檻（配音 4.5GB／渲染 3.0GB）、產腳本不等記憶體、`MemoryShort` 不重試不換題。
+- **根因二（渲染漏匯入，本次修 `5c53e431`）**：前手背景補產 `#1` 完成腳本與 145 句 BV2 配音後，於 `longform_render.build()` 報 `NameError: name 'subtext' is not defined`（12-30 `fe223c8d` 漏 `import subtext`）。順手修 `post_check.narration_lines()`：長片改讀 `script.json` 的 `lines`（原找 `lines.txt` 會誤報字幕截斷 FAIL）。
+- **補產與複看**：沿用 145 句 BV2 wav 完成渲染（`580.6s`、`1920x1080`、`-14.1 LUFS`、真峰值 `-1.8 dBFS`）；抽幀 7 張＋縮圖逐張看過，標題／章節／數據卡／無標點字幕／底部揭露皆完整無黑邊；`frame_words` 0 命中；內容與佇列 `#1`（`玻璃基板台廠進度：誰在量產、誰還在驗證？`）11 條查證事實一致。
+- **排程上傳與回讀**：`https://youtu.be/3L99_ZwgiwM`（`id=3L99_ZwgiwM`），API 回讀 `privacy=private`、`publishAt=2027-01-03T11:00:00Z`（`2027-01-03T19:00:00+08:00`）、`seconds=581`、`upload=processed`、`processing=succeeded`、`ai_disclosure_in_desc=true`；佇列 `#1` 已標 `uploaded`（`82e4b712`）；正式 `post_check` PASS（FAIL 0／WARN 0）。自訂縮圖 API 回 403（非阻斷），`thumb.png` 保留本機。
+- **驗證與回復**：`tests/test_longform.py`、`test_longform_marker.py`（19 項）、`test_subtitle_post_check.py` 全過；本機部署與 repo `cmp` 一致、`hermes_deploy.py check` 全 SYNC。備份 `~/work/backups/longform-20270102/`。
+- **待驗／未驗證**：配音聽感未由真人聽過；01-03 19:00 自動公開與 19:20 `verify` 標 `done`；自訂縮圖（403 未上）；下週六 17:00 排程端對端實跑。
+- 報告：claude-a1 `~/work/reviews/longform-20270102.md`。
+
 ## 2027-01-02 影片語音音量調高到 -14 LUFS（task_fe0753b2675a；claude-a1 已部署）
 - 改前：成品 -16.0 LUFS／真峰值 -1.3～-1.8。改後目標 -14 LUFS、真峰值 ≤ -1（`ARCHITECTURE.md` 響度段）。音色未改。
 - **沒有背景音樂**：成片音軌只有旁白一軌，所以沒有「壓低背景音樂」可做。
