@@ -20,7 +20,7 @@
    "outlier": "291.1x",
    "generator": "decode",
    "video_id": null,
-   "publish_date": "2027-01-03",
+   "publish_date": null,
    "facts": [
     {
      "text": "晶呈在 11 月法說表示已建置兩條產線，月產能合計約 1 萬片。",
@@ -152,7 +152,8 @@
     "玻璃基板",
     "台廠到哪了？",
     "量產 vs 驗證"
-   ]
+   ],
+   "last_error": "產製 重試後仍失敗: RuntimeError: 記憶體長時間不足"
   },
   {
    "rank": 2,
