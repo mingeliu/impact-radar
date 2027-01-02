@@ -2,7 +2,7 @@
 輸入 wd/{wav/NNNN.wav(16k mono), script.json(lines, chapters[{title,n,panel{title,rows[[左,右,第幾句]]}}])}。"""
 import html, json, os, shutil, subprocess, sys, wave
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
-import longvideo as L
+import longvideo as L, subtext
 GAP = 0.35
 A = '/home/ccagent/work/impact-radar-video-hyperframes/assets'
 CSS = '''

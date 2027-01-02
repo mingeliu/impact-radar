@@ -51,7 +51,9 @@ def locate(key):
 
 
 def narration_lines(key, loc):
-    """畫面字幕應涵蓋的旁白：新趨勢取 meta.json（可能依時長刪過句），其餘取 lines.txt。"""
+    """畫面字幕應涵蓋的旁白：長片取 script.json、新趨勢取 meta.json（可能依時長刪過句），其餘取 lines.txt。"""
+    if key.startswith('long-weekly-'):
+        return (jload(f"{loc['wd']}/script.json") or {}).get('lines') or []
     if key.endswith('-trend'):
         return (jload(f"{loc['wd']}/meta.json") or {}).get('lines') or []
     try:

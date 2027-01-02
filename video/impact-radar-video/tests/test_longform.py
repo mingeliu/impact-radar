@@ -57,4 +57,19 @@ except RuntimeError as e: print('decode 事實不足不上片:', e)
 assert C.need(40000, 3.34, 27.71)['lots'] == 144 and C.need(40000, 1.77, 27.71)['lots'] == 272
 assert C.speak('00878 月領 4 萬，2 張') == '零零八七八月領四萬，兩張', C.speak('00878 月領 4 萬，2 張')
 assert C.speak('3,992,240 元') == '三百九十九萬兩千兩百四十元'
+
+import longform_render as R, wave
+with tempfile.TemporaryDirectory() as td:
+    os.mkdir(f'{td}/wav')
+    for k in range(2):
+        with wave.open(f'{td}/wav/{k:04d}.wav', 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b'\0\0' * 16000)
+    json.dump(dict(lines=['台積電受惠，良率穩。', '以上僅供參考。'],
+                   chapters=[dict(title='結論', n=2, panel=dict(title='結論', rows=[['項目', '數字', 0]]))]),
+              open(f'{td}/script.json', 'w', encoding='utf-8'), ensure_ascii=False)
+    tot = R.build(td, '2027-01-03', f'{td}/comp')
+    cap = json.load(open(f'{td}/comp/captions.json', encoding='utf-8'))
+    assert tot > 2 and cap['rhythm'] == 'long' and len(cap['cues']) == 2
+    assert os.path.exists(f'{td}/comp/index.html')
+
 print('ALL PASS')

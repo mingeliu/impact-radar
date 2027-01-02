@@ -99,6 +99,17 @@ check('同樣異常不重複通知', len(sent) == 1)
 
 rc, rec = run('2027-01-03')
 check('沒有 marker 記 FAIL 不崩潰', rc == 1 and rec['result'] == 'FAIL')
+
+# 長片（16:9，旁白在 script.json，無 lines.txt）
+lwd = f'{T}/out/long-weekly-2027-01-03'; os.makedirs(f'{lwd}/comp', exist_ok=True)
+json.dump(dict(lines=['台積電受惠。']), open(f'{lwd}/script.json', 'w'), ensure_ascii=False)
+json.dump(dict(rhythm='long', total=3, lines=['台積電受惠。'], cues=[dict(t=0, d=3, rows=['台積電受惠'], line=0)]), open(f'{lwd}/comp/captions.json', 'w'), ensure_ascii=False)
+json.dump(dict(total=3, lufs=-14.0, true_peak=-1.5, target=-14.0), open(f'{lwd}/render.json', 'w'))
+subprocess.run([FF, '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=1920x1080:rate=10:duration=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-af', 'loudnorm=I=-14:TP=-3', '-ar', '48000', '-shortest', '-pix_fmt', 'yuv420p', f'{lwd}/video.mp4'], check=True)
+sys.argv = ['post_check.py', 'long-weekly-2027-01-03']
+rc = PC.main(); rec = json.load(open(f'{T}/post-check/2027-01-03/long-weekly-2027-01-03.json'))
+check('長片讀 script.json 且 16:9 PASS', rc == 0 and rec['result'] == 'PASS', str(rec['checks']))
+
 check('summary 供每日分析引用', set(PC.summary('2027-01-02')) == {'2027-01-02'})
 logs, alerts = [], []
 PC.HERE, keep = '/nonexistent', PC.HERE
